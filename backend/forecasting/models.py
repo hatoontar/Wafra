@@ -18,7 +18,7 @@ class Farmer(models.Model):
         ],
         default='Public'
     )
-   rating = models.DecimalField(
+    rating = models.DecimalField(
     max_digits=1,
     decimal_places=1,
     null=True,
