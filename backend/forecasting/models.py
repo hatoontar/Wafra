@@ -9,7 +9,7 @@ class Farmer(models.Model):
     city = models.CharField(max_length=50)
     region = models.CharField(max_length=50)
     address = models.CharField(max_length=50)
-    agricultural_reg_no = models.CharField(max_length=50)
+    agricultural_reg_no = models.CharField(max_length=20)
     visibility = models.CharField(
         max_length=20,
         choices=[
