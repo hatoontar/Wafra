@@ -53,3 +53,14 @@ class AgriculturalSales(models.Model):
 
     def __str__(self):
         return f"{self.region} - {self.category} - {self.year}/{self.month:02d}"       
+class Buyer(models.Model):
+    organization_name = models.CharField(max_length=100)
+    email = models.EmailField(max_length=100, primary_key=True)
+    hash_password = models.CharField(max_length=255)
+    phone_num = models.CharField(max_length=15)
+    city = models.CharField(max_length=50)
+    region = models.CharField(max_length=50)
+    commercial_reg_no = models.CharField(max_length=20)
+
+    class Meta:
+        db_table = 'BUYER'
