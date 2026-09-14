@@ -92,3 +92,25 @@ class Produce(models.Model):
 
     class Meta:
         db_table = 'PRODUCE'
+class OrderRequest(models.Model):
+    request_id = models.CharField(max_length=10, primary_key=True)
+    quantity = models.IntegerField()
+    date_created = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(
+        max_length=20,
+        choices=[
+            ('Pending', 'Pending'),
+            ('Accepted', 'Accepted'),
+            ('Rejected', 'Rejected'),
+        ]
+    )
+    total_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2
+    )
+    buyer_email = models.CharField(max_length=100)
+    farmer_email = models.CharField(max_length=100)
+    produce_id = models.CharField(max_length=10)
+
+    class Meta:
+        db_table = 'ORDERREQUEST'
