@@ -140,3 +140,32 @@ class SalesAgreement(models.Model):
 
     class Meta:
         db_table = 'SALESAGREEMENT'
+class AgreementTemplate(models.Model):
+    agreement_template_id = models.CharField(
+        max_length=10,
+        primary_key=True
+    )
+    terms_buyer = models.CharField(max_length=255)
+    terms_farmer = models.CharField(max_length=255)
+    cancellation_policy = models.CharField(max_length=255)
+    legal_terms = models.CharField(max_length=255)
+
+    class Meta:
+        db_table = 'AGREEMENTTEMPLATE'
+
+
+class Rating(models.Model):
+    rating_id = models.CharField(
+        max_length=10,
+        primary_key=True
+    )
+    score = models.DecimalField(
+        max_digits=1,
+        decimal_places=1,
+        default=0.0
+    )
+    buyer_email = models.CharField(max_length=100)
+    farmer_email = models.CharField(max_length=100)
+
+    class Meta:
+        db_table = 'RATING'
