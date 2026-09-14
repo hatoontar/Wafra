@@ -64,3 +64,31 @@ class Buyer(models.Model):
 
     class Meta:
         db_table = 'BUYER'
+
+class Produce(models.Model):
+    produce_id = models.CharField(max_length=10, primary_key=True)
+    produce_name = models.CharField(max_length=100)
+    price = models.FloatField(default=0.0)
+    quantity = models.IntegerField(default=0)
+    availability = models.CharField(
+        max_length=20,
+        choices=[
+            ('Ready', 'Ready'),
+            ('Not Ready', 'Not Ready'),
+        ]
+    )
+    category = models.CharField(
+        max_length=20,
+        choices=[
+            ('Fruits', 'Fruits'),
+            ('Vegetables', 'Vegetables'),
+            ('Herbs', 'Herbs'),
+            ('Dates', 'Dates'),
+            ('Legumes', 'Legumes'),
+        ]
+    )
+    farmer_email = models.CharField(max_length=100)
+    recommendation_id = models.CharField(max_length=10)
+
+    class Meta:
+        db_table = 'PRODUCE'
