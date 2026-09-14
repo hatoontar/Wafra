@@ -114,3 +114,9 @@ class OrderRequest(models.Model):
 
     class Meta:
         db_table = 'ORDERREQUEST'
+class Admin(models.Model):
+    email = models.EmailField(max_length=100, primary_key=True)
+    hash_password = models.CharField(max_length=255)
+
+    class Meta:
+        db_table = 'ADMIN'
