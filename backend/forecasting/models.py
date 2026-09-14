@@ -120,3 +120,23 @@ class Admin(models.Model):
 
     class Meta:
         db_table = 'ADMIN'
+class SalesAgreement(models.Model):
+    date = models.DateTimeField(
+        primary_key=True,
+        auto_now_add=True
+    )
+    buyer_email = models.CharField(
+        max_length=100
+    )
+    farmer_email = models.CharField(
+        max_length=100
+    )
+    request_id = models.CharField(
+        max_length=10
+    )
+    agreement_template_id = models.CharField(
+        max_length=10
+    )
+
+    class Meta:
+        db_table = 'SALESAGREEMENT'
