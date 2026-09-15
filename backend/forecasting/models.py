@@ -249,3 +249,31 @@ class DemandForecast(models.Model):
 
     class Meta:
         db_table = 'DEMANDFORECAST'
+class HarvestRecommendation(models.Model):
+    recommendation_id = models.CharField(
+        max_length=10,
+        primary_key=True
+    )
+    optimal_harvest_start = models.DateTimeField()
+    optimal_harvest_end = models.DateTimeField()
+    expected_demand_index = models.FloatField(default=0.0)
+    confidence_score = models.FloatField()
+    generated_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    class Meta:
+        db_table = 'HARVESTRECOMMENDATION'
+
+
+class DataRecord(models.Model):
+    record_id = models.CharField(
+        max_length=10,
+        primary_key=True
+    )
+    value = models.FloatField()
+    record_date = models.DateTimeField()
+    dataset_id = models.CharField(max_length=10)
+
+    class Meta:
+        db_table = 'DATARECORD'
