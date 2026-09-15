@@ -277,3 +277,53 @@ class DataRecord(models.Model):
 
     class Meta:
         db_table = 'DATARECORD'
+class Views(models.Model):
+    farmer_email = models.CharField(max_length=100)
+    forecast_id = models.CharField(max_length=10)
+
+    pk = models.CompositePrimaryKey(
+        "farmer_email",
+        "forecast_id"
+    )
+
+    class Meta:
+        db_table = 'VIEWS'
+
+
+class UsedIn(models.Model):
+    weather_id = models.CharField(max_length=10)
+    forecast_id = models.CharField(max_length=10)
+
+    pk = models.CompositePrimaryKey(
+        "weather_id",
+        "forecast_id"
+    )
+
+    class Meta:
+        db_table = 'USED_IN'
+
+
+class PartOf(models.Model):
+    dataset_id = models.CharField(max_length=10)
+    weather_id = models.CharField(max_length=10)
+
+    pk = models.CompositePrimaryKey(
+        "dataset_id",
+        "weather_id"
+    )
+
+    class Meta:
+        db_table = 'PART_OF'
+
+
+class For(models.Model):
+    produce_id = models.CharField(max_length=10)
+    forecast_id = models.CharField(max_length=10)
+
+    pk = models.CompositePrimaryKey(
+        "produce_id",
+        "forecast_id"
+    )
+
+    class Meta:
+        db_table = 'FOR'
