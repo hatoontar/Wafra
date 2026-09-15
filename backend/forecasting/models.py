@@ -169,3 +169,33 @@ class Rating(models.Model):
 
     class Meta:
         db_table = 'RATING'
+class CropCare(models.Model):
+    crop_name = models.CharField(
+        max_length=100,
+        primary_key=True
+    )
+    instructions = models.CharField()
+    admin_email = models.CharField(max_length=100)
+    produce_id = models.CharField(max_length=10)
+
+    class Meta:
+        db_table = 'CROPCARE'
+
+
+class Weather(models.Model):
+    weather_id = models.CharField(
+        max_length=10,
+        primary_key=True
+    )
+    temperature_avg = models.FloatField()
+    temperature_min = models.FloatField()
+    temperature_max = models.FloatField()
+    precipitation_mm = models.FloatField()
+    humidity_avg = models.FloatField()
+    wind_speed_kmh = models.FloatField()
+    sunlight_hours = models.FloatField()
+    source = models.CharField(max_length=100)
+    location = models.CharField(max_length=100)
+
+    class Meta:
+        db_table = 'WEATHER'
