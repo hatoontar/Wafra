@@ -199,3 +199,53 @@ class Weather(models.Model):
 
     class Meta:
         db_table = 'WEATHER'
+class DataSet(models.Model):
+    dataset_id = models.CharField(
+        max_length=10,
+        primary_key=True
+    )
+    frequency = models.CharField(max_length=50)
+    type = models.CharField(
+        max_length=20,
+        choices=[
+            ('Produce', 'Produce'),
+            ('Yield', 'Yield'),
+            ('Demand', 'Demand'),
+            ('Weather', 'Weather'),
+        ]
+    )
+    start_date = models.DateTimeField()
+    end_date = models.DateTimeField()
+    record_count = models.IntegerField(default=0)
+    valid = models.BooleanField()
+    forecast_id = models.CharField(max_length=10)
+    admin_email = models.CharField(max_length=10)
+
+    class Meta:
+        db_table = 'DATASET'
+
+
+class DemandForecast(models.Model):
+    forecast_id = models.CharField(
+        max_length=10,
+        primary_key=True
+    )
+    forecast_date = models.DateTimeField()
+    prediction_horizon = models.IntegerField(default=7)
+    expected_demand_kg = models.DecimalField(
+        max_digits=12,
+        decimal_places=2
+    )
+    lower_bound = models.FloatField()
+    upper_bound = models.FloatField()
+    confidence_level = models.DecimalField(
+        max_digits=3,
+        decimal_places=2
+    )
+    model_used = models.CharField(max_length=255)
+    generated_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    class Meta:
+        db_table = 'DEMANDFORECAST'
