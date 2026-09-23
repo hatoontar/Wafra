@@ -159,3 +159,190 @@ class SalesAgreement(models.Model):
 
     class Meta:
         db_table = 'SALESAGREEMENT'
+class AgreementTemplate(models.Model):
+    agreement_template_id = models.CharField(
+        max_length=10,
+        primary_key=True
+    )
+    terms_buyer = models.CharField(max_length=255)
+    terms_farmer = models.CharField(max_length=255)
+    cancellation_policy = models.CharField(max_length=255)
+    legal_terms = models.CharField(max_length=255)
+
+    class Meta:
+        db_table = 'AGREEMENTTEMPLATE'
+
+
+class Rating(models.Model):
+    rating_id = models.CharField(
+        max_length=10,
+        primary_key=True
+    )
+    score = models.DecimalField(
+        max_digits=1,
+        decimal_places=1,
+        default=0.0
+    )
+    buyer_email = models.CharField(max_length=100)
+    farmer_email = models.CharField(max_length=100)
+
+    class Meta:
+        db_table = 'RATING'
+class CropCare(models.Model):
+    crop_name = models.CharField(
+        max_length=100,
+        primary_key=True
+    )
+    instructions = models.CharField()
+    admin_email = models.CharField(max_length=100)
+    produce_id = models.CharField(max_length=10)
+
+    class Meta:
+        db_table = 'CROPCARE'
+
+
+class Weather(models.Model):
+    weather_id = models.CharField(
+        max_length=10,
+        primary_key=True
+    )
+    temperature_avg = models.FloatField()
+    temperature_min = models.FloatField()
+    temperature_max = models.FloatField()
+    precipitation_mm = models.FloatField()
+    humidity_avg = models.FloatField()
+    wind_speed_kmh = models.FloatField()
+    sunlight_hours = models.FloatField()
+    source = models.CharField(max_length=100)
+    location = models.CharField(max_length=100)
+
+    class Meta:
+        db_table = 'WEATHER'
+class DataSet(models.Model):
+    dataset_id = models.CharField(
+        max_length=10,
+        primary_key=True
+    )
+    frequency = models.CharField(max_length=50)
+    type = models.CharField(
+        max_length=20,
+        choices=[
+            ('Produce', 'Produce'),
+            ('Yield', 'Yield'),
+            ('Demand', 'Demand'),
+            ('Weather', 'Weather'),
+        ]
+    )
+    start_date = models.DateTimeField()
+    end_date = models.DateTimeField()
+    record_count = models.IntegerField(default=0)
+    valid = models.BooleanField()
+    forecast_id = models.CharField(max_length=10)
+    admin_email = models.CharField(max_length=10)
+
+    class Meta:
+        db_table = 'DATASET'
+
+
+class DemandForecast(models.Model):
+    forecast_id = models.CharField(
+        max_length=10,
+        primary_key=True
+    )
+    forecast_date = models.DateTimeField()
+    prediction_horizon = models.IntegerField(default=7)
+    expected_demand_kg = models.DecimalField(
+        max_digits=12,
+        decimal_places=2
+    )
+    lower_bound = models.FloatField()
+    upper_bound = models.FloatField()
+    confidence_level = models.DecimalField(
+        max_digits=3,
+        decimal_places=2
+    )
+    model_used = models.CharField(max_length=255)
+    generated_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    class Meta:
+        db_table = 'DEMANDFORECAST'
+class HarvestRecommendation(models.Model):
+    recommendation_id = models.CharField(
+        max_length=10,
+        primary_key=True
+    )
+    optimal_harvest_start = models.DateTimeField()
+    optimal_harvest_end = models.DateTimeField()
+    expected_demand_index = models.FloatField(default=0.0)
+    confidence_score = models.FloatField()
+    generated_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    class Meta:
+        db_table = 'HARVESTRECOMMENDATION'
+
+
+class DataRecord(models.Model):
+    record_id = models.CharField(
+        max_length=10,
+        primary_key=True
+    )
+    value = models.FloatField()
+    record_date = models.DateTimeField()
+    dataset_id = models.CharField(max_length=10)
+
+    class Meta:
+        db_table = 'DATARECORD'
+class Views(models.Model):
+    farmer_email = models.CharField(max_length=100)
+    forecast_id = models.CharField(max_length=10)
+
+    pk = models.CompositePrimaryKey(
+        "farmer_email",
+        "forecast_id"
+    )
+
+    class Meta:
+        db_table = 'VIEWS'
+
+
+class UsedIn(models.Model):
+    weather_id = models.CharField(max_length=10)
+    forecast_id = models.CharField(max_length=10)
+
+    pk = models.CompositePrimaryKey(
+        "weather_id",
+        "forecast_id"
+    )
+
+    class Meta:
+        db_table = 'USED_IN'
+
+
+class PartOf(models.Model):
+    dataset_id = models.CharField(max_length=10)
+    weather_id = models.CharField(max_length=10)
+
+    pk = models.CompositePrimaryKey(
+        "dataset_id",
+        "weather_id"
+    )
+
+    class Meta:
+        db_table = 'PART_OF'
+
+
+class For(models.Model):
+    produce_id = models.CharField(max_length=10)
+    forecast_id = models.CharField(max_length=10)
+
+    pk = models.CompositePrimaryKey(
+        "produce_id",
+        "forecast_id"
+    )
+
+    class Meta:
+        db_table = 'FOR'
