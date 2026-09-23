@@ -44,6 +44,24 @@ class AgriculturalSales(models.Model):
     quantity = models.FloatField()                    
     price_sar = models.FloatField()                   
 
+class CropDemandRequests(models.Model):
+    """
+    One row = number of requests for one crop, in one year.
+
+    Source: 'Total Number of Requests per Crop Type' (Saudi Open Data Portal)
+    Used as an indicator of yearly crop-level demand.
+    """
+
+    crop = models.CharField(max_length=100)   # e.g. تمر, طماطم, نخيل
+    year = models.IntegerField()               # e.g. 2022
+    requests = models.IntegerField()            # number of requests that year
+
+    class Meta:
+        unique_together = ("crop", "year")
+
+    def __str__(self):
+        return f"{self.crop} - {self.year}: {self.requests}"
+    
     class Meta:
         # a category can only appear once per region per month
         unique_together = ("region", "year", "month", "category")
@@ -53,6 +71,7 @@ class AgriculturalSales(models.Model):
 
     def __str__(self):
         return f"{self.region} - {self.category} - {self.year}/{self.month:02d}"       
+
 class Buyer(models.Model):
     organization_name = models.CharField(max_length=100)
     email = models.EmailField(max_length=100, primary_key=True)
