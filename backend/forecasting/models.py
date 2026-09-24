@@ -37,12 +37,23 @@ class AgriculturalSales(models.Model):
     (Saudi Open Data Portal)
     """
 
-    region = models.CharField(max_length=100)       
-    year = models.IntegerField()                    
-    month = models.IntegerField()                    
-    category = models.CharField(max_length=100)      
-    quantity = models.FloatField()                    
-    price_sar = models.FloatField()                   
+    region = models.CharField(max_length=100)
+    year = models.IntegerField()
+    month = models.IntegerField()
+    category = models.CharField(max_length=100)
+    quantity = models.FloatField()
+    price_sar = models.FloatField()
+
+    class Meta:
+        # a category can only appear once per region per month
+        unique_together = ("region", "year", "month", "category")
+        indexes = [
+            models.Index(fields=["region", "category", "year", "month"]),
+        ]
+
+    def __str__(self):
+        return f"{self.region} - {self.category} - {self.year}/{self.month:02d}"
+
 
 class CropDemandRequests(models.Model):
     """
@@ -62,16 +73,6 @@ class CropDemandRequests(models.Model):
     def __str__(self):
         return f"{self.crop} - {self.year}: {self.requests}"
     
-    class Meta:
-        # a category can only appear once per region per month
-        unique_together = ("region", "year", "month", "category")
-        indexes = [
-            models.Index(fields=["region", "category", "year", "month"]),
-        ]
-
-    def __str__(self):
-        return f"{self.region} - {self.category} - {self.year}/{self.month:02d}"       
-
 class Buyer(models.Model):
     organization_name = models.CharField(max_length=100)
     email = models.EmailField(max_length=100, primary_key=True)
