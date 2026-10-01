@@ -2,7 +2,7 @@ import pandas as pd
 
 
 input_file = r"data\Quantities and average prices of agricultural products sold 2024.csv"
-output_file = r"data\Quantities and average prices of agricultural products sold 2024_cleaned.csv"
+output_file = r"data\quantities_and_prices_cleaned.csv"
 
 
 # Read the dataset
