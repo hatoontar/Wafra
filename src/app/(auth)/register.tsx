@@ -1,0 +1,453 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import {
+  Image,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+
+export default function RegisterScreen() {
+  const router = useRouter();
+
+  const [userType, setUserType] = useState<'farmer' | 'buyer'>('farmer');
+
+  return (
+    <SafeAreaView style={styles.safeArea}> 
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+       
+      <View style={styles.header}>
+        <Image
+          source={require('../../../assets/images/logo.jpg')}
+          style={styles.logo}
+          resizeMode="contain"
+          />
+
+        <Pressable style={styles.backButton} onPress={() => router.back()}>
+          <Text style={styles.backText}>رجوع</Text>
+          <Ionicons name="arrow-forward-outline" size={20} color="#334155" />
+        </Pressable>
+      </View>
+      <Text style={styles.title}>إنشاء حساب</Text>
+
+      <Text style={styles.subtitle}>
+        قم بإنشاء حساب جديد للوصول إلى جميع ميزات التطبيق
+      </Text>
+
+      {/* User type */}
+      <View style={styles.typeContainer}>
+        <Pressable
+          style={[
+            styles.typeButton,
+            userType === 'farmer' && styles.selectedType,
+          ]}
+          onPress={() => setUserType('farmer')}
+        >
+          <Text
+            style={[
+              styles.typeText,
+              userType === 'farmer' && styles.selectedTypeText,
+            ]}
+          >
+            مزارع
+          </Text>
+        </Pressable>
+
+        <Pressable
+          style={[
+            styles.typeButton,
+            userType === 'buyer' && styles.selectedType,
+          ]}
+          onPress={() => setUserType('buyer')}
+        >
+          <Text
+            style={[
+              styles.typeText,
+              userType === 'buyer' && styles.selectedTypeText,
+            ]}
+          >
+            مشتري
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Form */}
+      <View style={styles.formContainer}>
+        <Input
+          placeholder="الاسم الكامل *"
+          icon="person-outline"
+        />
+
+        <Input
+          placeholder="البريد الإلكتروني *"
+          icon="mail-outline"
+          keyboardType="email-address"
+        />
+
+        <Input
+          placeholder="رقم الجوال *"
+          icon="call-outline"
+          keyboardType="phone-pad"
+        />
+
+        {userType === 'farmer' && (
+          <>
+            <Input
+              placeholder="اسم المزرعة *"
+              icon="business-outline"
+            />
+
+            <View style={styles.row}>
+              <View style={styles.halfInput}>
+                <Input
+                  placeholder="المدينة *"
+                  icon="location-outline"
+                />
+              </View>
+
+              <View style={styles.halfInput}>
+                <Input
+                  placeholder="المنطقة *"
+                  icon="location-outline"
+                />
+              </View>
+            </View>
+
+            <Input
+              placeholder="العنوان"
+              icon="location-outline"
+            />
+
+            <Input
+              placeholder="رقم السجل الزراعي"
+              icon="document-text-outline"
+            />
+          </>
+        )}
+
+        {userType === 'buyer' && (
+          <>
+            <Input
+              placeholder="اسم المنشأة *"
+              icon="business-outline"
+            />
+
+            <View style={styles.row}>
+              <View style={styles.halfInput}>
+                <Input
+                  placeholder="المدينة *"
+                  icon="location-outline"
+                />
+              </View>
+
+              <View style={styles.halfInput}>
+                <Input
+                  placeholder="المنطقة *"
+                  icon="location-outline"
+                />
+              </View>
+            </View>
+
+            <Input
+              placeholder="العنوان"
+              icon="location-outline"
+            />
+          </>
+        )}
+
+        <Input
+          placeholder="كلمة المرور *"
+          icon="lock-closed-outline"
+          secureTextEntry
+        />
+
+        <Input
+          placeholder="تأكيد كلمة المرور *"
+          icon="lock-closed-outline"
+          secureTextEntry
+        />
+
+        {/* Password requirements */}
+        <View style={styles.passwordRules}>
+          <Text style={styles.rulesTitle}>
+            يجب أن تحتوي كلمة المرور على:
+          </Text>
+
+          <Text style={styles.rule}>● 8 أحرف على الأقل</Text>
+          <Text style={styles.rule}>● حرف صغير واحد على الأقل</Text>
+          <Text style={styles.rule}>● حرف كبير واحد على الأقل</Text>
+          <Text style={styles.rule}>● تحتوي على رقم واحد على الأقل</Text>
+          <Text style={styles.rule}>● تحتوي على رمز خاص مثل: ! @ # *</Text>
+        </View>
+      </View>
+
+      {/* Create account */}
+      <Pressable style={styles.createButton}>
+        <Text style={styles.createButtonText}>إنشاء حساب</Text>
+      </Pressable>
+
+      {/* Login */}
+      <View style={styles.loginRow}>
+        <Text style={styles.loginText}>لديك حساب؟ </Text>
+
+        <Pressable onPress={() => router.push('/login')}>
+          <Text style={styles.loginLink}>تسجيل الدخول</Text>
+        </Pressable>
+      </View>
+    </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+type InputProps = {
+  placeholder: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  keyboardType?: 'default' | 'email-address' | 'phone-pad';
+  secureTextEntry?: boolean;
+};
+
+function Input({
+  placeholder,
+  icon,
+  keyboardType = 'default',
+  secureTextEntry = false,
+}: InputProps) {
+  return (
+    <View style={styles.inputContainer}>
+      <TextInput
+        style={styles.input}
+        placeholder={placeholder}
+        placeholderTextColor="#8A8A8A"
+        textAlign="right"
+        keyboardType={keyboardType}
+        secureTextEntry={secureTextEntry}
+      />
+
+      <Ionicons
+        name={icon}
+        size={22}
+        color="#9AA5B5"
+        style={styles.inputIcon}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+
+safeArea: {
+  flex: 1,
+  backgroundColor: '#FAFFFC',
+},
+container: {
+  flex: 1,
+  backgroundColor: '#FAFFFC',
+  width: '100%',
+  maxWidth: 430,
+  height: '100%',
+  maxHeight: 932,
+  alignSelf: 'center',
+},
+
+  content: {
+    paddingHorizontal: 26,
+    paddingTop: 20,
+    paddingBottom: 40,
+  },
+
+  header: {
+    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 30,
+  },
+
+  logo: {
+    width: 44,
+    height: 44,
+  },
+
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    padding: 5,
+  },
+
+  backText: {
+    fontSize: 16,
+    color: '#334155',
+  },
+
+  title: {
+    fontSize: 30,
+    fontWeight: '600',
+    color: '#111827',
+    textAlign: 'right',
+    marginBottom: 8,
+  },
+
+  subtitle: {
+    fontSize: 16,
+    color: '#526174',
+    textAlign: 'right',
+    marginBottom: 22,
+    lineHeight: 24,
+  },
+
+  typeContainer: {
+    flexDirection: 'row-reverse',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E1E5E9',
+    borderRadius: 26,
+    padding: 5,
+    marginBottom: 18,
+  },
+
+  typeButton: {
+    flex: 1,
+    height: 54,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  selectedType: {
+    backgroundColor: '#00B85A',
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 5,
+    shadowOffset: {
+      width: 0,
+      height: 3,
+    },
+  },
+
+  typeText: {
+    fontSize: 19,
+    color: '#00A65A',
+  },
+
+  selectedTypeText: {
+    color: '#FFFFFF',
+  },
+
+  formContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: '#E4E7EA',
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 5,
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    marginBottom: 22,
+  },
+
+  inputContainer: {
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 1.5,
+    borderColor: '#E1E5E9',
+    backgroundColor: '#FBFCFD',
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    paddingHorizontal: 16,
+  },
+
+  input: {
+    flex: 1,
+    height: '100%',
+    fontSize: 16,
+    color: '#333333',
+    paddingHorizontal: 8,
+  },
+
+  inputIcon: {
+    marginLeft: 5,
+  },
+
+  row: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+
+  halfInput: {
+    flex: 1,
+  },
+
+  passwordRules: {
+    paddingTop: 6,
+    paddingHorizontal: 5,
+  },
+
+  rulesTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#344054',
+    textAlign: 'right',
+    marginBottom: 8,
+  },
+
+  rule: {
+    fontSize: 14,
+    color: '#405064',
+    textAlign: 'right',
+    lineHeight: 22,
+  },
+
+  createButton: {
+    height: 60,
+    borderRadius: 22,
+    backgroundColor: '#00B85A',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    shadowOffset: {
+      width: 0,
+      height: 5,
+    },
+    marginHorizontal: 13,
+  },
+
+  createButtonText: {
+    color: '#FFFFFF',
+    fontSize: 19,
+    fontWeight: '600',
+  },
+
+  loginRow: {
+    flexDirection: 'row-reverse',
+    justifyContent: 'center',
+    marginTop: 20,
+  },
+
+  loginText: {
+    fontSize: 16,
+    color: '#405064',
+  },
+
+  loginLink: {
+    fontSize: 16,
+    color: '#00A65A',
+    textDecorationLine: 'underline',
+  },
+});

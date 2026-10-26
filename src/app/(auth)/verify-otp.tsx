@@ -1,0 +1,289 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import {
+    Image,
+    Pressable,
+    SafeAreaView,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
+} from 'react-native';
+import { verifyOtp } from '../../services/mockAuth';
+
+const CODE_LENGTH = 4;
+const RESEND_SECONDS = 30;
+
+export default function VerifyOtpScreen() {
+  const router = useRouter();
+  const { email } = useLocalSearchParams<{ email: string }>();
+
+  const [code, setCode] = useState<string[]>(Array(CODE_LENGTH).fill(''));
+  const [error, setError] = useState('');
+  const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
+
+  const inputRefs = useRef<Array<TextInput | null>>([]);
+
+  useEffect(() => {
+    if (secondsLeft <= 0) return;
+    const timer = setInterval(() => {
+      setSecondsLeft((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [secondsLeft]);
+
+  const handleChangeDigit = (text: string, index: number) => {
+    const digit = text.replace(/[^0-9]/g, '').slice(-1);
+
+    const next = [...code];
+    next[index] = digit;
+    setCode(next);
+    if (error) setError('');
+
+    if (digit && index < CODE_LENGTH - 1) {
+      inputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleKeyPress = (
+    e: { nativeEvent: { key: string } },
+    index: number
+  ) => {
+    if (e.nativeEvent.key === 'Backspace' && !code[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleContinue = async () => {
+  if (code.some((d) => d === '')) {
+    setError('الرجاء إدخال رمز التحقق كاملاً');
+    return;
+  }
+
+  try {
+    await verifyOtp(email, code.join(''));
+    router.push({
+      pathname: '/new-password',
+      params: { email, otp: code.join('') },
+    });
+  } catch (err) {
+    setError(err instanceof Error ? err.message : 'حدث خطأ، حاول مرة أخرى');
+  }
+};
+
+  const handleResend = () => {
+    if (secondsLeft > 0) return;
+    // TODO: call resend-OTP endpoint with `email`
+    setCode(Array(CODE_LENGTH).fill(''));
+    setError('');
+    setSecondsLeft(RESEND_SECONDS);
+    inputRefs.current[0]?.focus();
+  };
+
+  const formattedTime = `00:${secondsLeft.toString().padStart(2, '0')}`;
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.content}>
+
+        {/* Header row: logo left, back button right */}
+        <View style={styles.header}>
+          <Image
+            source={require('../../../assets/images/logo.jpg')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+
+          <Pressable style={styles.backButton} onPress={() => router.back()}>
+            <Text style={styles.backText}>رجوع</Text>
+            <Ionicons name="arrow-forward-outline" size={20} color="#334155" />
+          </Pressable>
+        </View>
+
+        {/* Title */}
+        <Text style={styles.title}>إدخال رمز التحقق</Text>
+
+        {/* Subtitle */}
+        <Text style={styles.subtitle}>
+          لإعادة تعيين كلمة المرور، يرجى إدخال رمز التحقق المكون من 4 أرقام
+          الذي تم إرساله إلى بريدك الإلكتروني
+        </Text>
+
+        {/* OTP boxes */}
+        <View style={styles.otpRow}>
+          {code.map((digit, index) => (
+            <TextInput
+              key={index}
+              ref={(ref) => {
+                inputRefs.current[index] = ref;
+              }}
+              style={[
+                styles.otpBox,
+                digit ? styles.otpBoxFilled : undefined,
+              ]}
+              value={digit}
+              onChangeText={(text) => handleChangeDigit(text, index)}
+              onKeyPress={(e) => handleKeyPress(e, index)}
+              keyboardType="number-pad"
+              maxLength={1}
+              textAlign="center"
+            />
+          ))}
+        </View>
+
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+        {/* Continue Button */}
+        <Pressable style={styles.continueButton} onPress={handleContinue}>
+          <Text style={styles.continueButtonText}>متابعة</Text>
+        </Pressable>
+
+        {/* Resend */}
+        <View style={styles.resendBlock}>
+          <Text style={styles.resendPrompt}>لم يصلك الرمز؟</Text>
+
+          {secondsLeft > 0 ? (
+            <Text style={styles.resendTimer}>
+              إعادة الإرسال خلال {formattedTime}
+            </Text>
+          ) : (
+            <Pressable onPress={handleResend}>
+              <Text style={styles.resendLink}>إعادة إرسال الرمز</Text>
+            </Pressable>
+          )}
+        </View>
+
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#FAFFFC',
+  },
+
+  content: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 28,
+    paddingTop: 20,
+  },
+
+  header: {
+    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 30,
+  },
+
+  logo: {
+    width: 44,
+    height: 44,
+  },
+
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    padding: 5,
+  },
+
+  backText: {
+    fontSize: 16,
+    color: '#334155',
+  },
+
+  title: {
+    width: '100%',
+    fontSize: 27,
+    fontWeight: '600',
+    color: '#111827',
+    textAlign: 'right',
+    marginBottom: 10,
+  },
+
+  subtitle: {
+    width: '100%',
+    fontSize: 15,
+    color: '#64748B',
+    textAlign: 'right',
+    lineHeight: 24,
+    marginBottom: 35,
+  },
+
+  otpRow: {
+    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+
+  otpBox: {
+    width: 64,
+    height: 56,
+    borderBottomWidth: 2,
+    borderBottomColor: '#CBD5E1',
+    fontSize: 24,
+    fontWeight: '600',
+    color: '#111827',
+  },
+
+  otpBoxFilled: {
+    borderBottomColor: '#00B85A',
+  },
+
+  errorText: {
+    width: '100%',
+    color: '#E53E3E',
+    fontSize: 14,
+    textAlign: 'right',
+    marginTop: 8,
+  },
+
+  continueButton: {
+    width: '100%',
+    height: 64,
+    marginTop: 30,
+    borderRadius: 20,
+    backgroundColor: '#00B85A',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+
+  continueButtonText: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    fontWeight: '500',
+  },
+
+  resendBlock: {
+    alignItems: 'center',
+    marginTop: 26,
+  },
+
+  resendPrompt: {
+    fontSize: 15,
+    color: '#64748B',
+    marginBottom: 6,
+  },
+
+  resendTimer: {
+    fontSize: 15,
+    color: '#94A3B8',
+  },
+
+  resendLink: {
+    fontSize: 15,
+    color: '#00A957',
+    fontWeight: '600',
+  },
+});
