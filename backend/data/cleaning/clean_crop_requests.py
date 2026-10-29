@@ -30,6 +30,8 @@ SELECTED_CROPS = [
     "كوسه",
     "جرجير",
     "بصل اخضر",
+    "قمح",
+
 ]
 
 # Standardize crop names
