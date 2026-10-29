@@ -1,68 +1,89 @@
-"""
-Cleans the raw "Total Number of Requests per Crop Type" CSV (Saudi Open
-Data Portal) into a clean CSV ready to load into the CropDemandRequests
-Django model.
-
-What this script does, in order:
-  1. Reads the raw file (year, crop, requests).
-  2. Fixes a handful of crop names that are really the same crop, just
-     spelled two different ways (typos/transliteration differences).
-  3. Because merging those names can make two rows land on the same
-     (year, crop) combination, it sums their request counts together
-     instead of just relabeling - otherwise one row would silently
-     overwrite the other and you'd lose data.
-  4. Drops any crop that doesn't have at least MIN_YEARS years of data,
-     since a crop with only 1-2 data points can't show a real trend.
-  5. Saves the result as a clean CSV.
-
-Usage:
-    python clean_crop_requests.py input.csv output.csv
-"""
-
-import sys
 import pandas as pd
+from pathlib import Path
 
-# Crop names that are really the same crop, spelled two different ways.
-# Found by comparing which years each name appears in - the "wrong"
-# spelling always showed up in years that overlap with the "correct" one.
-RENAME_MAP = {
-    "مورنجا": "مورينجا",       # missing letter -> moringa
-    "كرافس": "كرفس",           # alternate transliteration -> celery
-    "قريب فروت": "جريب فروت",  # ق/ج mix-up -> grapefruit
+# File paths
+INPUT_FILE = Path("backend/data/Total number of requests per crop type CSV.csv")
+OUTPUT_FILE = Path("backend/data/crop_requests_cleaned.csv")
+
+# Selected crops
+SELECTED_CROPS = [
+    "تين",
+    "رمان",
+    "شمام",
+    "ليمون أبو زهير",
+    "بطيخ",
+    "طماطم",
+    "خيار",
+    "باذنجان",
+    "بطاطس",
+    "جزر",
+    "ثوم",
+    "شمندر",
+    "خس",
+    "بصل احمر",
+    "نعناع",
+    "كراث",
+    "ملوخية",
+    "ذرة",
+    "بقدونس",
+    "تمر",
+    "كوسه",
+    "جرجير",
+    "بصل اخضر",
+]
+
+# Standardize crop names
+CROP_MAPPING = {
+    "بنجر": "شمندر",
+    "ذرة / اعلاف": "ذرة",
 }
 
-# Minimum number of distinct years a crop must appear in to be kept.
-MIN_YEARS = 4
+# Read the dataset and rename columns
+df = pd.read_csv(INPUT_FILE, encoding="utf-8-sig")
 
+df = df.rename(columns={
+    "السنة": "year",
+    "اسم المحصول": "crop",
+    "عدد الطلبات": "requests",
+})
 
-def clean(input_path: str, output_path: str) -> None:
-    df = pd.read_csv(input_path, encoding="utf-8-sig")
-    df.columns = ["year", "crop", "requests"]
-    df["crop"] = df["crop"].str.strip()
+df = df[["year", "crop", "requests"]].copy()
 
-    # Step 1: fix the spelling variants
-    df["crop"] = df["crop"].replace(RENAME_MAP)
+# Clean values
+df["crop"] = df["crop"].astype(str).str.strip()
+df["year"] = pd.to_numeric(df["year"], errors="coerce")
+df["requests"] = pd.to_numeric(df["requests"], errors="coerce")
+df = df.dropna(subset=["year", "crop", "requests"])
 
-    # Step 2: after renaming, some (year, crop) combinations now appear
-    # twice (e.g. the "wrong" and "correct" spelling both had a 2022 row).
-    # Summing collapses those into one row with the combined request count.
-    df = df.groupby(["year", "crop"], as_index=False)["requests"].sum()
+# Standardize crop names
+df["crop"] = df["crop"].replace(CROP_MAPPING)
 
-    # Step 3: keep only crops with enough history to show a real trend.
-    years_per_crop = df.groupby("crop")["year"].nunique()
-    crops_to_keep = years_per_crop[years_per_crop >= MIN_YEARS].index
-    df = df[df["crop"].isin(crops_to_keep)]
+# Keep selected crops
+df = df[df["crop"].isin(SELECTED_CROPS)].copy()
 
-    df = df.sort_values(["crop", "year"])
-    df.to_csv(output_path, index=False, encoding="utf-8-sig")
+# Combine duplicate crop-year records
+df = df.groupby(
+    ["crop", "year"], as_index=False
+)["requests"].sum()
 
-    print(f"Done. Kept {df['crop'].nunique()} crops, {len(df)} rows.")
-    print(f"Wrote {output_path}")
+# Keep شمام only from 2018 to 2023
+df = df[~((df["crop"] == "شمام") & (df["year"] > 2023))].copy()
 
+# Remove crops with gaps in their recorded years
+continuous_crops = []
 
-if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        print("Usage: python clean_crop_requests.py input.csv output.csv")
-        sys.exit(1)
+for crop, group in df.groupby("crop"):
+    years = sorted(group["year"].astype(int).unique())
+    expected_years = list(range(years[0], years[-1] + 1))
 
-    clean(sys.argv[1], sys.argv[2])
+    if years == expected_years:
+        continuous_crops.append(crop)
+
+df = df[df["crop"].isin(continuous_crops)].copy()
+
+# Sort and save
+df["year"] = df["year"].astype(int)
+df = df.sort_values(["crop", "year"]).reset_index(drop=True)
+
+OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
+df.to_csv(OUTPUT_FILE, index=False, encoding="utf-8-sig")
