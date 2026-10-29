@@ -160,15 +160,17 @@ class SalesAgreement(models.Model):
 
     class Meta:
         db_table = 'SALESAGREEMENT'
+
 class AgreementTemplate(models.Model):
     agreement_template_id = models.CharField(
         max_length=10,
         primary_key=True
     )
-    terms_buyer = models.CharField(max_length=255)
-    terms_farmer = models.CharField(max_length=255)
-    cancellation_policy = models.CharField(max_length=255)
-    legal_terms = models.CharField(max_length=255)
+    title = models.CharField(max_length=150, default="تعهد شراء منتجات زراعية")
+    terms_buyer = models.TextField()
+    terms_farmer = models.TextField()
+    cancellation_policy = models.TextField()
+    legal_terms = models.TextField()
 
     class Meta:
         db_table = 'AGREEMENTTEMPLATE'
