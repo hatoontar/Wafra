@@ -28,7 +28,7 @@ DROP_PARTIAL_SEP_2022 = False
 
 # ARIMA rule: p + d + q must be 3 or less
 MAX_TOTAL = 3
-MAX_D = 2                    # d=3 would also satisfy the rule, but is not sensible with 12 months
+MAX_D = 3                    # d=3 would also satisfy the rule, but is not sensible with 12 months
 MIN_INNER_TRAIN = 6          # smallest number of months a validation fit may use
 
 OUTPUT_DIR = HERE / ("model_comparison_arima_tuning_" + DATASET)
