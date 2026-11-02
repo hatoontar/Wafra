@@ -40,12 +40,10 @@ df.columns = df.columns.astype(str).str.strip()
 # Validate required columns
 # --------------------------------------------------
 required_columns = [
-    "region",
     "year",
     "month",
     "category",
     "quantity",
-    "price_sar",
 ]
 
 missing_columns = [
@@ -58,7 +56,7 @@ if missing_columns:
 
 
 # --------------------------------------------------
-# Clean and preserve category names
+# Clean category names
 # --------------------------------------------------
 df["category"] = (
     df["category"]
@@ -66,15 +64,14 @@ df["category"] = (
     .str.strip()
 )
 
-df["original_category"] = df["category"]
-
 
 # --------------------------------------------------
-# Create Rutab dummy variable
-# 1 = Rutab, 0 = Dates and other products
+# Create Rutab dummy variable BEFORE renaming
+# 1 = Rutab
+# 0 = Regular dates and other products
 # --------------------------------------------------
 df["is_rutab"] = (
-    df["original_category"] == "الرطب"
+    df["category"] == "الرطب"
 ).astype(int)
 
 
@@ -95,22 +92,15 @@ df = df[
 # --------------------------------------------------
 # Convert numeric columns
 # --------------------------------------------------
-numeric_columns = [
-    "year",
-    "month",
-    "quantity",
-    "price_sar",
-]
-
-for column in numeric_columns:
+for column in ["year", "month", "quantity"]:
     df[column] = pd.to_numeric(
         df[column],
         errors="coerce"
     )
 
-if df[numeric_columns].isna().any().any():
+if df[["year", "month", "quantity"]].isna().any().any():
     raise ValueError(
-        "Missing or invalid year, month, quantity, or price values."
+        "Missing or invalid year, month, or quantity values."
     )
 
 df["year"] = df["year"].astype(int)
@@ -148,30 +138,30 @@ if df["Date"].isna().any():
 regular_mask = (
     (df["Date"] >= pd.Timestamp("2022-09-01"))
     & (df["Date"] <= pd.Timestamp("2023-11-01"))
-    & (df["original_category"] != "الرطب")
+    & (df["is_rutab"] == 0)
 )
 
 rutab_mask = (
     (df["Date"] >= pd.Timestamp("2023-07-01"))
     & (df["Date"] <= pd.Timestamp("2023-11-01"))
-    & (df["original_category"] == "الرطب")
+    & (df["is_rutab"] == 1)
 )
 
 df = df[regular_mask | rutab_mask].copy()
 
 
 # --------------------------------------------------
-# Combine Rutab with Dates in the main category column
-# Preserve original_category and is_rutab
+# Rename Rutab to Dates
+# Keep is_rutab to distinguish the two
 # --------------------------------------------------
 df.loc[
-    df["original_category"] == "الرطب",
+    df["is_rutab"] == 1,
     "category"
 ] = "التمور"
 
 
 # --------------------------------------------------
-# Validation
+# Validate remaining data
 # --------------------------------------------------
 if df.empty:
     raise ValueError("No data remains after applying the filters.")
@@ -179,35 +169,41 @@ if df.empty:
 if df["category"].isna().any():
     raise ValueError("Missing category names found.")
 
-if df["original_category"].isna().any():
-    raise ValueError("Missing original category names found.")
 
-duplicate_count = df.duplicated(
-    subset=["region", "year", "month", "category"]
-).sum()
+# --------------------------------------------------
+# Aggregate quantities nationally
+# Keep regular dates and Rutab separate
+# --------------------------------------------------
+group_columns = [
+    "year",
+    "month",
+    "category",
+    "is_rutab",
+]
 
-if duplicate_count > 0:
-    print(f"Warning: {duplicate_count} duplicate records found.")
+df = (
+    df.groupby(group_columns, as_index=False)
+    .agg(quantity=("quantity", "sum"))
+)
 
 
 # --------------------------------------------------
-# Remove temporary date column
+# Sort records
 # --------------------------------------------------
-df = df.drop(columns="Date")
+df = df.sort_values(
+    ["category", "is_rutab", "year", "month"]
+).reset_index(drop=True)
 
 
 # --------------------------------------------------
-# Arrange columns consistently
+# Arrange final columns
 # --------------------------------------------------
 df = df[
     [
-        "region",
         "year",
         "month",
         "category",
         "quantity",
-        "price_sar",
-        "original_category",
         "is_rutab",
     ]
 ]
@@ -231,6 +227,10 @@ print("Rows:", len(df))
 print("Categories:", df["category"].unique().tolist())
 print("Columns:", df.columns.tolist())
 print("Rutab rows:", int(df["is_rutab"].sum()))
-print("Dates and other rows:", int((df["is_rutab"] == 0).sum()))
-print("Duplicate records:", duplicate_count)
+print("Regular dates and other rows:", int((df["is_rutab"] == 0).sum()))
+print(
+    "Duplicate records after aggregation:",
+    df.duplicated(subset=group_columns).sum()
+)
 print("Saved to:", output_file)
+
