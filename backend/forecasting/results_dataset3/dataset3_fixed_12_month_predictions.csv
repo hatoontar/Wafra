@@ -1,0 +1,61 @@
+﻿evaluation_strategy,category,date,model,actual,predicted,naive_fallback_used
+fixed_12_month,الاعلاف,2023-09-01,Naive,36982.0,45153.0,False
+fixed_12_month,الاعلاف,2023-10-01,Naive,43456.5,45153.0,False
+fixed_12_month,الاعلاف,2023-11-01,Naive,43239.0,45153.0,False
+fixed_12_month,الاعلاف,2023-09-01,"ARIMA(1,1,1)",36982.0,45228.75380158802,False
+fixed_12_month,الاعلاف,2023-10-01,"ARIMA(1,1,1)",43456.5,45194.864131532304,False
+fixed_12_month,الاعلاف,2023-11-01,"ARIMA(1,1,1)",43239.0,45210.02521536453,False
+fixed_12_month,الاعلاف,2023-09-01,Holt,36982.0,43443.90792460208,False
+fixed_12_month,الاعلاف,2023-10-01,Holt,43456.5,44220.3127070965,False
+fixed_12_month,الاعلاف,2023-11-01,Holt,43239.0,44996.71748959091,False
+fixed_12_month,الاعلاف,2023-09-01,XGBoost,36982.0,44805.33203125,False
+fixed_12_month,الاعلاف,2023-10-01,XGBoost,43456.5,44290.921875,False
+fixed_12_month,الاعلاف,2023-11-01,XGBoost,43239.0,44290.921875,False
+fixed_12_month,الاعلاف,2023-09-01,Tuned ARIMA,36982.0,37417.426977822826,False
+fixed_12_month,الاعلاف,2023-10-01,Tuned ARIMA,43456.5,38618.90000789983,False
+fixed_12_month,الاعلاف,2023-11-01,Tuned ARIMA,43239.0,39029.61180664469,False
+fixed_12_month,التمور,2023-09-01,Naive,10381.5,13972.7,False
+fixed_12_month,التمور,2023-10-01,Naive,11822.1,13972.7,False
+fixed_12_month,التمور,2023-11-01,Naive,9464.5,13972.7,False
+fixed_12_month,التمور,2023-09-01,"ARIMA(1,1,1)",10381.5,13001.686868793906,False
+fixed_12_month,التمور,2023-10-01,"ARIMA(1,1,1)",11822.1,12394.931352179436,False
+fixed_12_month,التمور,2023-11-01,"ARIMA(1,1,1)",9464.5,12015.788943997159,False
+fixed_12_month,التمور,2023-09-01,Holt,10381.5,12677.359047728683,False
+fixed_12_month,التمور,2023-10-01,Holt,11822.1,13059.044946154308,False
+fixed_12_month,التمور,2023-11-01,Holt,9464.5,13440.730844579932,False
+fixed_12_month,التمور,2023-09-01,XGBoost,10381.5,13903.1328125,False
+fixed_12_month,التمور,2023-10-01,XGBoost,11822.1,13853.02734375,False
+fixed_12_month,التمور,2023-11-01,XGBoost,9464.5,13853.02734375,False
+fixed_12_month,التمور,2023-09-01,Tuned ARIMA,10381.5,13353.795781665494,False
+fixed_12_month,التمور,2023-10-01,Tuned ARIMA,11822.1,13353.795781665494,False
+fixed_12_month,التمور,2023-11-01,Tuned ARIMA,9464.5,13353.795781665494,False
+fixed_12_month,الخضراوات,2023-09-01,Naive,42253.5,52599.0,False
+fixed_12_month,الخضراوات,2023-10-01,Naive,55947.26,52599.0,False
+fixed_12_month,الخضراوات,2023-11-01,Naive,54963.84,52599.0,False
+fixed_12_month,الخضراوات,2023-09-01,"ARIMA(1,1,1)",42253.5,50613.54908329143,False
+fixed_12_month,الخضراوات,2023-10-01,"ARIMA(1,1,1)",55947.26,52404.3637325715,False
+fixed_12_month,الخضراوات,2023-11-01,"ARIMA(1,1,1)",54963.84,50789.10491096707,False
+fixed_12_month,الخضراوات,2023-09-01,Holt,42253.5,55060.7900637197,False
+fixed_12_month,الخضراوات,2023-10-01,Holt,55947.26,55831.10257602564,False
+fixed_12_month,الخضراوات,2023-11-01,Holt,54963.84,56601.41508833158,False
+fixed_12_month,الخضراوات,2023-09-01,XGBoost,42253.5,53400.47265625,False
+fixed_12_month,الخضراوات,2023-10-01,XGBoost,55947.26,53400.47265625,False
+fixed_12_month,الخضراوات,2023-11-01,XGBoost,54963.84,53400.47265625,False
+fixed_12_month,الخضراوات,2023-09-01,Tuned ARIMA,42253.5,50811.782191220474,False
+fixed_12_month,الخضراوات,2023-10-01,Tuned ARIMA,55947.26,50660.93232775265,False
+fixed_12_month,الخضراوات,2023-11-01,Tuned ARIMA,54963.84,50994.004297943,False
+fixed_12_month,فاكهه,2023-09-01,Naive,1250.5,2204.0,False
+fixed_12_month,فاكهه,2023-10-01,Naive,2414.2,2204.0,False
+fixed_12_month,فاكهه,2023-11-01,Naive,4089.64,2204.0,False
+fixed_12_month,فاكهه,2023-09-01,"ARIMA(1,1,1)",1250.5,2554.0342702587277,False
+fixed_12_month,فاكهه,2023-10-01,"ARIMA(1,1,1)",2414.2,2204.0018654526657,False
+fixed_12_month,فاكهه,2023-11-01,"ARIMA(1,1,1)",4089.64,2554.0324048160037,False
+fixed_12_month,فاكهه,2023-09-01,Holt,1250.5,1808.1871702920919,False
+fixed_12_month,فاكهه,2023-10-01,Holt,2414.2,1682.15425377679,False
+fixed_12_month,فاكهه,2023-11-01,Holt,4089.64,1556.1213372614884,False
+fixed_12_month,فاكهه,2023-09-01,XGBoost,1250.5,1634.781982421875,False
+fixed_12_month,فاكهه,2023-10-01,XGBoost,2414.2,2050.134765625,False
+fixed_12_month,فاكهه,2023-11-01,XGBoost,4089.64,1859.362548828125,False
+fixed_12_month,فاكهه,2023-09-01,Tuned ARIMA,1250.5,2719.3085810294533,False
+fixed_12_month,فاكهه,2023-10-01,Tuned ARIMA,2414.2,2504.421092197392,False
+fixed_12_month,فاكهه,2023-11-01,Tuned ARIMA,4089.64,2724.6325666700786,False

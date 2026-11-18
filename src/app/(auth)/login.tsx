@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -27,9 +28,11 @@ export default function LoginScreen() {
     }
 
     try {
-      await login(email.trim(), password);
+      const user = await login(email.trim(), password);
+      await AsyncStorage.setItem('farmerEmail', user.email);
       setError('');
       router.replace('/fhome');
+
     } catch (err) {
       setError(err instanceof Error ? err.message : 'حدث خطأ، حاول مرة أخرى');
     }

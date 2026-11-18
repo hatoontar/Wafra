@@ -41,3 +41,18 @@ example
 # generated native folders
 /ios
 /android
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# Backend environment
+backend/.env
+
+# Old local frontend folder
+/frontend/
+
+# Backend local files
+backend/.DS_Store

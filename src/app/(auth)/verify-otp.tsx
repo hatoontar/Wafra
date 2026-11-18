@@ -2,13 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
-    Image,
-    Pressable,
-    SafeAreaView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Image,
+  Pressable,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 import { verifyOtp } from '../../services/mockAuth';
 
@@ -23,8 +23,7 @@ export default function VerifyOtpScreen() {
   const [error, setError] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
 
-  const inputRefs = useRef<Array<TextInput | null>>([]);
-
+  const inputRefs = useRef<Array<{ focus: () => void } | null>>([]);
   useEffect(() => {
     if (secondsLeft <= 0) return;
     const timer = setInterval(() => {
