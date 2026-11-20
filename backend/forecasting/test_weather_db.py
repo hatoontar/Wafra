@@ -22,7 +22,7 @@ import urllib.error
 from unittest import mock
 
 from django.conf import settings
-from django.db import connection
+from django.db import DatabaseError, IntegrityError, connection
 from django.test import TestCase
 
 from forecasting import weather
@@ -305,3 +305,153 @@ class StoredRecordAndFailureTests(WeatherDatabaseTestCase):
         self.assertEqual(self.urlopen.call_count, 0)
         self.assertEqual(result["status"], "current")
         self.assertEqual(result["weather"]["weather_date"], TOMORROW)
+
+
+# ---------------------------------------------------------------------------
+# Scenarios 8-12: real PostgreSQL constraint conflicts, database failures
+# ---------------------------------------------------------------------------
+
+JEDDAH_LOCATION = "جدة - منطقة مكة المكرمة"
+TAKEN_ID = "W00000000d"   # already used by another location's record
+FREE_ID = "W00000000e"    # not used by any record
+
+
+def violated_constraint(error):
+    """The constraint name PostgreSQL reported for a Django IntegrityError."""
+    return error.__cause__.diag.constraint_name
+
+
+class ConstraintConflictTests(WeatherDatabaseTestCase):
+    """The unique-constraint conflicts are raised by PostgreSQL itself."""
+
+    # Scenario 8: location conflict
+    def test_real_location_conflict_is_identified(self):
+        store_weather(YESTERDAY, weather_id="W00000000a")
+
+        with self.assertRaises(IntegrityError) as caught:
+            weather._insert_weather(RIYADH_LOCATION, TODAYS_FETCHED_VALUES)
+
+        self.assertEqual(
+            violated_constraint(caught.exception), "WEATHER_location_63b2a7f0_uniq"
+        )
+        self.assertEqual(
+            weather._classify_integrity_error(caught.exception),
+            weather.CONFLICT_LOCATION,
+        )
+
+    def test_location_conflict_during_insert_switches_to_update(self):
+        store_weather(YESTERDAY, weather_id="W00000000a")
+
+        with self.assertLogs(LOGGER_NAME, level="INFO") as logs:
+            stored = weather._save_weather(
+                RIYADH_LOCATION, TODAYS_FETCHED_VALUES, record_exists=False
+            )
+
+        self.assertIn("Weather record updated", "\n".join(logs.output))
+        self.assertEqual(Weather.objects.count(), 1)
+        self.assertEqual(stored.weather_id, "W00000000a")  # the existing row is kept
+        self.assertEqual(stored.weather_date, TODAY)
+        for field, value in EXPECTED_VALUES.items():
+            self.assertEqual(getattr(stored, field), value, field)
+
+    # Scenario 9: weather_id conflict, once
+    def test_real_weather_id_conflict_is_identified(self):
+        store_weather(YESTERDAY, weather_id=TAKEN_ID, location=JEDDAH_LOCATION)
+
+        with mock.patch.object(weather, "generate_weather_id", return_value=TAKEN_ID):
+            with self.assertRaises(IntegrityError) as caught:
+                weather._insert_weather(RIYADH_LOCATION, TODAYS_FETCHED_VALUES)
+
+        self.assertEqual(violated_constraint(caught.exception), "WEATHER_pkey")
+        self.assertEqual(
+            weather._classify_integrity_error(caught.exception),
+            weather.CONFLICT_WEATHER_ID,
+        )
+
+    def test_weather_id_conflict_retries_once_with_a_new_id(self):
+        store_weather(YESTERDAY, weather_id=TAKEN_ID, location=JEDDAH_LOCATION)
+
+        with mock.patch.object(
+            weather, "generate_weather_id", side_effect=[TAKEN_ID, FREE_ID]
+        ) as generator:
+            with self.assertLogs(LOGGER_NAME, level="WARNING") as logs:
+                stored = weather._save_weather(
+                    RIYADH_LOCATION, TODAYS_FETCHED_VALUES, record_exists=False
+                )
+
+        self.assertEqual(generator.call_count, 2)
+        self.assertIn("Weather ID collision", "\n".join(logs.output))
+        self.assertEqual(stored.weather_id, FREE_ID)
+        self.assertEqual(stored.location, RIYADH_LOCATION)
+        self.assertEqual(Weather.objects.count(), 2)
+        jeddah = Weather.objects.get(location=JEDDAH_LOCATION)
+        self.assertEqual(jeddah.weather_id, TAKEN_ID)  # the other record is untouched
+        self.assertEqual(jeddah.weather_date, YESTERDAY)
+
+    # Scenario 10: weather_id conflict, twice
+    def test_second_weather_id_conflict_makes_weather_unavailable(self):
+        store_weather(YESTERDAY, weather_id=TAKEN_ID, location=JEDDAH_LOCATION)
+
+        with mock.patch.object(
+            weather, "generate_weather_id", side_effect=[TAKEN_ID, TAKEN_ID]
+        ) as generator:
+            with self.assertLogs(LOGGER_NAME, level="WARNING") as logs:
+                result = weather.get_weather_for_location(*RIYADH)
+
+        self.assertEqual(generator.call_count, 2)  # one retry only
+        output = "\n".join(logs.output)
+        self.assertIn("Weather ID collision", output)
+        self.assertIn("Could not save the weather record", output)
+        self.assertEqual(
+            result,
+            {"status": "unavailable", "location": RIYADH_LOCATION, "weather": None},
+        )
+        self.assertFalse(Weather.objects.filter(location=RIYADH_LOCATION).exists())
+        self.assertEqual(Weather.objects.count(), 1)
+
+
+class DatabaseFailureTests(WeatherDatabaseTestCase):
+    """Database errors are simulated; the status rules are what is tested."""
+
+    # Scenario 11: saving fails
+    def test_save_failure_with_stored_record_is_outdated(self):
+        store_weather(YESTERDAY, weather_id="W00000000a")
+
+        with mock.patch.object(
+            weather, "_save_weather", side_effect=DatabaseError("simulated failure")
+        ):
+            with self.assertLogs(LOGGER_NAME, level="ERROR"):
+                result = weather.get_weather_for_location(*RIYADH)
+
+        self.assertEqual(self.urlopen.call_count, 1)
+        self.assertEqual(result["status"], "outdated")
+        self.assertEqual(result["weather"], {"weather_date": YESTERDAY, **OLD_VALUES})
+        stored = Weather.objects.get(location=RIYADH_LOCATION)
+        self.assertEqual(stored.weather_date, YESTERDAY)
+
+    def test_save_failure_without_stored_record_is_unavailable(self):
+        with mock.patch.object(
+            weather, "_save_weather", side_effect=DatabaseError("simulated failure")
+        ):
+            with self.assertLogs(LOGGER_NAME, level="ERROR"):
+                result = weather.get_weather_for_location(*RIYADH)
+
+        self.assertEqual(
+            result,
+            {"status": "unavailable", "location": RIYADH_LOCATION, "weather": None},
+        )
+        self.assertEqual(Weather.objects.count(), 0)
+
+    # Scenario 12: reading fails
+    def test_read_failure_is_unavailable_without_api_call(self):
+        with mock.patch.object(
+            Weather.objects, "filter", side_effect=DatabaseError("simulated failure")
+        ):
+            with self.assertLogs(LOGGER_NAME, level="ERROR"):
+                result = weather.get_weather_for_location(*RIYADH)
+
+        self.assertEqual(self.urlopen.call_count, 0)
+        self.assertEqual(
+            result,
+            {"status": "unavailable", "location": RIYADH_LOCATION, "weather": None},
+        )
