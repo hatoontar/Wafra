@@ -1,9 +1,11 @@
 import urllib.request
 import urllib.parse
+import urllib.error
 import json
 import pandas as pd
 import csv
 import logging
+import math
 import threading
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -329,4 +331,158 @@ def today_riyadh(now=None):
     if now is None:
         now = timezone.now()
     return now.astimezone(RIYADH_TZ).date()
+
+# ---------------------------------------------------------------------------
+# Open-Meteo: today's daily weather for one location
+# ---------------------------------------------------------------------------
+
+OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+OPEN_METEO_TIMEOUT_SECONDS = 10
+WEATHER_SOURCE = "Open-Meteo"
+
+# Open-Meteo daily variable -> Weather model field
+DAILY_VARIABLES_TO_FIELDS = {
+    "temperature_2m_mean": "temperature_avg",
+    "temperature_2m_max": "temperature_max",
+    "temperature_2m_min": "temperature_min",
+    "relative_humidity_2m_mean": "humidity_avg",
+    "wind_speed_10m_max": "wind_speed_kmh",
+    "precipitation_sum": "precipitation_mm",
+    "sunshine_duration": "sunlight_hours",  # received in seconds, converted to hours
+}
+
+SECONDS_PER_HOUR = 3600
+SECONDS_PER_DAY = 86400
+
+
+class WeatherFetchError(Exception):
+    """Today's weather could not be retrieved, or the response failed validation."""
+
+
+def _is_finite_number(value):
+    """True for real int/float values that are not NaN or infinity (booleans excluded)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:  # integer too large to convert to a float
+        return False
+
+
+def _validate_coordinates(latitude, longitude):
+    if not (_is_finite_number(latitude) and _is_finite_number(longitude)):
+        raise WeatherFetchError(f"invalid coordinates: ({latitude!r}, {longitude!r})")
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        raise WeatherFetchError(f"coordinates out of range: ({latitude}, {longitude})")
+
+
+def _request_open_meteo(latitude, longitude):
+    """Send one request to Open-Meteo and return the decoded JSON."""
+    params = {
+        "latitude": latitude,
+        "longitude": longitude,
+        "daily": ",".join(DAILY_VARIABLES_TO_FIELDS),
+        "forecast_days": 1,
+        "timezone": "Asia/Riyadh",
+        "temperature_unit": "celsius",
+        "wind_speed_unit": "kmh",
+        "precipitation_unit": "mm",
+    }
+    url = OPEN_METEO_FORECAST_URL + "?" + urllib.parse.urlencode(params)
+
+    try:
+        with urllib.request.urlopen(url, timeout=OPEN_METEO_TIMEOUT_SECONDS) as response:
+            body = response.read()
+    except urllib.error.HTTPError as error:
+        reason = ""
+        try:
+            reason = json.loads(error.read().decode("utf-8")).get("reason", "")
+        except Exception:
+            pass
+        raise WeatherFetchError(f"Open-Meteo returned HTTP {error.code} {reason}".strip())
+    except urllib.error.URLError as error:
+        if isinstance(error.reason, TimeoutError):
+            raise WeatherFetchError(
+                f"Open-Meteo did not respond within {OPEN_METEO_TIMEOUT_SECONDS} seconds"
+            )
+        raise WeatherFetchError(f"cannot reach Open-Meteo: {error.reason}")
+    except TimeoutError:
+        raise WeatherFetchError(
+            f"Open-Meteo did not respond within {OPEN_METEO_TIMEOUT_SECONDS} seconds"
+        )
+    except Exception as error:
+        raise WeatherFetchError(f"network error while contacting Open-Meteo: {error}")
+
+    try:
+        return json.loads(body.decode("utf-8"))
+    except ValueError:
+        raise WeatherFetchError("Open-Meteo returned an invalid response (not JSON)")
+
+
+def _parse_daily_response(data, expected_date):
+    """Validate the response and return values using the Weather model's field names."""
+    daily = data.get("daily") if isinstance(data, dict) else None
+    if not isinstance(daily, dict):
+        raise WeatherFetchError("response has no 'daily' section")
+
+    times = daily.get("time")
+    if not isinstance(times, list) or not times:
+        raise WeatherFetchError("response has no date")
+    if times[0] != expected_date.isoformat():
+        raise WeatherFetchError(
+            f"response date {times[0]!r} is not today ({expected_date.isoformat()})"
+        )
+
+    values = {}
+    for variable, field in DAILY_VARIABLES_TO_FIELDS.items():
+        series = daily.get(variable)
+        if not isinstance(series, list) or not series:
+            raise WeatherFetchError(f"missing variable: {variable}")
+        value = series[0]
+        if not _is_finite_number(value):
+            raise WeatherFetchError(f"invalid value for {variable}: {value!r}")
+        values[field] = float(value)
+
+    # Plausibility checks: physical limits only, not agricultural thresholds.
+    sunshine_seconds = values["sunlight_hours"]
+    if not 0 <= values["humidity_avg"] <= 100:
+        raise WeatherFetchError(f"humidity out of range: {values['humidity_avg']}")
+    if values["precipitation_mm"] < 0:
+        raise WeatherFetchError(f"negative precipitation: {values['precipitation_mm']}")
+    if values["wind_speed_kmh"] < 0:
+        raise WeatherFetchError(f"negative wind speed: {values['wind_speed_kmh']}")
+    if not 0 <= sunshine_seconds <= SECONDS_PER_DAY:
+        raise WeatherFetchError(f"sunshine duration out of range: {sunshine_seconds} seconds")
+    if not values["temperature_min"] <= values["temperature_avg"] <= values["temperature_max"]:
+        raise WeatherFetchError(
+            "temperatures inconsistent: "
+            f"min {values['temperature_min']}, mean {values['temperature_avg']}, "
+            f"max {values['temperature_max']}"
+        )
+
+    values["sunlight_hours"] = sunshine_seconds / SECONDS_PER_HOUR  # not rounded
+    values["weather_date"] = expected_date
+    return values
+
+
+def fetch_daily_weather(latitude, longitude, today=None):
+    """
+    Fetch today's daily weather for one location from Open-Meteo.
+    Returns weather_date plus the 7 Weather measurement fields.
+    Raises WeatherFetchError on any failure. Never touches the database.
+    `today` is only for tests; normal code leaves it out.
+    """
+    if today is None:
+        today = today_riyadh()
+
+    try:
+        _validate_coordinates(latitude, longitude)
+        data = _request_open_meteo(latitude, longitude)
+        values = _parse_daily_response(data, today)
+    except WeatherFetchError as error:
+        logger.warning("Weather fetch for (%s, %s) failed: %s", latitude, longitude, error)
+        raise
+
+    logger.info("Open-Meteo request for (%s, %s) succeeded for %s", latitude, longitude, today)
+    return values
 
