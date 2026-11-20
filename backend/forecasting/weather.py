@@ -6,8 +6,10 @@ import csv
 import logging
 import threading
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
+from django.utils import timezone
 
 
 REGIONS = {
@@ -310,4 +312,21 @@ def get_regions_with_cities():
     if _cities_by_region is None and not load_cities():
         return None
     return {region: list(cities) for region, cities in sorted(_cities_by_region.items())}
+
+
+# ---------------------------------------------------------------------------
+# Dates: "today" is always the Riyadh date, independent of Django's TIME_ZONE
+# ---------------------------------------------------------------------------
+
+RIYADH_TZ = ZoneInfo("Asia/Riyadh")
+
+
+def today_riyadh(now=None):
+    """
+    Return today's date in Asia/Riyadh.
+    `now` is only for tests: a timezone-aware datetime to use instead of the current time.
+    """
+    if now is None:
+        now = timezone.now()
+    return now.astimezone(RIYADH_TZ).date()
 
