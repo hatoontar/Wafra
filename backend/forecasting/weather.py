@@ -536,3 +536,95 @@ def _classify_integrity_error(error):
         return CONFLICT_WEATHER_ID
     return CONFLICT_OTHER
 
+
+# ---------------------------------------------------------------------------
+# Weather saving: update or create the location's single record
+# ---------------------------------------------------------------------------
+
+# Fields copied from fetch_daily_weather()'s result into the WEATHER row.
+WEATHER_VALUE_FIELDS = tuple(DAILY_VARIABLES_TO_FIELDS.values()) + ("weather_date",)
+
+# First insert attempt + one retry after a weather_id conflict.
+MAX_WEATHER_INSERT_ATTEMPTS = 2
+
+
+def _weather_field_values(values):
+    """Return the stored fields for a fetched day: 7 measurements, weather_date, source."""
+    fields = {field: values[field] for field in WEATHER_VALUE_FIELDS}
+    fields["source"] = WEATHER_SOURCE
+    return fields
+
+
+def _update_weather(location, values):
+    """Update the location's record with one UPDATE statement; return rows changed (0 or 1).
+
+    Midnight safety condition: a stored record with a newer weather_date is never
+    overwritten with older data (the WHERE clause then matches no row).
+    weather_id and location are never changed.
+    """
+    from .models import Weather
+
+    updated = Weather.objects.filter(
+        location=location,
+        weather_date__lte=values["weather_date"],
+    ).update(**_weather_field_values(values))
+
+    if updated:
+        logger.info("Weather record updated for %s (%s).", location, values["weather_date"])
+    return updated
+
+
+def _insert_weather(location, values):
+    """Insert a new record for the location with a new weather_id.
+
+    Runs inside transaction.atomic(): a rejected INSERT is rolled back on its own
+    and the connection stays usable. IntegrityError is raised to the caller.
+    """
+    from .models import Weather
+
+    with transaction.atomic():
+        Weather.objects.create(
+            weather_id=generate_weather_id(),
+            location=location,
+            **_weather_field_values(values),
+        )
+    logger.info("Weather record created for %s (%s).", location, values["weather_date"])
+
+
+def _save_weather(location, values, record_exists):
+    """Store a fetched day for the location and return the stored Weather record.
+
+    record_exists: whether a record for this location existed when it was read.
+    Raises DatabaseError (including an unexpected IntegrityError) on failure;
+    the caller decides the status.
+    """
+    from .models import Weather
+
+    if record_exists:
+        if _update_weather(location, values):
+            return Weather.objects.get(location=location)
+        stored = Weather.objects.filter(location=location).first()
+        if stored is not None:
+            # Nothing was updated because a newer record is stored: keep it.
+            return stored
+        # The record disappeared after it was read: insert it again below.
+
+    for attempt in range(1, MAX_WEATHER_INSERT_ATTEMPTS + 1):
+        try:
+            _insert_weather(location, values)
+            break
+        except IntegrityError as error:
+            conflict = _classify_integrity_error(error)
+            if conflict == CONFLICT_LOCATION:
+                # Another request created this location first: update it instead
+                # (the midnight safety condition still applies).
+                _update_weather(location, values)
+                break
+            if conflict == CONFLICT_WEATHER_ID and attempt < MAX_WEATHER_INSERT_ATTEMPTS:
+                logger.warning(
+                    "Weather ID collision for %s; retrying once with a new ID.", location
+                )
+                continue
+            raise
+
+    return Weather.objects.get(location=location)
