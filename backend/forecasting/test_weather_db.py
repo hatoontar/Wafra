@@ -18,12 +18,15 @@ rolled-back transaction. test_neondb holds only test data; delete it from the
 Neon Console (dev-weather branch) when the branch is no longer needed.
 """
 from datetime import date
+from unittest import mock
 
 from django.conf import settings
 from django.db import connection
 from django.test import TestCase
 
+from forecasting import weather
 from forecasting.models import Weather
+from forecasting.test_weather import LOGGER_NAME, TODAY, fake_response, valid_payload
 
 
 # ---------------------------------------------------------------------------
@@ -77,3 +80,95 @@ class TestDatabaseSetupCheck(TestCase):
         self.assertEqual(stored.weather_date, date(2026, 11, 20))
         self.assertEqual(stored.source, "Open-Meteo")
         self.assertEqual(Weather.objects.count(), 1)
+
+
+# ---------------------------------------------------------------------------
+# Scenarios 1-3: first fetch, once per day, one call per location
+# ---------------------------------------------------------------------------
+
+RIYADH = ("الرياض", "منطقة الرياض")
+RIYADH_LOCATION = "الرياض - منطقة الرياض"
+
+# Values valid_payload() produces, as stored in the Weather model's fields.
+EXPECTED_VALUES = {
+    "temperature_avg": 23.1,
+    "temperature_max": 28.8,
+    "temperature_min": 16.3,
+    "humidity_avg": 27.0,
+    "wind_speed_kmh": 6.5,
+    "precipitation_mm": 0.0,
+    "sunlight_hours": 10.0,  # 36000 seconds of sunshine
+}
+
+
+class WeatherDatabaseTestCase(TestCase):
+    """Fixed 'today' (TODAY) and a fake Open-Meteo that returns a valid day."""
+
+    def setUp(self):
+        super().setUp()
+        today_patcher = mock.patch.object(weather, "today_riyadh", return_value=TODAY)
+        today_patcher.start()
+        self.addCleanup(today_patcher.stop)
+
+        urlopen_patcher = mock.patch(
+            "urllib.request.urlopen",
+            side_effect=lambda *args, **kwargs: fake_response(valid_payload()),
+        )
+        self.urlopen = urlopen_patcher.start()
+        self.addCleanup(urlopen_patcher.stop)
+
+
+class FirstFetchAndDailyReuseTests(WeatherDatabaseTestCase):
+
+    def test_first_request_fetches_once_and_stores_the_record(self):
+        result = weather.get_weather_for_location(*RIYADH)
+
+        self.assertEqual(self.urlopen.call_count, 1)
+        self.assertEqual(result["status"], "current")
+        self.assertEqual(result["location"], RIYADH_LOCATION)
+        self.assertEqual(result["weather"], {"weather_date": TODAY, **EXPECTED_VALUES})
+
+        self.assertEqual(Weather.objects.count(), 1)
+        stored = Weather.objects.get(location=RIYADH_LOCATION)
+        self.assertRegex(stored.weather_id, r"^W[0-9a-f]{9}$")
+        self.assertEqual(stored.source, "Open-Meteo")
+        self.assertEqual(stored.weather_date, TODAY)
+        for field, value in EXPECTED_VALUES.items():
+            self.assertEqual(getattr(stored, field), value, field)
+
+    def test_second_request_same_day_makes_no_api_call(self):
+        first = weather.get_weather_for_location(*RIYADH)
+
+        with self.assertNoLogs(LOGGER_NAME, level="INFO"):
+            second = weather.get_weather_for_location(*RIYADH)
+
+        self.assertEqual(self.urlopen.call_count, 1)
+        self.assertEqual(second, first)
+        self.assertEqual(Weather.objects.count(), 1)
+
+    def test_extra_spaces_reuse_the_same_record(self):
+        weather.get_weather_for_location(*RIYADH)
+        result = weather.get_weather_for_location("  الرياض ", "منطقة   الرياض")
+
+        self.assertEqual(result["status"], "current")
+        self.assertEqual(result["location"], RIYADH_LOCATION)
+        self.assertEqual(self.urlopen.call_count, 1)
+        self.assertEqual(Weather.objects.count(), 1)
+
+    def test_one_api_call_per_location_per_day(self):
+        pairs = [
+            ("الرياض", "منطقة الرياض"),
+            ("جدة", "منطقة مكة المكرمة"),
+            ("الباحة", "منطقة الباحة"),
+            ("الباحة", "منطقة حائل"),  # same city name, different region
+        ]
+        for _ in range(2):  # every location requested twice on the same day
+            for city, region in pairs:
+                result = weather.get_weather_for_location(city, region)
+                self.assertEqual(result["status"], "current")
+
+        self.assertEqual(self.urlopen.call_count, len(pairs))
+        self.assertEqual(
+            set(Weather.objects.values_list("location", flat=True)),
+            {f"{city} - {region}" for city, region in pairs},
+        )
