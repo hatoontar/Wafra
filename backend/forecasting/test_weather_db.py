@@ -17,7 +17,8 @@ Django's final DROP DATABASE fails. With --keepdb, Django reuses test_neondb
 rolled-back transaction. test_neondb holds only test data; delete it from the
 Neon Console (dev-weather branch) when the branch is no longer needed.
 """
-from datetime import date
+from datetime import date, timedelta
+import urllib.error
 from unittest import mock
 
 from django.conf import settings
@@ -172,3 +173,135 @@ class FirstFetchAndDailyReuseTests(WeatherDatabaseTestCase):
             set(Weather.objects.values_list("location", flat=True)),
             {f"{city} - {region}" for city, region in pairs},
         )
+
+
+# ---------------------------------------------------------------------------
+# Scenarios 4-7: yesterday's record, API failures, midnight condition
+# ---------------------------------------------------------------------------
+
+YESTERDAY = TODAY - timedelta(days=1)
+TOMORROW = TODAY + timedelta(days=1)
+
+# Values of an older stored record (deliberately different from EXPECTED_VALUES).
+OLD_VALUES = {
+    "temperature_avg": 18.0,
+    "temperature_max": 22.0,
+    "temperature_min": 12.0,
+    "humidity_avg": 40.0,
+    "wind_speed_kmh": 10.0,
+    "precipitation_mm": 1.5,
+    "sunlight_hours": 8.0,
+}
+
+TODAYS_FETCHED_VALUES = {"weather_date": TODAY, **EXPECTED_VALUES}
+
+
+def store_weather(weather_date, weather_id="W00000000a", location=RIYADH_LOCATION):
+    """Create a stored record with OLD_VALUES (as an earlier request would have)."""
+    return Weather.objects.create(
+        weather_id=weather_id,
+        location=location,
+        source="Open-Meteo",
+        weather_date=weather_date,
+        **OLD_VALUES,
+    )
+
+
+class StoredRecordAndFailureTests(WeatherDatabaseTestCase):
+
+    def assert_record_unchanged(self, weather_id, weather_date):
+        self.assertEqual(Weather.objects.count(), 1)
+        stored = Weather.objects.get(location=RIYADH_LOCATION)
+        self.assertEqual(stored.weather_id, weather_id)
+        self.assertEqual(stored.weather_date, weather_date)
+        for field, value in OLD_VALUES.items():
+            self.assertEqual(getattr(stored, field), value, field)
+
+    # Scenario 4
+    def test_yesterdays_record_is_updated_in_place(self):
+        store_weather(YESTERDAY, weather_id="W00000000a")
+
+        result = weather.get_weather_for_location(*RIYADH)
+
+        self.assertEqual(self.urlopen.call_count, 1)
+        self.assertEqual(result["status"], "current")
+        self.assertEqual(result["weather"], TODAYS_FETCHED_VALUES)
+        self.assertEqual(Weather.objects.count(), 1)
+        stored = Weather.objects.get(location=RIYADH_LOCATION)
+        self.assertEqual(stored.weather_id, "W00000000a")  # same row, not a new one
+        self.assertEqual(stored.weather_date, TODAY)
+        for field, value in EXPECTED_VALUES.items():
+            self.assertEqual(getattr(stored, field), value, field)
+
+    # Scenario 5
+    def test_network_failure_keeps_yesterdays_record_as_outdated(self):
+        store_weather(YESTERDAY)
+        self.urlopen.side_effect = urllib.error.URLError("network unreachable")
+
+        with self.assertLogs(LOGGER_NAME, level="WARNING"):
+            result = weather.get_weather_for_location(*RIYADH)
+
+        self.assertEqual(self.urlopen.call_count, 1)
+        self.assertEqual(result["status"], "outdated")
+        self.assertEqual(result["location"], RIYADH_LOCATION)
+        self.assertEqual(result["weather"], {"weather_date": YESTERDAY, **OLD_VALUES})
+        self.assert_record_unchanged("W00000000a", YESTERDAY)
+
+    def test_invalid_response_keeps_yesterdays_record_as_outdated(self):
+        store_weather(YESTERDAY)
+        self.urlopen.side_effect = lambda *args, **kwargs: fake_response(
+            valid_payload(time=[YESTERDAY.isoformat()])  # not today's date
+        )
+
+        with self.assertLogs(LOGGER_NAME, level="WARNING"):
+            result = weather.get_weather_for_location(*RIYADH)
+
+        self.assertEqual(result["status"], "outdated")
+        self.assert_record_unchanged("W00000000a", YESTERDAY)
+
+    # Scenario 6
+    def test_failure_without_stored_record_is_unavailable(self):
+        self.urlopen.side_effect = urllib.error.URLError("network unreachable")
+
+        with self.assertLogs(LOGGER_NAME, level="WARNING"):
+            result = weather.get_weather_for_location(*RIYADH)
+
+        self.assertEqual(self.urlopen.call_count, 1)
+        self.assertEqual(
+            result,
+            {"status": "unavailable", "location": RIYADH_LOCATION, "weather": None},
+        )
+        self.assertEqual(Weather.objects.count(), 0)
+
+    # Scenario 7
+    def test_newer_stored_record_is_never_overwritten(self):
+        store_weather(TOMORROW, weather_id="W00000000b")
+
+        updated = weather._update_weather(RIYADH_LOCATION, TODAYS_FETCHED_VALUES)
+        self.assertEqual(updated, 0)
+
+        with self.assertNoLogs(LOGGER_NAME, level="INFO"):
+            stored = weather._save_weather(
+                RIYADH_LOCATION, TODAYS_FETCHED_VALUES, record_exists=True
+            )
+        self.assertEqual(stored.weather_date, TOMORROW)
+        self.assert_record_unchanged("W00000000b", TOMORROW)
+
+    def test_same_date_update_is_allowed(self):
+        store_weather(TODAY, weather_id="W00000000c")
+
+        updated = weather._update_weather(RIYADH_LOCATION, TODAYS_FETCHED_VALUES)
+
+        self.assertEqual(updated, 1)
+        stored = Weather.objects.get(location=RIYADH_LOCATION)
+        self.assertEqual(stored.weather_id, "W00000000c")
+        self.assertEqual(stored.temperature_avg, EXPECTED_VALUES["temperature_avg"])
+
+    def test_record_dated_after_today_counts_as_current(self):
+        store_weather(TOMORROW)
+
+        result = weather.get_weather_for_location(*RIYADH)
+
+        self.assertEqual(self.urlopen.call_count, 0)
+        self.assertEqual(result["status"], "current")
+        self.assertEqual(result["weather"]["weather_date"], TOMORROW)
