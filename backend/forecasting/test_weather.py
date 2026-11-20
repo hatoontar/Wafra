@@ -620,3 +620,36 @@ class ClassifyIntegrityErrorTests(SimpleTestCase):
     def test_error_without_cause_is_other(self):
         error = IntegrityError("no cause attached")
         self.assertEqual(weather._classify_integrity_error(error), weather.CONFLICT_OTHER)
+
+
+class GetWeatherForLocationWithoutLookupTests(CityLoaderStateMixin, SimpleTestCase):
+    """An unknown City + Region returns 'unavailable' before any database query
+    or Open-Meteo call (SimpleTestCase fails the test on any database query)."""
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch("urllib.request.urlopen")
+        self.urlopen = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def assert_unavailable_without_lookup(self, city, region):
+        with self.assertLogs(LOGGER_NAME, level="WARNING"):
+            result = weather.get_weather_for_location(city, region)
+        self.assertEqual(
+            result, {"status": "unavailable", "location": None, "weather": None}
+        )
+        self.urlopen.assert_not_called()
+
+    def test_unknown_city(self):
+        self.assert_unavailable_without_lookup("مدينة غير موجودة", "منطقة الرياض")
+
+    def test_city_in_wrong_region(self):
+        self.assert_unavailable_without_lookup("الرياض", "منطقة مكة المكرمة")
+
+    def test_empty_city_and_region(self):
+        self.assert_unavailable_without_lookup("", "")
+
+    def test_cities_file_missing(self):
+        missing = Path(tempfile.gettempdir()) / "wafra_no_such_cities.csv"
+        with mock.patch.object(weather, "_cities_csv_path", return_value=missing):
+            self.assert_unavailable_without_lookup("الرياض", "منطقة الرياض")

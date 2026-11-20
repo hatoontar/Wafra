@@ -628,3 +628,75 @@ def _save_weather(location, values, record_exists):
             raise
 
     return Weather.objects.get(location=location)
+
+
+# ---------------------------------------------------------------------------
+# Main weather logic: one location, at most one Open-Meteo call per day
+# ---------------------------------------------------------------------------
+
+STATUS_CURRENT = "current"
+STATUS_OUTDATED = "outdated"
+STATUS_UNAVAILABLE = "unavailable"
+
+
+def _weather_result(status, location=None, record=None):
+    """Build the returned dict: status, location, and the stored day's values (or None)."""
+    weather = None
+    if record is not None:
+        weather = {"weather_date": record.weather_date}
+        for field in DAILY_VARIABLES_TO_FIELDS.values():
+            weather[field] = getattr(record, field)
+    return {"status": status, "location": location, "weather": weather}
+
+
+def get_weather_for_location(city, region):
+    """Return today's weather for a farmer's City + Region pair.
+
+    status "current":     the stored record is for today (or later). If it already
+                          was, Open-Meteo is not called.
+    status "outdated":    today's data could not be fetched or saved; the last
+                          stored record is returned unchanged.
+    status "unavailable": no usable record (unknown location, or nothing stored
+                          and the fetch or save failed).
+    Expected failures never raise; they are logged and reflected in the status.
+    """
+    from .models import Weather
+
+    coordinates = get_city_coordinates(city, region)
+    if coordinates is None:
+        logger.warning(
+            "No coordinates for city %r in region %r; weather unavailable.", city, region
+        )
+        return _weather_result(STATUS_UNAVAILABLE)
+
+    location = coordinates["location"]
+    today = today_riyadh()
+
+    try:
+        record = Weather.objects.filter(location=location).first()
+    except DatabaseError:
+        logger.exception("Could not read the weather record for %s.", location)
+        return _weather_result(STATUS_UNAVAILABLE, location)
+
+    # Fast path: today's record is already stored, so no API call.
+    if record is not None and record.weather_date >= today:
+        return _weather_result(STATUS_CURRENT, location, record)
+
+    status_if_failed = STATUS_OUTDATED if record is not None else STATUS_UNAVAILABLE
+
+    try:
+        values = fetch_daily_weather(
+            coordinates["latitude"], coordinates["longitude"], today=today
+        )
+    except WeatherFetchError:
+        # fetch_daily_weather() has already logged the reason.
+        return _weather_result(status_if_failed, location, record)
+
+    try:
+        stored = _save_weather(location, values, record_exists=record is not None)
+    except (DatabaseError, Weather.DoesNotExist):
+        logger.exception("Could not save the weather record for %s.", location)
+        return _weather_result(status_if_failed, location, record)
+
+    status = STATUS_CURRENT if stored.weather_date >= today else STATUS_OUTDATED
+    return _weather_result(status, location, stored)
