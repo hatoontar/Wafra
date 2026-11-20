@@ -2,6 +2,12 @@ import urllib.request
 import urllib.parse
 import json
 import pandas as pd
+import csv
+import logging
+import threading
+from pathlib import Path
+
+from django.conf import settings
 
 
 REGIONS = {
@@ -153,4 +159,155 @@ def get_weather_condition(weather_code):
     }
 
     return conditions.get(weather_code, "غير معروف")
+
+
+# ---------------------------------------------------------------------------
+# Cities reference data (static CSV): city + region -> coordinates
+# ---------------------------------------------------------------------------
+
+logger = logging.getLogger(__name__)
+
+CITIES_CSV_RELATIVE_PATH = ("data", "reference", "selected_cities_25_percent.csv")
+
+REQUIRED_CITY_COLUMNS = (
+    "city_name_ar",
+    "city_name_en",
+    "region_name_ar",
+    "region_name_en",
+    "latitude",
+    "longitude",
+    "Location",
+)
+
+# One attempt at startup + one retry the first time the data is needed.
+MAX_CITY_LOAD_ATTEMPTS = 2
+
+_city_lookup = None        # {(city, region): {"latitude", "longitude", "location"}}
+_cities_by_region = None   # {region: [city, city, ...]}
+_city_load_attempts = 0
+_city_load_lock = threading.Lock()
+
+
+def _clean_text(text):
+    """Trim and collapse repeated whitespace. Letters are never changed."""
+    if text is None:
+        return ""
+    return " ".join(str(text).split())
+
+
+def build_location(city, region):
+    """The only place that creates the Weather.location value: 'City - Region'."""
+    return f"{_clean_text(city)} - {_clean_text(region)}"
+
+
+def _cities_csv_path():
+    return Path(settings.BASE_DIR).joinpath(*CITIES_CSV_RELATIVE_PATH)
+
+
+def _read_cities_file(path):
+    """
+    Read and validate the whole file into new dictionaries.
+    Raises ValueError on any problem, so nothing partial is ever kept.
+    """
+    lookup = {}
+    by_region = {}
+
+    with open(path, encoding="utf-8-sig", newline="") as csv_file:
+        reader = csv.DictReader(csv_file)
+
+        missing = [c for c in REQUIRED_CITY_COLUMNS if c not in (reader.fieldnames or [])]
+        if missing:
+            raise ValueError(f"missing columns: {missing}")
+
+        for line_no, row in enumerate(reader, start=2):
+            city = _clean_text(row["city_name_ar"])
+            region = _clean_text(row["region_name_ar"])
+            if not city or not region:
+                raise ValueError(f"line {line_no}: empty city or region")
+
+            try:
+                latitude = float(row["latitude"])
+                longitude = float(row["longitude"])
+            except (TypeError, ValueError):
+                raise ValueError(f"line {line_no}: invalid coordinates")
+            if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+                raise ValueError(f"line {line_no}: coordinates out of range")
+
+            location = build_location(city, region)
+            if location != _clean_text(row["Location"]):
+                raise ValueError(f"line {line_no}: Location column does not match city and region")
+
+            key = (city, region)
+            if key in lookup:
+                raise ValueError(f"line {line_no}: duplicate city-region combination: {location}")
+
+            lookup[key] = {
+                "latitude": latitude,
+                "longitude": longitude,
+                "location": location,
+            }
+            by_region.setdefault(region, []).append(city)
+
+    if not lookup:
+        raise ValueError("the file contains no cities")
+
+    for cities in by_region.values():
+        cities.sort()
+
+    return lookup, by_region
+
+
+def load_cities():
+    """
+    Load the cities CSV into memory. Never raises.
+    Returns True if the data is loaded, False otherwise.
+    """
+    global _city_lookup, _cities_by_region, _city_load_attempts
+
+    with _city_load_lock:
+        if _city_lookup is not None:
+            return True
+        if _city_load_attempts >= MAX_CITY_LOAD_ATTEMPTS:
+            return False
+
+        _city_load_attempts += 1
+        path = None
+
+        try:
+            path = _cities_csv_path()
+            lookup, by_region = _read_cities_file(path)
+        except Exception as error:  # path problem, missing file, unreadable file, or invalid content
+            _city_lookup = None
+            _cities_by_region = None
+            logger.error(
+                "Cities CSV could not be loaded (attempt %d of %d) from %s: %s",
+                _city_load_attempts, MAX_CITY_LOAD_ATTEMPTS, path, error,
+            )
+            return False
+
+        _city_lookup = lookup
+        _cities_by_region = by_region
+        logger.info("Loaded %d cities from %s", len(lookup), path)
+        return True
+
+
+def get_city_coordinates(city, region):
+    """
+    Exact lookup of a city in a region.
+    Returns {"latitude", "longitude", "location"} or None if not found / not loaded.
+    """
+    if _city_lookup is None and not load_cities():
+        return None
+    entry = _city_lookup.get((_clean_text(city), _clean_text(region)))
+    return dict(entry) if entry else None
+
+
+def get_regions_with_cities():
+    """
+    Regions with their cities, for the registration dropdown.
+    Returns {region: [city, ...]} or None if the data is not loaded.
+    """
+    if _cities_by_region is None and not load_cities():
+        return None
+    return {region: list(cities) for region, cities in sorted(_cities_by_region.items())}
 
