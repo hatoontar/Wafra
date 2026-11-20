@@ -6,7 +6,7 @@ Input (created by the Cleaning Code, clean_crop_requests.py):
     backend/data/crop_requests_grouped.csv      columns: crop, year, requests
 
 This script does NOT group any crops and does NOT change the input file.
-"Leafy Vegetables" is already one crop in the input file.
+"ورقيات" is already one crop in the input file.
 
 Models
 ------
@@ -58,7 +58,7 @@ Output folder (separate from the four-model results):
 Input checks (the script stops with an error if one fails)
 ----------------------------------------------------------
 * none of the six original leafy crop names is in the input
-* "Leafy Vegetables" exists
+* "ورقيات" exists
 * no duplicate crop-year records
 * every crop has consecutive years
 """
@@ -135,7 +135,7 @@ MARKERS = {
 
 # Names used only to CHECK the input. The grouping itself is done
 # in the Cleaning Code.
-LEAFY_NAME = "Leafy Vegetables"
+LEAFY_NAME = "ورقيات"
 ORIGINAL_LEAFY_NAMES = [
     "خس",       # Lettuce
     "جرجير",    # Arugula

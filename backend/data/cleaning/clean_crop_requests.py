@@ -13,12 +13,12 @@ Output 1 (as before):     backend/data/crop_requests_cleaned.csv
                           Same content as before the leafy grouping was added.
 Output 2 (new):           backend/data/crop_requests_grouped.csv
                           Same as Output 1, but the six leafy vegetables are
-                          replaced by ONE crop called "Leafy Vegetables".
+                          replaced by ONE crop called "ورقيات".
                           This is the file the Forecasting Code reads.
 Output 3 (new):           backend/data/crop_requests_leafy_audit.csv
                           One row per year: which of the six leafy crops have
                           a record, which are missing, and whether the year is
-                          included in "Leafy Vegetables".
+                          included in "ورقيات".
 
 Leafy Vegetables rules
 ----------------------
@@ -37,10 +37,10 @@ import pandas as pd
 from pathlib import Path
 
 # File paths
-INPUT_FILE = Path("backend/data/Total number of requests per crop type CSV.csv")
-OUTPUT_FILE = Path("backend/data/crop_requests_cleaned.csv")
-GROUPED_FILE = Path("backend/data/crop_requests_grouped.csv")
-LEAFY_AUDIT_FILE = Path("backend/data/crop_requests_leafy_audit.csv")
+INPUT_FILE = Path("data/Total number of requests per crop type CSV.csv")
+OUTPUT_FILE = Path("data/crop_requests_cleaned.csv")
+GROUPED_FILE = Path("data/crop_requests_grouped.csv")
+LEAFY_AUDIT_FILE = Path("data/crop_requests_leafy_audit.csv")
 
 # Selected crops
 SELECTED_CROPS = [
@@ -80,7 +80,7 @@ CROP_MAPPING = {
 }
 
 # Leafy vegetables group: Arabic name in the data -> English name for the audit.
-LEAFY_NAME = "Leafy Vegetables"
+LEAFY_NAME = "ورقيات"
 LEAFY_CROPS = {
     "خس": "Lettuce",
     "جرجير": "Arugula",
