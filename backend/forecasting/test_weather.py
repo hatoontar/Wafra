@@ -13,9 +13,11 @@ import urllib.error
 from datetime import date, datetime, timezone as dt_timezone
 from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
+from django.db import IntegrityError
 from django.test import SimpleTestCase
 
 from forecasting import weather
@@ -562,3 +564,59 @@ class GenerateWeatherIdTests(SimpleTestCase):
     def test_ids_are_unique(self):
         ids = {weather.generate_weather_id() for _ in range(1000)}
         self.assertEqual(len(ids), 1000)
+
+
+class _FakePostgresError(Exception):
+    """Stands in for the psycopg2 error Django keeps in IntegrityError.__cause__."""
+
+    def __init__(self, pgcode, constraint_name):
+        super().__init__("fake PostgreSQL error")
+        self.pgcode = pgcode
+        self.diag = SimpleNamespace(constraint_name=constraint_name)
+
+
+def _integrity_error_caused_by(cause):
+    """Return an IntegrityError chained to `cause`, the same way Django chains them."""
+    try:
+        try:
+            raise cause
+        except Exception as original:
+            raise IntegrityError("constraint violated") from original
+    except IntegrityError as error:
+        return error
+
+
+class ClassifyIntegrityErrorTests(SimpleTestCase):
+    """Telling the two WEATHER unique conflicts apart from everything else."""
+
+    def classify(self, pgcode, constraint_name):
+        cause = _FakePostgresError(pgcode, constraint_name)
+        return weather._classify_integrity_error(_integrity_error_caused_by(cause))
+
+    def test_location_unique_violation(self):
+        result = self.classify("23505", "WEATHER_location_63b2a7f0_uniq")
+        self.assertEqual(result, weather.CONFLICT_LOCATION)
+
+    def test_primary_key_violation(self):
+        result = self.classify("23505", "WEATHER_pkey")
+        self.assertEqual(result, weather.CONFLICT_WEATHER_ID)
+
+    def test_unique_violation_on_unknown_constraint_is_other(self):
+        result = self.classify("23505", "WEATHER_some_other_uniq")
+        self.assertEqual(result, weather.CONFLICT_OTHER)
+
+    def test_unique_violation_without_constraint_name_is_other(self):
+        result = self.classify("23505", None)
+        self.assertEqual(result, weather.CONFLICT_OTHER)
+
+    def test_not_null_violation_is_other(self):
+        result = self.classify("23502", "WEATHER_location_not_null")
+        self.assertEqual(result, weather.CONFLICT_OTHER)
+
+    def test_cause_without_postgres_details_is_other(self):
+        error = _integrity_error_caused_by(ValueError("not a database error"))
+        self.assertEqual(weather._classify_integrity_error(error), weather.CONFLICT_OTHER)
+
+    def test_error_without_cause_is_other(self):
+        error = IntegrityError("no cause attached")
+        self.assertEqual(weather._classify_integrity_error(error), weather.CONFLICT_OTHER)

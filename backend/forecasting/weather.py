@@ -12,6 +12,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
+from django.db import DatabaseError, IntegrityError, transaction
 from django.utils import timezone
 
 
@@ -498,4 +499,40 @@ WEATHER_ID_RANDOM_LENGTH = 9
 def generate_weather_id():
     """Return a new Weather ID: 'W' + 9 random lowercase hexadecimal characters."""
     return WEATHER_ID_PREFIX + secrets.token_hex(5)[:WEATHER_ID_RANDOM_LENGTH]
+
+
+# ---------------------------------------------------------------------------
+# Weather saving: identifying unique-constraint conflicts (PostgreSQL)
+# ---------------------------------------------------------------------------
+
+# PostgreSQL error code for a unique violation.
+PG_UNIQUE_VIOLATION = "23505"
+
+# Exact constraint names on the WEATHER table (verified on dev-weather).
+WEATHER_PK_CONSTRAINT = "WEATHER_pkey"
+WEATHER_LOCATION_CONSTRAINT = "WEATHER_location_63b2a7f0_uniq"
+
+CONFLICT_LOCATION = "location_conflict"
+CONFLICT_WEATHER_ID = "id_conflict"
+CONFLICT_OTHER = "other"
+
+
+def _classify_integrity_error(error):
+    """Return which WEATHER unique constraint an IntegrityError violated.
+
+    Django keeps the original psycopg2 error in error.__cause__. It carries the
+    PostgreSQL error code (pgcode) and the violated constraint name
+    (diag.constraint_name). Anything unexpected is CONFLICT_OTHER, never guessed.
+    """
+    cause = getattr(error, "__cause__", None)
+    pgcode = getattr(cause, "pgcode", None)
+    constraint = getattr(getattr(cause, "diag", None), "constraint_name", None)
+
+    if pgcode != PG_UNIQUE_VIOLATION:
+        return CONFLICT_OTHER
+    if constraint == WEATHER_LOCATION_CONSTRAINT:
+        return CONFLICT_LOCATION
+    if constraint == WEATHER_PK_CONSTRAINT:
+        return CONFLICT_WEATHER_ID
+    return CONFLICT_OTHER
 
