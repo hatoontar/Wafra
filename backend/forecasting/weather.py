@@ -700,3 +700,12 @@ def get_weather_for_location(city, region):
 
     status = STATUS_CURRENT if stored.weather_date >= today else STATUS_OUTDATED
     return _weather_result(status, location, stored)
+
+
+def get_weather_for_farmer(farmer):
+    """Return today's weather for the farmer's registered City + Region.
+
+    Thin wrapper for the weather view (Stage 5): all logic is in
+    get_weather_for_location(). The farmer record is only read, never changed.
+    """
+    return get_weather_for_location(farmer.city, farmer.region)

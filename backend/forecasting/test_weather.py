@@ -21,7 +21,7 @@ from django.db import IntegrityError
 from django.test import SimpleTestCase
 
 from forecasting import weather
-from forecasting.models import Weather
+from forecasting.models import Farmer, Weather
 
 
 LOGGER_NAME = "forecasting.weather"
@@ -653,3 +653,27 @@ class GetWeatherForLocationWithoutLookupTests(CityLoaderStateMixin, SimpleTestCa
         missing = Path(tempfile.gettempdir()) / "wafra_no_such_cities.csv"
         with mock.patch.object(weather, "_cities_csv_path", return_value=missing):
             self.assert_unavailable_without_lookup("الرياض", "منطقة الرياض")
+
+
+class GetWeatherForFarmerTests(CityLoaderStateMixin, SimpleTestCase):
+    """The wrapper passes the farmer's own City and Region (no database)."""
+
+    def test_passes_farmer_city_and_region_unchanged(self):
+        farmer = Farmer(city="الرياض", region="منطقة الرياض")
+        sentinel = object()
+        with mock.patch.object(
+            weather, "get_weather_for_location", return_value=sentinel
+        ) as inner:
+            result = weather.get_weather_for_farmer(farmer)
+        inner.assert_called_once_with("الرياض", "منطقة الرياض")
+        self.assertIs(result, sentinel)
+
+    def test_farmer_with_unknown_location_is_unavailable(self):
+        farmer = Farmer(city="مدينة غير موجودة", region="منطقة الرياض")
+        with mock.patch("urllib.request.urlopen") as urlopen:
+            with self.assertLogs(LOGGER_NAME, level="WARNING"):
+                result = weather.get_weather_for_farmer(farmer)
+        self.assertEqual(
+            result, {"status": "unavailable", "location": None, "weather": None}
+        )
+        urlopen.assert_not_called()
