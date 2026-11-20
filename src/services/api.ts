@@ -84,3 +84,41 @@ export async function deleteFarmerProduce(email: string, produceId: string) {
     }
   );
 }
+export type ApiFarmerProfile = {
+  name: string;
+  farm_name: string;
+  email: string;
+  phone_num: string;
+  city: string;
+  region: string;
+  address: string;
+  agricultural_reg_no: string;
+  visibility: 'Public' | 'Private';
+  rating: number | null;
+};
+
+export type UpdateFarmerProfileData = {
+  phone_num?: string;
+  city?: string;
+  region?: string;
+  address?: string;
+};
+
+export async function getFarmerProfile(email: string) {
+  return apiRequest<ApiFarmerProfile>(
+    `/farmer/profile/?email=${encodeURIComponent(email)}`
+  );
+}
+
+export async function updateFarmerProfile(
+  email: string,
+  data: UpdateFarmerProfileData
+) {
+  return apiRequest<ApiFarmerProfile & { message: string }>(
+    `/farmer/profile/?email=${encodeURIComponent(email)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }
+  );
+}

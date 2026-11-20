@@ -181,13 +181,15 @@ def farmer_produce(request):
                 )
 
             if category not in [
-                "Fruits",
-                "Vegetables",
-                "Herbs",
-                "Dates",
-                "Legumes"
-            ]:
-                return JsonResponse(
+                  "Vegetables",
+                  "Fruits",
+                  "Dates",
+                  "Leafy Greens",
+                  "Grains and Legumes",
+                  "Fodder"
+                ]:
+
+                 return JsonResponse(
                     {"error": "Invalid category"},
                     status=400
                 )

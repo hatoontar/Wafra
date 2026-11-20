@@ -98,15 +98,17 @@ class Produce(models.Model):
         ]
     )
     category = models.CharField(
-        max_length=20,
-        choices=[
-            ('Fruits', 'Fruits'),
-            ('Vegetables', 'Vegetables'),
-            ('Herbs', 'Herbs'),
-            ('Dates', 'Dates'),
-            ('Legumes', 'Legumes'),
-        ]
-    )
+    max_length=30,
+    choices=[
+        ('Vegetables', 'Vegetables'),
+        ('Fruits', 'Fruits'),
+        ('Dates', 'Dates'),
+        ('Leafy Greens', 'Leafy Greens'),
+        ('Grains and Legumes', 'Grains and Legumes'),
+        ('Fodder', 'Fodder'),
+    ]
+)
+
     farmer_email = models.CharField(max_length=100)
     recommendation_id = models.CharField(max_length=10)
 

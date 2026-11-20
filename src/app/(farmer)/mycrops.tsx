@@ -1,19 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  Alert,
   FlatList,
   Pressable,
   StyleSheet,
   Text,
-  View,
+  View
 } from 'react-native';
 import AddProduceModal, { NewProduceInput } from '../../components/farmer/AddProduceModal';
 import CropCareModal from '../../components/farmer/CropCareModal';
 import DeleteConfirmModal from '../../components/farmer/DeleteConfirmModal';
 import EditProduceModal, { EditProduceInput } from '../../components/farmer/EditProduceModal';
 
-// ---- MOCK DATA (swap for real API data once backend is ready) ----
+import { addFarmerProduce, deleteFarmerProduce, getFarmerProduce, updateFarmerProduce, } from '../../services/api';
+
 type Produce = {
   id: string;
   name: string;
@@ -24,85 +27,135 @@ type Produce = {
   iconBg: string;
 };
 
-const initialProduce: Produce[] = [
-  {
-    id: '1',
-    name: 'طماطم',
-    pricePerKg: 4,
-    quantityKg: 500,
-    available: true,
-    iconColor: '#DC2626',
-    iconBg: '#FDECEC',
-  },
-  {
-    id: '2',
-    name: 'برتقال',
-    pricePerKg: 5,
-    quantityKg: 800,
-    available: true,
-    iconColor: '#F97316',
-    iconBg: '#FFF1E6',
-  },
-  {
-    id: '3',
-    name: 'تمر سكري',
-    pricePerKg: 12,
-    quantityKg: 1000,
-    available: false,
-    iconColor: '#92400E',
-    iconBg: '#FBF0E3',
-  },
-  {
-    id: '4',
-    name: 'جزر',
-    pricePerKg: 6,
-    quantityKg: 300,
-    available: true,
-    iconColor: '#EA580C',
-    iconBg: '#FFF1E6',
-  },
-];
 // --------------------------------------------------------------
 
 export default function MyCropsScreen() {
-  const [produce, setProduce] = useState<Produce[]>(initialProduce);
+  const [produce, setProduce] = useState<Produce[]>([]);
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
   const [editingProduce, setEditingProduce] = useState<Produce | null>(null);
   const [cropCareFor, setCropCareFor] = useState<Produce | null>(null);
   const [deletingProduce, setDeletingProduce] = useState<Produce | null>(null);
+  useEffect(() => {
+  const loadProduce = async () => {
+    try {
+      // Get the logged-in farmer's email
+      const email = await AsyncStorage.getItem('farmerEmail');
+
+      if (!email) {
+        Alert.alert('Notice', 'No logged-in account was found');
+        return;
+      }
+
+      // Fetch the farmer's produce from the backend
+      const response = await getFarmerProduce(email);
+
+      // Convert backend data to the format used by the screen
+      const mappedProduce: Produce[] = response.produces.map((item) => ({
+        id: item.produce_id,
+        name: item.produce_name,
+        pricePerKg: item.price,
+        quantityKg: item.quantity,
+        available: item.availability === 'Ready',
+        iconColor: '#16A34A',
+        iconBg: '#E8FBF0',
+      }));
+
+      setProduce(mappedProduce);
+    } catch (error) {
+      Alert.alert(
+        'Error',
+        error instanceof Error ? error.message : 'Failed to load crops'
+      );
+    }
+  };
+
+  loadProduce();
+}, []);
 
   // with this:
 const handleDelete = (item: Produce) => {
   setDeletingProduce(item);
 };
 
-const handleConfirmDelete = () => {
+const handleConfirmDelete = async () => {
   if (!deletingProduce) return;
-  // TODO: call delete API once backend is ready
-  setProduce((prev) => prev.filter((p) => p.id !== deletingProduce.id));
-  setDeletingProduce(null);
-};
 
-  // with this:
+  try {
+    const email = await AsyncStorage.getItem('farmerEmail');
+
+    if (!email) {
+      Alert.alert('Error', 'No logged-in account was found');
+      return;
+    }
+
+    await deleteFarmerProduce(email, deletingProduce.id);
+
+    setProduce((prev) =>
+      prev.filter((p) => p.id !== deletingProduce.id)
+    );
+
+    setDeletingProduce(null);
+
+    Alert.alert('Success', 'Crop deleted successfully');
+  } catch (error) {
+    Alert.alert(
+      'Error',
+      error instanceof Error ? error.message : 'Failed to delete crop'
+    );
+  }
+};
 const handleEdit = (item: Produce) => {
   setEditingProduce(item);
 };
 
-const handleSubmitEditProduce = (id: string, data: EditProduceInput) => {
-  setProduce((prev) =>
-    prev.map((p) =>
-      p.id === id
-        ? {
-            ...p,
-            pricePerKg: Number(data.price) || p.pricePerKg,
-            quantityKg: Number(data.quantity) || p.quantityKg,
-            available: data.available,
-          }
-        : p
-    )
-  );
-  // TODO: replace with real API call (PATCH /produce/:id) once backend is ready
-  setEditingProduce(null);
+const handleSubmitEditProduce = async (
+  id: string,
+  data: EditProduceInput
+) => {
+  try {
+    const email = await AsyncStorage.getItem('farmerEmail');
+
+    if (!email) {
+      Alert.alert('Error', 'No logged-in account was found');
+      return;
+    }
+
+    const currentProduce = produce.find((p) => p.id === id);
+
+    if (!currentProduce) {
+      Alert.alert('Error', 'Crop not found');
+      return;
+    }
+
+    await updateFarmerProduce(email, {
+      produce_id: id,
+      price: Number(data.price) || currentProduce.pricePerKg,
+      quantity: Number(data.quantity) || currentProduce.quantityKg,
+      availability: data.available ? 'Ready' : 'Not Ready',
+    });
+
+    const response = await getFarmerProduce(email);
+
+    const mappedProduce: Produce[] = response.produces.map((item) => ({
+      id: item.produce_id,
+      name: item.produce_name,
+      pricePerKg: item.price,
+      quantityKg: item.quantity,
+      available: item.availability === 'Ready',
+      iconColor: '#16A34A',
+      iconBg: '#E8FBF0',
+    }));
+
+    setProduce(mappedProduce);
+    setEditingProduce(null);
+
+    Alert.alert('Success', 'Crop updated successfully');
+  } catch (error) {
+    Alert.alert(
+      'Error',
+      error instanceof Error ? error.message : 'Failed to update crop'
+    );
+  }
 };
 
 
@@ -114,21 +167,58 @@ const handleCropCare = (item: Produce) => {
     setIsAddModalVisible(true);
   };
 
-  const handleSubmitNewProduce = (data: NewProduceInput) => {
-    const newItem: Produce = {
-      id: Date.now().toString(),
-      name: data.cropName,
-      pricePerKg: Number(data.price) || 0,
-      quantityKg: Number(data.quantity) || 0,
-      available: data.available,
+  const handleSubmitNewProduce = async (data: NewProduceInput) => {
+  try {
+    const email = await AsyncStorage.getItem('farmerEmail');
+
+    if (!email) {
+      Alert.alert('Error', 'No logged-in account was found');
+      return;
+    }
+
+    if (!data.category) {
+      Alert.alert('Error', 'Invalid crop category');
+      return;
+    }
+
+    await addFarmerProduce(email, {
+      produce_name: data.cropName,
+      price: Number(data.price) || 0,
+      quantity: parseInt(data.quantity, 10) || 0,
+      availability: data.available ? 'Ready' : 'Not Ready',
+      category: data.category as
+        | 'Vegetables'
+        | 'Fruits'
+        | 'Dates'
+        | 'Leafy Greens'
+        | 'Grains and Legumes'
+        | 'Fodder',
+    });
+
+    const response = await getFarmerProduce(email);
+
+    const mappedProduce: Produce[] = response.produces.map((item) => ({
+      id: item.produce_id,
+      name: item.produce_name,
+      pricePerKg: item.price,
+      quantityKg: item.quantity,
+      available: item.availability === 'Ready',
       iconColor: '#16A34A',
       iconBg: '#E8FBF0',
-    };
+    }));
 
-    // TODO: replace with real API call (POST /produce) once backend is ready
-    setProduce((prev) => [newItem, ...prev]);
+    setProduce(mappedProduce);
     setIsAddModalVisible(false);
-  };
+
+    Alert.alert('Success', 'Crop added successfully');
+  } catch (error) {
+    Alert.alert(
+      'Error',
+      error instanceof Error ? error.message : 'Failed to add crop'
+    );
+  }
+};
+
 
   return (
     <>
