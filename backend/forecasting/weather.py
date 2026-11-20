@@ -6,6 +6,7 @@ import pandas as pd
 import csv
 import logging
 import math
+import secrets
 import threading
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -485,4 +486,16 @@ def fetch_daily_weather(latitude, longitude, today=None):
 
     logger.info("Open-Meteo request for (%s, %s) succeeded for %s", latitude, longitude, today)
     return values
+
+# ---------------------------------------------------------------------------
+# Weather records: ID generation
+# ---------------------------------------------------------------------------
+
+WEATHER_ID_PREFIX = "W"
+WEATHER_ID_RANDOM_LENGTH = 9
+
+
+def generate_weather_id():
+    """Return a new Weather ID: 'W' + 9 random lowercase hexadecimal characters."""
+    return WEATHER_ID_PREFIX + secrets.token_hex(5)[:WEATHER_ID_RANDOM_LENGTH]
 

@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlsplit
 from django.test import SimpleTestCase
 
 from forecasting import weather
+from forecasting.models import Weather
 
 
 LOGGER_NAME = "forecasting.weather"
@@ -543,3 +544,21 @@ class FetchDailyWeatherTests(SimpleTestCase):
                 self.urlopen.reset_mock()
                 self.fetch(latitude=latitude, longitude=longitude)
                 self.assertEqual(self.urlopen.call_count, 1)
+
+# ---------------------------------------------------------------------------
+# D. Weather ID generation
+# ---------------------------------------------------------------------------
+
+class GenerateWeatherIdTests(SimpleTestCase):
+
+    def test_format(self):
+        for _ in range(100):
+            self.assertRegex(weather.generate_weather_id(), r"^W[0-9a-f]{9}$")
+
+    def test_length_fits_model_field(self):
+        max_length = Weather._meta.get_field("weather_id").max_length
+        self.assertEqual(len(weather.generate_weather_id()), max_length)
+
+    def test_ids_are_unique(self):
+        ids = {weather.generate_weather_id() for _ in range(1000)}
+        self.assertEqual(len(ids), 1000)
