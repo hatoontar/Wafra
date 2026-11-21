@@ -15,14 +15,14 @@ Unchanged (same code and settings as the four-model script):
 New:
     Tuned ARIMA
 
-Validation (unchanged): expanding-window, one-step-ahead walk-forward.
+Validation (unchanged): expanding-window, one-step-ahead expanding-window.
     The first 4 observations of each crop are the initial training window and
     every later year is a test point, predicted from the earlier years only.
 
 Tuned ARIMA
 -----------
-* 20 candidate orders (p, d, q): every p, d, q from 0 to 3 with p + d + q <= 3.
-* At EVERY walk-forward step the order is chosen again, using only the
+* 8 candidate orders (p, d, q), with each of p, d, q restricted to 0 or 1.
+* At EVERY expanding-window step the order is chosen again, using only the
   history available at that step (the years before the test year):
       - fit each order on history[:-2] and forecast the next known year,
       - add that actual year and forecast the last known year,
@@ -32,25 +32,32 @@ Tuned ARIMA
 * Tuning needs 6 known years (4 to fit + 2 to validate). With fewer, the
   forecast is NOT produced and is NOT replaced by Naive: the row is marked
   "not_eligible" and the crop-year is left out of the five-model comparison.
-* If no candidate order works, the forecast fails and is recorded as failed.
+* If no candidate order works, this is a genuine failure and Naive is used as fallback.
 
 Metrics
 -------
-MAE is the primary metric: the best model is the one with the lowest MAE.
-RMSE and WAPE are supplementary.
+MAE is the primary evaluation metric. RMSE and WAPE are supplementary.
+For crop-level model selection, Naive is the default. An alternative is selected
+only when it has lower absolute error than Naive in a strict majority of the
+comparable test years for that crop. Among qualifying alternatives, the lowest
+MAE is selected. RMSE-based prediction intervals are not implemented here
+while the interval method is awaiting professor clarification.
 
 Fair comparison
 ---------------
-* A model that fails is NOT replaced by Naive. Its forecast stays empty and
-  the failure is recorded in model_failures.csv.
+* Finite negative forecasts are clipped to zero and individually recorded,
+  including ARIMA internal-validation forecasts.
+* Genuine model failures (fit errors or non-finite forecasts) use a Naive
+  fallback, matching the Dataset 3 script. Failures and fallbacks are recorded.
+* Tuned ARIMA not-eligible rows remain without a forecast; they are not failures.
 * Because Tuned ARIMA needs 6 known years, it has fewer forecasts than the
   other models. The FIVE-MODEL comparison therefore uses only the crop-years
   where ALL five models produced a forecast (the shared set).
 * Two four-model tables are also saved, so the effect of adding Tuned ARIMA
   can be seen: the four models on all their crop-years (the previous result)
   and the four models on the same shared set as the five-model table.
-* Negative forecasts are clipped to 0 (requests cannot be negative). This is
-  recorded (clipped_to_zero) and counted.
+* Negative forecasts are clipped to 0 during tuning and testing. Every
+  clipping event is saved with its crop, year, model, stage and original value.
 
 Output folder (separate from the four-model results):
     model_comparison_dataset2_grouped_tuned_arima/
@@ -105,13 +112,12 @@ TUNED_NAME = "Tuned ARIMA"
 MODELS = BASE_MODELS + [TUNED_NAME]
 
 # Tuned ARIMA settings.
-# 20 candidate orders: p, d, q in 0..3 with p + d + q <= 3.
+# Restricted candidate orders: p, d, q are each 0 or 1.
 ARIMA_ORDERS = [
     (p, d, q)
-    for p in range(4)
-    for d in range(4)
-    for q in range(4)
-    if p + d + q <= 3
+    for p in range(2)
+    for d in range(2)
+    for q in range(2)
 ]
 
 TUNED_VALIDATION_STEPS = 2
@@ -399,26 +405,57 @@ def xgb_forecast(history, n_lags=3):
 # 3b. TUNED ARIMA (new fifth model)
 # ============================================================
 
-def tune_arima_order(history):
+def record_clipped_forecast(
+    raw_prediction,
+    clipping_rows,
+    crop,
+    forecast_year,
+    model_name,
+    stage,
+    validation_year=None,
+    arima_order=""
+):
     """
-    Choose the ARIMA order using ONLY the history it is given.
+    Apply the non-negativity rule and record every finite negative forecast.
 
-    `history` already contains only the years BEFORE the test year, so the
-    test value can never influence the choice.
+    `forecast_year` is the outer expanding-window test year. For internal ARIMA
+    tuning, `validation_year` identifies the historical year being forecast.
+    """
+    prediction = float(raw_prediction)
+
+    if not np.isfinite(prediction):
+        raise ValueError("Model returned a non-finite forecast.")
+
+    if prediction < 0:
+        clipping_rows.append({
+            "crop": crop,
+            "forecast_year": int(forecast_year),
+            "validation_year": (
+                int(validation_year) if validation_year is not None else ""
+            ),
+            "model": model_name,
+            "stage": stage,
+            "arima_order": str(arima_order) if arima_order else "",
+            "original_prediction": prediction,
+            "corrected_prediction": 0.0,
+        })
+        return 0.0, True
+
+    return prediction, False
+
+
+def tune_arima_order(history, crop, forecast_year, history_years, clipping_rows):
+    """
+    Choose the ARIMA order using ONLY observations before forecast_year.
 
     Two chronological one-step-ahead validation forecasts are made inside
-    the history:
-        fold 1: fit on history[:-2], forecast the next known year
-        fold 2: add that actual year, refit, forecast the last known year
-    MAE over the two forecasts is the selection metric.
+    the available history. Each negative validation prediction is clipped
+    to zero and recorded before calculating validation MAE.
 
-    A candidate order is skipped if it cannot be fitted, or if one of its
-    validation forecasts is not finite or is negative.
-
-    Returns: best order, its validation MAE, number of candidates that worked.
+    The test-year actual value is never used for order selection.
     """
-
     history = np.asarray(history, dtype=float)
+    history_years = np.asarray(history_years, dtype=int)
 
     if len(history) < TUNED_MIN_HISTORY:
         raise ValueError(
@@ -428,25 +465,34 @@ def tune_arima_order(history):
 
     fit_part = history[:-TUNED_VALIDATION_STEPS]
     validation_actuals = history[-TUNED_VALIDATION_STEPS:]
+    validation_years = history_years[-TUNED_VALIDATION_STEPS:]
 
     scores = []
 
     for order in ARIMA_ORDERS:
-
         try:
             fold_history = fit_part.copy()
             fold_errors = []
 
-            for actual in validation_actuals:
+            for actual, validation_year in zip(
+                validation_actuals, validation_years
+            ):
+                raw_prediction = arima_forecast(fold_history, order=order)
 
-                prediction = arima_forecast(fold_history, order=order)
-
-                if not np.isfinite(prediction) or prediction < 0:
-                    raise ValueError("Invalid or negative validation forecast.")
+                prediction, _ = record_clipped_forecast(
+                    raw_prediction,
+                    clipping_rows,
+                    crop=crop,
+                    forecast_year=forecast_year,
+                    validation_year=validation_year,
+                    model_name="Tuned ARIMA candidate",
+                    stage="arima_tuning_validation",
+                    arima_order=order,
+                )
 
                 fold_errors.append(abs(float(actual) - prediction))
 
-                # The actual value (never a forecast) joins the fit data.
+                # Add the actual observation, never the forecast.
                 fold_history = np.append(fold_history, float(actual))
 
             scores.append((float(np.mean(fold_errors)), sum(order), order))
@@ -479,18 +525,22 @@ MODEL_FUNCTIONS = {
 }
 
 
-def forecast_one_model(model_name, history):
+def forecast_one_model(
+    model_name,
+    history,
+    crop,
+    forecast_year,
+    history_years,
+    clipping_rows,
+    failure_rows
+):
     """
-    One forecast, same rules for all models.
+    Produce one forecast.
 
-    * If the model fails (or returns a non-finite number) the forecast is
-      EMPTY (NaN) and the reason is recorded. It is NOT replaced by Naive.
-    * A negative forecast is clipped to 0 (crop requests cannot be negative)
-      and flagged with clipped_to_zero = True.
-    * For Tuned ARIMA the selected order is also returned, even if the final
-      fit fails afterwards.
+    Finite negative predictions are clipped to zero and logged.
+    Genuine failures use the last observed value (Naive fallback), and the
+    failure is recorded. Tuned ARIMA is re-tuned using only prior years.
     """
-
     info = {
         "selected_order": "",
         "validation_mae": np.nan,
@@ -498,40 +548,63 @@ def forecast_one_model(model_name, history):
     }
 
     try:
-
         if model_name == TUNED_NAME:
-
-            order, validation_mae, n_valid = tune_arima_order(history)
+            order, validation_mae, n_valid = tune_arima_order(
+                history,
+                crop,
+                forecast_year,
+                history_years,
+                clipping_rows,
+            )
 
             info["selected_order"] = str(order)
             info["validation_mae"] = validation_mae
             info["n_valid_candidates"] = n_valid
 
             raw = arima_forecast(history, order=order)
-
         else:
             raw = MODEL_FUNCTIONS[model_name](history)
 
-        if not np.isfinite(raw):
-            raise ValueError("Model returned a non-finite forecast.")
-
-    except Exception as exc:
+        prediction, clipped = record_clipped_forecast(
+            raw,
+            clipping_rows,
+            crop=crop,
+            forecast_year=forecast_year,
+            model_name=model_name,
+            stage="test_forecast",
+            arima_order=info["selected_order"],
+        )
 
         return {
-            "prediction": np.nan,
-            "failed": True,
-            "failure_reason": f"{type(exc).__name__}: {exc}",
-            "clipped_to_zero": False,
+            "prediction": prediction,
+            "failed": False,
+            "failure_reason": "",
+            "fallback_used": False,
+            "clipped_to_zero": clipped,
             **info,
         }
 
-    return {
-        "prediction": max(0.0, float(raw)),
-        "failed": False,
-        "failure_reason": "",
-        "clipped_to_zero": bool(raw < 0),
-        **info,
-    }
+    except Exception as exc:
+        # Match Dataset 3: Naive fallback is reserved for genuine failures.
+        fallback_prediction = float(history[-1])
+
+        failure_rows.append({
+            "crop": crop,
+            "year": int(forecast_year),
+            "model": model_name,
+            "failure_reason": f"{type(exc).__name__}: {exc}",
+            "fallback": "Naive",
+            "fallback_prediction": fallback_prediction,
+        })
+
+        return {
+            "prediction": fallback_prediction,
+            "failed": True,
+            "failure_reason": f"{type(exc).__name__}: {exc}",
+            "fallback_used": True,
+            "clipped_to_zero": False,
+            **info,
+        }
 
 
 
@@ -569,42 +642,38 @@ def calculate_metrics(actuals, predictions):
 
 
 # ============================================================
-# 5. WALK-FORWARD VALIDATION FOR ONE CROP
+# 5. expanding-window VALIDATION FOR ONE CROP
 # ============================================================
 
-def walk_forward_validation(crop, series, model_name):
+def expanding_window_validation(
+    crop,
+    series,
+    model_name,
+    clipping_rows,
+    failure_rows
+):
     """
-    Expanding-window walk-forward validation (unchanged method).
+    Expanding-window expanding-window validation.
 
-    For each crop:
-    1. Start with the first MIN_TRAIN_YEARS observations.
-    2. Predict the next year using only the earlier years.
-    3. Add the actual observation to the history.
-    4. Repeat until the end of the crop's available data.
+    Start with MIN_TRAIN_YEARS, forecast the next year using only earlier
+    actual observations, then add the actual test-year value to history.
 
-    Each prediction is one-step-ahead.
-    Returns one row per test year.
-
-    Tuned ARIMA needs TUNED_MIN_HISTORY known years. With fewer, no forecast
-    is made (status = "not_eligible"); nothing is replaced by Naive.
+    Tuned ARIMA requires TUNED_MIN_HISTORY known years. If it is not eligible,
+    no forecast is produced for that crop-year.
     """
-
     values = series.values.astype(float)
     years = series.index.to_numpy(dtype=int)
-
     rows = []
 
     for i in range(MIN_TRAIN_YEARS, len(series)):
-
-        # Only data BEFORE the test year (actual values, never forecasts).
         history = list(values[:i])
-
+        history_years = years[:i]
         actual = float(values[i])
+        forecast_year = int(years[i])
 
         not_eligible_reason = ""
 
         if model_name == TUNED_NAME and len(history) < TUNED_MIN_HISTORY:
-
             not_eligible_reason = (
                 f"Needs {TUNED_MIN_HISTORY} known years "
                 f"({TUNED_MIN_HISTORY - TUNED_VALIDATION_STEPS} to fit + "
@@ -616,27 +685,35 @@ def walk_forward_validation(crop, series, model_name):
                 "prediction": np.nan,
                 "failed": False,
                 "failure_reason": "",
+                "fallback_used": False,
                 "clipped_to_zero": False,
                 "selected_order": "",
                 "validation_mae": np.nan,
                 "n_valid_candidates": np.nan,
             }
-
         else:
-            result = forecast_one_model(model_name, history)
+            result = forecast_one_model(
+                model_name,
+                history,
+                crop,
+                forecast_year,
+                history_years,
+                clipping_rows,
+                failure_rows,
+            )
 
         prediction = result["prediction"]
 
         if not_eligible_reason:
             status = "not_eligible"
-        elif result["failed"]:
-            status = "failed"
+        elif result["fallback_used"]:
+            status = "fallback_naive"
         else:
             status = "forecast"
 
         rows.append({
             "crop": crop,
-            "year": int(years[i]),
+            "year": forecast_year,
             "model": model_name,
             "actual": actual,
             "prediction": prediction,
@@ -646,6 +723,7 @@ def walk_forward_validation(crop, series, model_name):
             ),
             "status": status,
             "failed": result["failed"],
+            "fallback_used": result["fallback_used"],
             "failure_reason": result["failure_reason"],
             "not_eligible_reason": not_eligible_reason,
             "clipped_to_zero": result["clipped_to_zero"],
@@ -658,6 +736,7 @@ def walk_forward_validation(crop, series, model_name):
         })
 
     return rows
+
 
 
 # ============================================================
@@ -686,6 +765,8 @@ def shared_flag(predictions_df, models):
 def run_all_models(crop_series):
 
     prediction_rows = []
+    clipping_rows = []
+    failure_rows = []
 
     for crop, series in crop_series.items():
 
@@ -707,16 +788,18 @@ def run_all_models(crop_series):
         )
 
         print(
-            f"Walk-forward test observations: "
+            f"expanding-window test observations: "
             f"{len(series) - MIN_TRAIN_YEARS}"
         )
 
         for model_name in MODELS:
 
-            rows = walk_forward_validation(
+            rows = expanding_window_validation(
                 crop,
                 series,
-                model_name
+                model_name,
+                clipping_rows,
+                failure_rows,
             )
 
             prediction_rows.extend(rows)
@@ -744,8 +827,10 @@ def run_all_models(crop_series):
             n_failed = sum(r["failed"] for r in rows)
             n_not_eligible = sum(r["status"] == "not_eligible" for r in rows)
 
-            if n_failed:
-                print(f"FAILED forecasts (left empty): {n_failed}")
+            n_fallback = sum(r["fallback_used"] for r in rows)
+
+            if n_fallback:
+                print(f"Genuine failures handled with Naive fallback: {n_fallback}")
 
             if n_not_eligible:
                 print(
@@ -756,7 +841,14 @@ def run_all_models(crop_series):
     predictions_df = pd.DataFrame(prediction_rows)
 
     if predictions_df.empty:
-        return predictions_df
+        return (
+            predictions_df,
+            pd.DataFrame(clipping_rows, columns=[
+                "crop", "forecast_year", "validation_year", "model", "stage",
+                "arima_order", "original_prediction", "corrected_prediction",
+            ]),
+            pd.DataFrame(failure_rows),
+        )
 
     # Set 1: crop-years where the four existing models all have a forecast
     #        (this is the previous four-model comparison).
@@ -770,7 +862,17 @@ def run_all_models(crop_series):
         predictions_df, MODELS
     )
 
-    return predictions_df
+    return (
+        predictions_df,
+        pd.DataFrame(clipping_rows, columns=[
+            "crop", "forecast_year", "validation_year", "model", "stage",
+            "arima_order", "original_prediction", "corrected_prediction",
+        ]),
+        pd.DataFrame(failure_rows, columns=[
+            "crop", "year", "model", "failure_reason", "fallback",
+            "fallback_prediction",
+        ]),
+    )
 
 
 # ============================================================
@@ -824,6 +926,7 @@ def summarize(predictions_df, models, flag_column):
             "WAPE (%)": metrics["WAPE"],
             "Forecasts produced": int(all_model_rows["prediction"].notna().sum()),
             "Failed forecasts": int(all_model_rows["failed"].sum()),
+            "Naive fallback forecasts": int(all_model_rows["fallback_used"].sum()),
             "Not eligible": int((all_model_rows["status"] == "not_eligible").sum()),
             "Clipped to 0": int(all_model_rows["clipped_to_zero"].sum()),
         })
@@ -855,13 +958,9 @@ def summarize(predictions_df, models, flag_column):
                 "WAPE (%)": metrics["WAPE"],
             })
 
-        best_mae = min(r["MAE"] for r in crop_block)
-
-        for r in crop_block:
-            r["Lowest MAE for crop"] = (
-                "Yes" if abs(r["MAE"] - best_mae) < 1e-9 else ""
-            )
-
+        # These rows are descriptive model metrics only. The actual crop-level
+        # selected model is determined separately against Naive using the
+        # majority-of-comparable-test-years rule.
         crop_rows.extend(crop_block)
 
     overall_summary = pd.DataFrame(overall_rows)
@@ -870,15 +969,6 @@ def summarize(predictions_df, models, flag_column):
 
     overall_summary["MAE rank"] = (
         overall_summary["MAE"].rank(method="min").astype(int)
-    )
-
-    wins = (
-        crop_summary[crop_summary["Lowest MAE for crop"] == "Yes"]
-        .groupby("Model").size()
-    )
-
-    overall_summary["Crops with lowest MAE"] = (
-        overall_summary["Model"].map(wins).fillna(0).astype(int)
     )
 
     best_overall = overall_summary["MAE"].min()
@@ -893,6 +983,175 @@ def summarize(predictions_df, models, flag_column):
     ).reset_index(drop=True)
 
     return overall_summary, crop_summary
+
+
+def create_crop_model_selection(predictions_df, clipping_df):
+    """
+    Select one model per crop using the professor's Naive-default rule.
+
+    A candidate must beat Naive (lower absolute error) in a strict majority
+    of the test years where BOTH models produced a forecast. The number of
+    comparable test forecasts is reported for every candidate. If no
+    alternative qualifies, Naive remains selected. Among qualifying
+    alternatives, the one with the lowest MAE on its pairwise comparable
+    years is selected.
+    """
+
+    rows = []
+    selected_rows = []
+
+    def clipping_counts(crop_name, model_name):
+        if clipping_df.empty:
+            return 0, 0
+
+        test_count = int(
+            (
+                (clipping_df["crop"] == crop_name)
+                & (clipping_df["model"] == model_name)
+                & (clipping_df["stage"] == "test_forecast")
+            ).sum()
+        )
+
+        tuning_count = 0
+
+        if model_name == TUNED_NAME:
+            # Count only validation clipping from the ARIMA order selected
+            # for that crop and outer test year. Clipping events from other
+            # candidate orders remain listed in the full clipping log.
+            selected_orders = predictions_df[
+                (predictions_df["crop"] == crop_name)
+                & (predictions_df["model"] == TUNED_NAME)
+                & (predictions_df["status"] == "forecast")
+            ][["year", "selected_order"]].copy()
+
+            tuning_events = clipping_df[
+                (clipping_df["crop"] == crop_name)
+                & (clipping_df["model"] == "Tuned ARIMA candidate")
+                & (clipping_df["stage"] == "arima_tuning_validation")
+            ].copy()
+
+            if not selected_orders.empty and not tuning_events.empty:
+                selected_orders["selected_order"] = (
+                    selected_orders["selected_order"].astype(str)
+                )
+                tuning_events["arima_order"] = (
+                    tuning_events["arima_order"].astype(str)
+                )
+
+                matched_events = tuning_events.merge(
+                    selected_orders,
+                    left_on=["forecast_year", "arima_order"],
+                    right_on=["year", "selected_order"],
+                    how="inner",
+                )
+                tuning_count = len(matched_events)
+
+        return test_count, tuning_count
+
+    for crop in sorted(predictions_df["crop"].unique()):
+        crop_data = predictions_df[predictions_df["crop"] == crop]
+        naive = crop_data[
+            (crop_data["model"] == "Naive")
+            & crop_data["prediction"].notna()
+        ][["year", "actual", "prediction", "abs_error"]].rename(
+            columns={"prediction": "naive_prediction", "abs_error": "naive_abs_error"}
+        )
+
+        if naive.empty:
+            selected_rows.append({
+                "Crop": crop, "Selected model": "No selection",
+                "Selection reason": "Naive produced no valid test forecasts."
+            })
+            continue
+
+        qualifying = []
+        selected_basis_n = len(naive)
+        selected_basis_wins = np.nan
+
+        for candidate in [m for m in MODELS if m != "Naive"]:
+            candidate_data = crop_data[
+                (crop_data["model"] == candidate)
+                & crop_data["prediction"].notna()
+            ][["year", "actual", "prediction", "abs_error"]].rename(
+                columns={"prediction": "candidate_prediction", "abs_error": "candidate_abs_error"}
+            )
+
+            paired = naive.merge(candidate_data, on=["year", "actual"], how="inner")
+            n = len(paired)
+
+            if n:
+                wins = int((paired["candidate_abs_error"] < paired["naive_abs_error"]).sum())
+                ties = int(np.isclose(
+                    paired["candidate_abs_error"], paired["naive_abs_error"]
+                ).sum())
+                losses = n - wins - ties
+                candidate_mae = float(paired["candidate_abs_error"].mean())
+                naive_mae = float(paired["naive_abs_error"].mean())
+                majority_required = n // 2 + 1
+                qualifies = wins >= majority_required
+            else:
+                wins = ties = losses = 0
+                candidate_mae = naive_mae = np.nan
+                majority_required = 1
+                qualifies = False
+
+            candidate_clipped_test, candidate_clipped_tuning = clipping_counts(
+                crop, candidate
+            )
+            naive_clipped_test, _ = clipping_counts(crop, "Naive")
+
+            rows.append({
+                "Crop": crop,
+                "Candidate model": candidate,
+                "Comparable test forecasts": n,
+                "Candidate test forecasts clipped to 0": candidate_clipped_test,
+                "Candidate tuning forecasts clipped to 0": candidate_clipped_tuning,
+                "Naive test forecasts clipped to 0": naive_clipped_test,
+                "Years candidate beat Naive": wins,
+                "Ties": ties,
+                "Years candidate lost to Naive": losses,
+                "Majority required": majority_required,
+                "Candidate MAE on comparable years": candidate_mae,
+                "Naive MAE on comparable years": naive_mae,
+                "Meets majority rule": "Yes" if qualifies else "No",
+            })
+
+            if qualifies:
+                qualifying.append((candidate_mae, -wins, candidate, n, wins))
+
+        if qualifying:
+            qualifying.sort()
+            chosen = qualifying[0][2]
+            selected_basis_n = qualifying[0][3]
+            selected_basis_wins = qualifying[0][4]
+            reason = (
+                "Selected because it beat Naive in a strict majority of its "
+                "comparable test years; lowest MAE among qualifying alternatives."
+            )
+        else:
+            chosen = "Naive"
+            reason = (
+                "Naive retained: no alternative beat it in a strict majority "
+                "of comparable test years."
+            )
+
+        chosen_clipped_test, chosen_clipped_tuning = clipping_counts(crop, chosen)
+        selected_rows.append({
+            "Crop": crop,
+            "Selected model": chosen,
+            "Selection basis test forecasts": selected_basis_n,
+            "Selected model years it beat Naive": selected_basis_wins,
+            "Selected model test forecasts clipped to 0": chosen_clipped_test,
+            "Selected model tuning forecasts clipped to 0": chosen_clipped_tuning,
+            "Clipping review": (
+                "Review clipping frequency; professor advises Naive if clipping is frequent."
+                if chosen_clipped_test > 0 or chosen_clipped_tuning > 0
+                else "No clipping recorded for selected model."
+            ),
+            "Selection reason": reason,
+        })
+
+    return pd.DataFrame(selected_rows), pd.DataFrame(rows)
 
 
 def create_sets_report(predictions_df):
@@ -912,7 +1171,7 @@ def create_sets_report(predictions_df):
         }
 
     rows = [
-        row("All walk-forward test crop-years", one_model),
+        row("All expanding-window test crop-years", one_model),
         row(
             "Four existing models all have a forecast (previous comparison)",
             one_model[one_model["in_four_model_set"]],
@@ -999,7 +1258,7 @@ def plot_forecasts_vs_actual(crop_series, predictions_df):
         )
 
         ax.set_title(
-            f"Walk-Forward Forecast Comparison - {crop}",
+            f"expanding-window Forecast Comparison - {crop}",
             fontsize=14
         )
 
@@ -1073,7 +1332,7 @@ def plot_mae_comparison(summary):
     ax.set_ylabel("MAE (number of requests)")
 
     ax.set_title(
-        f"Walk-Forward MAE, Five Models, Shared Set of "
+        f"expanding-window MAE, Five Models, Shared Set of "
         f"{int(summary['Observations'].iloc[0])} Test Points "
         "(Lower is Better)",
         fontsize=14
@@ -1083,7 +1342,7 @@ def plot_mae_comparison(summary):
 
     plt.tight_layout()
 
-    chart_path = OUTPUT_DIR / "walk_forward_mae.png"
+    chart_path = OUTPUT_DIR / "expanding-window_mae.png"
 
     plt.savefig(
         chart_path,
@@ -1121,7 +1380,9 @@ def save_results(
     four_all_by_crop,
     four_shared_overall,
     four_shared_by_crop,
-    sets_report
+    sets_report,
+    clipping_df,
+    failure_df
 ):
 
     print("\nResults saved in:", OUTPUT_DIR)
@@ -1167,13 +1428,11 @@ def save_results(
 
     save_csv(not_eligible, "tuned_arima_not_eligible.csv")
 
-    # Failures and clipped forecasts (the file is created even if empty).
-    flagged = predictions_df[
-        predictions_df["failed"]
-        | predictions_df["clipped_to_zero"]
-    ]
+    # Genuine model failures and their Naive fallback.
+    save_csv(failure_df, "model_failures_and_naive_fallbacks.csv")
 
-    save_csv(flagged, "model_failures.csv")
+    # Every negative forecast clipped to zero, including ARIMA tuning folds.
+    save_csv(clipping_df, "negative_forecasts_clipped_to_zero.csv")
 
 
 # ============================================================
@@ -1200,7 +1459,7 @@ def main():
         exist_ok=True
     )
 
-    print("DATASET 2 - FIVE MODELS, EXPANDING-WINDOW WALK-FORWARD (MAE PRIMARY)")
+    print("DATASET 2 - FIVE MODELS, EXPANDING-WINDOW expanding-window (MAE PRIMARY)")
     print("=" * 78)
     print(f"Input file: {DATA_PATH}")
     print(f"Output folder: {OUTPUT_DIR}")
@@ -1214,8 +1473,8 @@ def main():
     # Load and validate data.
     crop_series = load_data()
 
-    # Run walk-forward validation.
-    predictions_df = run_all_models(
+    # Run expanding-window validation.
+    predictions_df, clipping_df, failure_df = run_all_models(
         crop_series
     )
 
@@ -1243,6 +1502,16 @@ def main():
 
     if five_overall.empty:
         print("\nNo crop-year has a forecast from all five models.")
+        print("The five-model shared-set comparison cannot be calculated.")
+        print("Saving forecasts, failures and clipping records for review.")
+        save_csv(predictions_df, "predictions_by_crop.csv")
+        save_csv(clipping_df, "negative_forecasts_clipped_to_zero.csv")
+        save_csv(failure_df, "model_failures_and_naive_fallbacks.csv")
+        selection_summary, selection_details = create_crop_model_selection(
+            predictions_df, clipping_df
+        )
+        save_csv(selection_summary, "selected_model_by_crop.csv")
+        save_csv(selection_details, "model_selection_vs_naive_by_crop.csv")
         return
 
     n_shared = int(five_overall["Observations"].iloc[0])
@@ -1298,8 +1567,21 @@ def main():
         four_all_by_crop,
         four_shared_overall,
         four_shared_by_crop,
-        sets_report
+        sets_report,
+        clipping_df,
+        failure_df,
     )
+
+    # Crop-level selected model, applying Naive as the default.
+    selection_summary, selection_details = create_crop_model_selection(
+        predictions_df,
+        clipping_df,
+    )
+
+    save_csv(selection_summary, "selected_model_by_crop.csv")
+    save_csv(selection_details, "model_selection_vs_naive_by_crop.csv")
+
+    print_table("SELECTED MODEL FOR EACH CROP (NAIVE DEFAULT RULE)", selection_summary)
 
     print("\n" + "=" * 78)
     print("FORECASTING EVALUATION COMPLETED")
