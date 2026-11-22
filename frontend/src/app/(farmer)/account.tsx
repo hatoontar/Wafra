@@ -1,57 +1,155 @@
+
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+
+
+import {
+  ApiFarmerProfile,
+  getFarmerProfile,
+  updateFarmerProfile,
+} from '../../services/api';
+
 import EditFarmModal, {
   FarmValues,
 } from '../../components/farmer/EditFarmModal';
 import EditPersonalModal from '../../components/farmer/EditPersonalModal';
 import LogoutModal from '../../components/farmer/LogoutModal';
+import { getCachedUser, logout } from '../../services/authApi';
 
-
-// ---- MOCK DATA (swap for the logged-in user's real data) ----
 const initialProfile = {
-  name: 'أحمد محمد العلي',
-  email: 'nakhel.farm@email.com',
-  phone: '+966 50 123 4567',
-  farmName: 'مزرعة النخيل',
-  region: 'الرياض',
-  city: 'الرياض',
-  address: 'حي النرجس',
-  registryNumber: '12345678',
+  name: '',
+  email: '',
+  phone: '',
+  farmName: '',
+  region: '',
+  city: '',
+  address: '',
+  registryNumber: '',
 };
+
 // --------------------------------------------------------------
 
 export default function AccountScreen() {
   const router = useRouter();
+
   const [profile, setProfile] = useState(initialProfile);
   const [personalVisible, setPersonalVisible] = useState(false);
   const [farmVisible, setFarmVisible] = useState(false);
   const [logoutVisible, setLogoutVisible] = useState(false);
 
+  useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        // Get the logged-in farmer's email from local storage
+        const email = getCachedUser()?.email ?? null;
 
-  const savePersonal = (phone: string) => {
-    // TODO: call update-profile API once backend is ready
-    setProfile((prev) => ({ ...prev, phone }));
+        if (!email) {
+          Alert.alert('Notice', 'No logged-in account was found');
+          return;
+        }
+
+        // Fetch the farmer's profile from the backend
+        const data: ApiFarmerProfile = await getFarmerProfile();
+
+        // Update the profile with the data received from the backend
+        setProfile({
+          name: data.name,
+          email: data.email,
+          phone: data.phone_num,
+          farmName: data.farm_name,
+          region: data.region,
+          city: data.city,
+          address: data.address,
+          registryNumber: data.agricultural_reg_no,
+        });
+      } catch (error) {
+        Alert.alert(
+          'Error',
+          error instanceof Error ? error.message : 'Failed to load profile'
+        );
+      }
+    };
+
+    loadProfile();
+  }, []);
+
+  const savePersonal = async (phone: string) => {
+  try {
+    // Update the farmer's phone number in the backend
+    await updateFarmerProfile({
+      phone_num: phone.trim(),
+    });
+
+    // Update the phone number displayed in the app
+    setProfile((prev) => ({ ...prev, phone: phone.trim() }));
+
     setPersonalVisible(false);
-  };
 
-  const saveFarm = (values: FarmValues) => {
-    // TODO: call update-farm API once backend is ready
+    Alert.alert('Success', 'Phone number updated successfully');
+  } catch (error) {
+    Alert.alert(
+      'Error',
+      error instanceof Error ? error.message : 'Failed to update phone number'
+    );
+  }
+};
+
+
+const saveFarm = async (values: FarmValues) => {
+  try {
+    // Update the farm information in the backend
+    await updateFarmerProfile({
+      city: values.city,
+      region: values.region,
+      address: values.address,
+    });
+
+    // Update the farm information displayed in the app
     setProfile((prev) => ({ ...prev, ...values }));
+
     setFarmVisible(false);
-  };
+
+    Alert.alert('Success', 'Farm information updated successfully');
+  } catch (error) {
+    Alert.alert(
+      'Error',
+      error instanceof Error ? error.message : 'Failed to update farm information'
+    );
+  }
+};
+
 
   const handleSettings = () => {
     router.push('/settings');
   };
 
-  const handleConfirmLogout = () => {
-    // TODO: clear session once auth is real
+  const handleConfirmLogout = async () => {
+  try {
+    // Forget the login token and the cached user
+    await logout();
+
+    // Close the logout confirmation modal
     setLogoutVisible(false);
+
+    // Navigate to the login screen
     router.replace('/login');
-  };
+  } catch (error) {
+    Alert.alert(
+      'Error',
+      'Failed to log out. Please try again.'
+    );
+  }
+};
 
   return (
     <>
