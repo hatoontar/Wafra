@@ -10,23 +10,75 @@ import {
 } from 'react-native';
 import ErrorModal from './ErrorModal';
 
-// ---- MOCK OPTIONS (replace with real crop list from backend later) ----
+// ---- OFFICIAL WAFRA CROP OPTIONS ----
 const CROP_NAME_OPTIONS = [
+  // Vegetables - الخضروات
   'طماطم',
-  'برتقال',
-  'تفاح',
-  'تمر سكري',
-  'جزر',
-  'بطاطس',
-  'بصل',
   'خيار',
-];
+  'باذنجان',
+  'بطاطس',
+  'جزر',
+  'ثوم',
+  'شمندر',
+  'بصل أحمر',
+  'كوسة',
+  'بصل أخضر',
 
+  // Fruits - الفواكه
+  'تين',
+  'رمان',
+  'شمام',
+  'ليمون أخضر',
+  'بطيخ',
+
+  // Dates - التمور
+  'سكري',
+  'خلاص',
+  'عجوة',
+  'صقعي',
+  'مجدول',
+
+  // Leafy Greens - الورقيات
+  'خس',
+  'نعناع',
+  'كراث',
+  'ملوخية',
+  'بقدونس',
+  'جرجير',
+
+  // Grains and Legumes - الحبوب والبقوليات
+  'ذرة',
+  'قمح',
+   // Fodder - الأعلاف
+  'أعلاف',
+];
+const getCropCategory = (cropName: string) => {
+  if ([
+    'طماطم', 'خيار', 'باذنجان', 'بطاطس', 'جزر',
+    'ثوم', 'شمندر', 'بصل أحمر', 'كوسة', 'بصل أخضر',
+  ].includes(cropName)) return 'Vegetables';
+
+  if (['تين', 'رمان', 'شمام', 'ليمون أخضر', 'بطيخ'].includes(cropName))
+    return 'Fruits';
+
+  if (['سكري', 'خلاص', 'عجوة', 'صقعي', 'مجدول'].includes(cropName))
+    return 'Dates';
+
+  if (['خس', 'نعناع', 'كراث', 'ملوخية', 'بقدونس', 'جرجير'].includes(cropName))
+    return 'Leafy Greens';
+
+  if (['ذرة', 'قمح'].includes(cropName))
+    return 'Grains and Legumes';
+  if (cropName === 'أعلاف') return 'Fodder';
+
+  return '';
+};
 const AVAILABILITY_OPTIONS = ['جاهز', 'غير جاهز'];
 // -------------------------------------------------------------------
 
 export type NewProduceInput = {
   cropName: string;
+  category: string;
   available: boolean;
   price: string;
   quantity: string;
@@ -76,12 +128,13 @@ export default function AddProduceModal({
     const quantityOk = !quantity.trim() || isPositiveNumber(quantity);
 
     if (!cropName || !priceOk || !quantityOk) {
-     setErrorVisible(true);
+      setErrorVisible(true);
       return;
     }
 
     onSubmit({
       cropName,
+      category: getCropCategory(cropName),
       available: availability === 'جاهز',
       price,
       quantity,
@@ -209,10 +262,10 @@ export default function AddProduceModal({
         </View>
 
         <ErrorModal
-        visible={errorVisible}
-        title="بيانات غير صحيحة"
-        message="يرجى إدخال اسم المحصول والسعر والكمية بشكل صحيح"
-        onClose={() => setErrorVisible(false)}
+          visible={errorVisible}
+          title="بيانات غير صحيحة"
+          message="يرجى إدخال اسم المحصول والسعر والكمية بشكل صحيح"
+          onClose={() => setErrorVisible(false)}
         />
       </View>
     </Modal>
