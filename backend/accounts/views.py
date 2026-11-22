@@ -13,7 +13,13 @@ from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 
+from forecasting.location_validation import (
+    LOCATION_INVALID,
+    LOCATION_UNAVAILABLE,
+    check_location,
+)
 from forecasting.models import Buyer, Farmer
+from forecasting.weather_responses import LOCATIONS_UNAVAILABLE
 
 from .emails import send_otp_email
 from .otp import generate_otp, hash_otp, otp_matches
@@ -153,6 +159,16 @@ def require_strong(password):
         raise ApiError(400, 'WEAK_PASSWORD', 'يرجى اختيار كلمة مرور تستوفي متطلبات الأمان')
 
 
+def require_valid_location(region, city):
+    """The (region, city) pair must be one of the pairs listed by GET /api/weather/locations.
+    A wrong pair is 400 VALIDATION; if the list cannot be loaded it is 503 LOCATIONS_UNAVAILABLE."""
+    result = check_location(region=region, city=city)
+    if result == LOCATION_UNAVAILABLE:
+        raise ApiError(*LOCATIONS_UNAVAILABLE)
+    if result == LOCATION_INVALID:
+        raise ApiError(400, 'VALIDATION', 'المدينة غير مدرجة ضمن المنطقة المختارة')
+
+
 def get_otp(data):
     otp = data.get('otp')
     otp = otp.strip() if isinstance(otp, str) else ''
@@ -279,6 +295,7 @@ def register(request):
         name = get_text(data, 'name', 100, min_len=2)
 
     require_strong(password)
+    require_valid_location(region, city)
     password_hash = make_password(password)
 
     try:
@@ -366,6 +383,26 @@ def account_from_request(request):
 @endpoint('GET')
 def me(request):
     role, account = account_from_request(request)
+    return JsonResponse({'user': public_user(role, account)})
+
+
+# ---------- PATCH /api/auth/me/location ----------
+
+@endpoint('PATCH')
+def update_location(request):
+    """Changes the region and city of the logged-in farmer or buyer. Both are required,
+    and must be a pair from the locations list. Nothing else can be changed here."""
+    role, account = account_from_request(request)
+    data = read_json(request)
+
+    region = get_text(data, 'region', 50)
+    city = get_text(data, 'city', 50)
+    require_valid_location(region, city)
+
+    account.region = region
+    account.city = city
+    account.save(update_fields=['region', 'city'])
+
     return JsonResponse({'user': public_user(role, account)})
 
 

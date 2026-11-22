@@ -6,10 +6,13 @@ allowed to create databases) and removes it afterwards. Your real data is not to
 import json
 import re
 
+from unittest import mock
+
 from django.core import mail
 from django.core.cache import cache
 from django.test import TestCase
 
+from forecasting.location_validation import LOCATION_UNAVAILABLE
 from forecasting.models import Buyer, Farmer
 
 FARMER = {
@@ -18,7 +21,7 @@ FARMER = {
     'email': 'ahmed@test.com',
     'phone': '0501234567',
     'password': 'Test@1234',
-    'region': 'الرياض',
+    'region': 'منطقة الرياض',
     'city': 'الرياض',
     'farmName': 'مزرعة النخيل',
     'address': 'حي النخيل',
@@ -31,7 +34,7 @@ BUYER = {
     'email': 'buyer@test.com',
     'phone': '0559876543',
     'password': 'Test@1234',
-    'region': 'جدة',
+    'region': 'منطقة مكة المكرمة',
     'city': 'جدة',
     'registrationNumber': 'CR-2002',
 }
@@ -44,6 +47,12 @@ class ApiTestCase(TestCase):
     def post(self, path, body=None, token=None):
         headers = {'HTTP_AUTHORIZATION': f'Bearer {token}'} if token else {}
         return self.client.post(
+            path, data=json.dumps(body or {}), content_type='application/json', **headers
+        )
+
+    def patch(self, path, body=None, token=None):
+        headers = {'HTTP_AUTHORIZATION': f'Bearer {token}'} if token else {}
+        return self.client.patch(
             path, data=json.dumps(body or {}), content_type='application/json', **headers
         )
 
@@ -111,6 +120,112 @@ class RegisterTests(ApiTestCase):
 
     def test_only_post_is_allowed(self):
         self.assertEqual(self.client.get('/api/auth/register').status_code, 405)
+
+
+class RegisterLocationTests(ApiTestCase):
+    """Region and city must be a pair from the weather team's list."""
+
+    def test_wrong_pairs_are_refused_for_both_roles(self):
+        bad_pairs = [
+            {'region': 'منطقة الرياض', 'city': 'جدة'},         # real city, wrong region
+            {'region': 'منطقة وهمية', 'city': 'الرياض'},        # unknown region
+            {'region': 'منطقة الرياض', 'city': 'مدينة وهمية'},  # unknown city
+            {'region': 'الرياض', 'city': 'الرياض'},             # old style, without the word منطقة
+        ]
+        for base in (FARMER, BUYER):
+            for pair in bad_pairs:
+                response = self.post('/api/auth/register', {**base, **pair})
+                self.assertEqual(response.status_code, 400, (base['role'], pair))
+                self.assertEqual(self.error_code(response), 'VALIDATION')
+
+        self.assertFalse(Farmer.objects.exists())
+        self.assertFalse(Buyer.objects.exists())
+
+    def test_list_unavailable_gives_503_and_creates_nothing(self):
+        with mock.patch('accounts.views.check_location', return_value=LOCATION_UNAVAILABLE):
+            for body in (FARMER, BUYER):
+                response = self.post('/api/auth/register', body)
+                self.assertEqual(response.status_code, 503)
+                self.assertEqual(self.error_code(response), 'LOCATIONS_UNAVAILABLE')
+        self.assertFalse(Farmer.objects.exists())
+        self.assertFalse(Buyer.objects.exists())
+
+
+class UpdateLocationTests(ApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.farmer_token = self.post('/api/auth/register', FARMER).json()['token']
+        self.buyer_token = self.post('/api/auth/register', BUYER).json()['token']
+
+    def test_farmer_and_buyer_can_change_their_location(self):
+        response = self.patch(
+            '/api/auth/me/location',
+            {'region': 'منطقة مكة المكرمة', 'city': 'جدة'},
+            self.farmer_token,
+        )
+        self.assertEqual(response.status_code, 200)
+        user = response.json()['user']
+        self.assertEqual((user['region'], user['city']), ('منطقة مكة المكرمة', 'جدة'))
+        farmer = Farmer.objects.get(email=FARMER['email'])
+        self.assertEqual((farmer.region, farmer.city), ('منطقة مكة المكرمة', 'جدة'))
+
+        response = self.patch(
+            '/api/auth/me/location',
+            {'region': 'منطقة الرياض', 'city': 'الرياض'},
+            self.buyer_token,
+        )
+        self.assertEqual(response.status_code, 200)
+        buyer = Buyer.objects.get(email=BUYER['email'])
+        self.assertEqual((buyer.region, buyer.city), ('منطقة الرياض', 'الرياض'))
+
+    def test_bad_pair_or_bad_values_change_nothing(self):
+        for body in (
+            {'region': 'منطقة الرياض', 'city': 'جدة'},
+            {'region': 'منطقة وهمية', 'city': 'الرياض'},
+            {'region': 'منطقة الرياض'},
+            {'city': 'الرياض'},
+            {},
+            {'region': 5, 'city': 'الرياض'},
+            {'region': 'منطقة الرياض', 'city': ['الرياض']},
+            {'region': '', 'city': ''},
+        ):
+            response = self.patch('/api/auth/me/location', body, self.farmer_token)
+            self.assertEqual(response.status_code, 400, body)
+            self.assertEqual(self.error_code(response), 'VALIDATION', body)
+        farmer = Farmer.objects.get(email=FARMER['email'])
+        self.assertEqual((farmer.region, farmer.city), (FARMER['region'], FARMER['city']))
+
+    def test_list_unavailable_gives_503(self):
+        with mock.patch('accounts.views.check_location', return_value=LOCATION_UNAVAILABLE):
+            response = self.patch(
+                '/api/auth/me/location',
+                {'region': 'منطقة الرياض', 'city': 'الرياض'},
+                self.farmer_token,
+            )
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(self.error_code(response), 'LOCATIONS_UNAVAILABLE')
+
+    def test_login_is_required_and_only_patch_is_allowed(self):
+        body = {'region': 'منطقة الرياض', 'city': 'الرياض'}
+        self.assertEqual(self.patch('/api/auth/me/location', body).status_code, 401)
+        bad = self.patch('/api/auth/me/location', body, 'nonsense')
+        self.assertEqual(bad.status_code, 401)
+        self.assertEqual(self.post('/api/auth/me/location', body, self.farmer_token).status_code, 405)
+        self.assertEqual(
+            self.client.get('/api/auth/me/location', HTTP_AUTHORIZATION=f'Bearer {self.farmer_token}').status_code,
+            405,
+        )
+
+    def test_other_fields_in_the_body_are_ignored(self):
+        response = self.patch(
+            '/api/auth/me/location',
+            {'region': 'منطقة الرياض', 'city': 'الرياض', 'email': 'evil@test.com', 'phone': '0500000009'},
+            self.farmer_token,
+        )
+        self.assertEqual(response.status_code, 200)
+        farmer = Farmer.objects.get(email=FARMER['email'])
+        self.assertEqual(farmer.phone_num, '0501234567')
+        self.assertFalse(Farmer.objects.filter(email='evil@test.com').exists())
 
 
 class LoginTests(ApiTestCase):
