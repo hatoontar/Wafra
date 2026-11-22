@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  Modal,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -14,15 +13,14 @@ import {
   View,
 } from 'react-native';
 import ErrorModal from '../../components/farmer/ErrorModal';
+import LocationFields from '../../components/LocationFields';
 import { register } from '../../services/authApi';
-import { SAUDI_CITIES, normalizeArabic } from '../../utils/saudiCities';
 import { isStrongPassword } from '../../utils/validation';
 
 export default function RegisterScreen() {
   const router = useRouter();
 
   const [userType, setUserType] = useState<'farmer' | 'buyer'>('farmer');
-  const [buyerRegion, setBuyerRegion] = useState('');
   const [errorVisible, setErrorVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorText, setErrorText] = useState({ title: '', message: ''});
@@ -50,6 +48,10 @@ const [form, setForm] = useState({
 const setField = (key: keyof typeof form) => (value: string) =>
   setForm((prev) => ({ ...prev, [key]: value }));
 
+// Region and city always come from the server's list, exactly as received.
+const setLocation = ({ region, city }: { region: string; city: string }) =>
+  setForm((prev) => ({ ...prev, region, city }));
+
 const handleCreate = async () => {
   if (loading) return;
 
@@ -70,7 +72,7 @@ const handleCreate = async () => {
           form.email,
           form.phone,
           form.city,
-          buyerRegion,
+          form.region,
           form.password,
           form.confirmPassword,
         ];
@@ -98,7 +100,7 @@ const handleCreate = async () => {
       email: form.email,
       phone: form.phone,
       password: form.password,
-      region: userType === 'farmer' ? form.region : buyerRegion,
+      region: form.region,
       city: form.city,
       farmName: userType === 'farmer' ? form.farmName : undefined,
       address: userType === 'farmer' ? form.address : undefined,
@@ -230,27 +232,11 @@ const handleCreate = async () => {
             onChangeText={setField('farmName')}
           />
 
-          <View style={styles.row}>
-            <View style={styles.halfInput}>
-              <SelectField
-                value={form.city}
-                onChange={setField('city')}
-                placeholder="المدينة *"
-                title="اختر المدينة"
-                options={SAUDI_CITIES}
-                searchable
-              />
-            </View>
-
-            <View style={styles.halfInput}>
-              <Input
-                placeholder="المنطقة *"
-                icon="location-outline"
-                value={form.region}
-                onChangeText={setField('region')}
-              />
-            </View>
-          </View>
+          <LocationFields
+            region={form.region}
+            city={form.city}
+            onChange={setLocation}
+          />
 
           <Input
             placeholder="العنوان"
@@ -270,28 +256,11 @@ const handleCreate = async () => {
 
       {userType === 'buyer' && (
         <>
-          <View style={styles.row}>
-            <View style={styles.halfInput}>
-              <SelectField
-                value={form.city}
-                onChange={setField('city')}
-                placeholder="المدينة *"
-                title="اختر المدينة"
-                options={SAUDI_CITIES}
-                searchable
-              />
-            </View>
-
-            <View style={styles.halfInput}>
-              <SelectField
-                value={buyerRegion}
-                onChange={setBuyerRegion}
-                placeholder="المنطقة *"
-                title="اختر المنطقة"
-                options={REGIONS}
-              />
-            </View>
-          </View>
+          <LocationFields
+            region={form.region}
+            city={form.city}
+            onChange={setLocation}
+          />
 
           <Input
             placeholder="رقم السجل التجاري"
@@ -402,148 +371,6 @@ function Input({
         style={styles.inputIcon}
       />
     </View>
-  );
-}
-
-const REGIONS = [
-  'الرياض',
-  'مكة المكرمة',
-  'المدينة المنورة',
-  'القصيم',
-  'المنطقة الشرقية',
-  'عسير',
-  'تبوك',
-  'حائل',
-  'الحدود الشمالية',
-  'جازان',
-  'نجران',
-  'الباحة',
-  'الجوف',
-];
-
-// A drop-down field: tap it, a list opens, pick one. With `searchable`, a search
-// bar sits on top of the list so the user can type instead of scrolling.
-function SelectField({
-  value,
-  onChange,
-  placeholder,
-  title,
-  options,
-  searchable = false,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  placeholder: string;
-  title: string;
-  options: string[];
-  searchable?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-
-  const close = () => {
-    setOpen(false);
-    setQuery('');
-  };
-
-  // Only the options that contain what the user typed.
-  const filtered = useMemo(() => {
-    const q = normalizeArabic(query);
-    if (!q) return options;
-    return options.filter((option) => normalizeArabic(option).includes(q));
-  }, [query, options]);
-
-  return (
-    <>
-      <Pressable
-        style={styles.inputContainer}
-        onPress={() => setOpen(true)}
-      >
-        <Ionicons name="chevron-down" size={18} color="#9AA5B5" />
-
-        <Text
-          style={[styles.selectText, !value && styles.selectPlaceholder]}
-          numberOfLines={1}
-        >
-          {value || placeholder}
-        </Text>
-
-        <Ionicons
-          name="location-outline"
-          size={22}
-          color="#9AA5B5"
-          style={styles.inputIcon}
-        />
-      </Pressable>
-
-      <Modal
-        visible={open}
-        transparent
-        animationType="fade"
-        onRequestClose={close}
-      >
-        <Pressable
-          // With a search bar the keyboard opens, so the list sits near the top
-          // instead of the middle, to stay visible above the keyboard.
-          style={[
-            styles.modalBackdrop,
-            searchable && styles.modalBackdropTop,
-          ]}
-          onPress={close}
-        >
-          <Pressable style={styles.modalSheet} onPress={() => {}}>
-            <Text style={styles.modalTitle}>{title}</Text>
-
-            {searchable && (
-              <View style={styles.searchBox}>
-                <TextInput
-                  style={styles.searchInput}
-                  placeholder="ابحث..."
-                  placeholderTextColor="#8A8A8A"
-                  textAlign="right"
-                  value={query}
-                  onChangeText={setQuery}
-                  autoCorrect={false}
-                />
-                <Ionicons name="search-outline" size={20} color="#9AA5B5" />
-              </View>
-            )}
-
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              {filtered.length === 0 && (
-                <Text style={styles.emptyText}>لا توجد نتائج</Text>
-              )}
-
-              {filtered.map((option) => (
-                <Pressable
-                  key={option}
-                  style={styles.modalItem}
-                  onPress={() => {
-                    onChange(option);
-                    close();
-                  }}
-                >
-                  {value === option && (
-                    <Ionicons name="checkmark" size={20} color="#00A65A" />
-                  )}
-                  <Text
-                    style={[
-                      styles.modalItemText,
-                      value === option && styles.modalItemTextSelected,
-                    ]}
-                  >
-                    {option}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
-    </>
   );
 }
 
@@ -686,92 +513,6 @@ container: {
 
   inputIcon: {
     marginLeft: 5,
-  },
-
-  selectText: {
-    flex: 1,
-    fontSize: 16,
-    color: '#333333',
-    textAlign: 'right',
-    paddingHorizontal: 8,
-  },
-
-  selectPlaceholder: {
-    color: '#8A8A8A',
-  },
-
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'center',
-    paddingHorizontal: 30,
-  },
-
-  modalBackdropTop: {
-    justifyContent: 'flex-start',
-    paddingTop: 80,
-  },
-
-  searchBox: {
-    height: 46,
-    borderRadius: 23,
-    borderWidth: 1.5,
-    borderColor: '#E1E5E9',
-    backgroundColor: '#FBFCFD',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    marginBottom: 8,
-  },
-
-  searchInput: {
-    flex: 1,
-    height: '100%',
-    fontSize: 16,
-    color: '#333333',
-    paddingHorizontal: 8,
-  },
-
-  emptyText: {
-    textAlign: 'center',
-    color: '#8A8A8A',
-    fontSize: 15,
-    paddingVertical: 18,
-  },
-
-  modalSheet: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    paddingVertical: 18,
-    paddingHorizontal: 18,
-    maxHeight: '65%',
-  },
-
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-    textAlign: 'right',
-    marginBottom: 10,
-  },
-
-  modalItem: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F3F5',
-  },
-
-  modalItemText: {
-    fontSize: 16,
-    color: '#344054',
-  },
-
-  modalItemTextSelected: {
-    color: '#00A65A',
-    fontWeight: '600',
   },
 
   row: {

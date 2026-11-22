@@ -6,28 +6,12 @@ import {
     Modal,
     Platform,
     Pressable,
-    ScrollView,
     StyleSheet,
     Text,
     TextInput,
     View,
 } from 'react-native';
-
-const REGIONS = [
-  'الرياض',
-  'مكة المكرمة',
-  'المدينة المنورة',
-  'القصيم',
-  'المنطقة الشرقية',
-  'عسير',
-  'تبوك',
-  'حائل',
-  'الحدود الشمالية',
-  'جازان',
-  'نجران',
-  'الباحة',
-  'الجوف',
-];
+import LocationFields from '../LocationFields';
 
 export type FarmValues = {
   region: string;
@@ -51,7 +35,6 @@ export default function EditFarmModal({
   const [region, setRegion] = useState(values.region);
   const [city, setCity] = useState(values.city);
   const [address, setAddress] = useState(values.address);
-  const [regionOpen, setRegionOpen] = useState(false);
 
   // Reset the draft each time the popup opens
   useEffect(() => {
@@ -59,13 +42,13 @@ export default function EditFarmModal({
       setRegion(values.region);
       setCity(values.city);
       setAddress(values.address);
-      setRegionOpen(false);
     }
   }, [visible, values]);
 
   const handleSave = () => {
-    if (!city.trim()) return;
-    onSave({ region, city: city.trim(), address: address.trim() });
+    // Region and city are a pair picked from the server's list.
+    if (!region || !city) return;
+    onSave({ region, city, address: address.trim() });
   };
 
   return (
@@ -90,54 +73,15 @@ export default function EditFarmModal({
           </View>
 
           <View style={styles.sheetBody}>
-            <Text style={styles.inputLabel}>المنطقة</Text>
-            <Pressable
-              style={styles.selectInput}
-              onPress={() => setRegionOpen((open) => !open)}
-            >
-              <Ionicons
-                name={regionOpen ? 'caret-up' : 'caret-down'}
-                size={12}
-                color="#111827"
-              />
-              <Text style={styles.selectText}>{region}</Text>
-            </Pressable>
-
-            {regionOpen && (
-              <View style={styles.dropdown}>
-                <ScrollView nestedScrollEnabled style={styles.dropdownScroll}>
-                  {REGIONS.map((item) => (
-                    <Pressable
-                      key={item}
-                      style={[
-                        styles.dropdownItem,
-                        item === region && styles.dropdownItemSelected,
-                      ]}
-                      onPress={() => {
-                        setRegion(item);
-                        setRegionOpen(false);
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.dropdownItemText,
-                          item === region && styles.dropdownItemTextSelected,
-                        ]}
-                      >
-                        {item}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              </View>
-            )}
-
-            <Text style={styles.inputLabel}>المدينة</Text>
-            <TextInput
-              style={styles.input}
-              value={city}
-              onChangeText={setCity}
-              textAlign="right"
+            <LocationFields
+              region={region}
+              city={city}
+              onChange={(value) => {
+                setRegion(value.region);
+                setCity(value.city);
+              }}
+              variant="box"
+              showLabels
             />
 
             <Text style={styles.inputLabel}>العنوان</Text>
@@ -227,58 +171,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#1F2937',
     marginBottom: 16,
-  },
-
-  selectInput: {
-    height: 52,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#E4E7EB',
-    backgroundColor: '#F8F9FB',
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-
-  selectText: {
-    fontSize: 16,
-    color: '#1F2937',
-  },
-
-  dropdown: {
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#E4E7EB',
-    backgroundColor: '#FFFFFF',
-    marginTop: -8,
-    marginBottom: 16,
-    overflow: 'hidden',
-  },
-
-  dropdownScroll: {
-    maxHeight: 180,
-  },
-
-  dropdownItem: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-  },
-
-  dropdownItemSelected: {
-    backgroundColor: '#E8FBF0',
-  },
-
-  dropdownItemText: {
-    fontSize: 15,
-    color: '#334155',
-    textAlign: 'right',
-  },
-
-  dropdownItemTextSelected: {
-    color: '#00A65A',
-    fontWeight: '600',
   },
 
   sheetActions: {

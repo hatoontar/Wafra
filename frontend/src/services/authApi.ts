@@ -35,7 +35,7 @@ export class ApiError extends Error {
 
 async function request<T>(
   path: string,
-  options: { method?: 'GET' | 'POST'; body?: unknown; auth?: boolean } = {}
+  options: { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown; auth?: boolean } = {}
 ): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
 
@@ -163,6 +163,18 @@ export async function resetPassword(email: string, otp: string, newPassword: str
 
 export async function getCurrentUser() {
   const { user } = await request<{ user: AuthUser }>('/auth/me', { method: 'GET', auth: true });
+  cachedUser = user;
+  return user;
+}
+
+// Changes the region and city of the logged-in farmer or buyer. They must be a pair
+// from GET /api/weather/locations (400 VALIDATION otherwise).
+export async function updateMyLocation(region: string, city: string) {
+  const { user } = await request<{ user: AuthUser }>('/auth/me/location', {
+    method: 'PATCH',
+    body: { region, city },
+    auth: true,
+  });
   cachedUser = user;
   return user;
 }
