@@ -217,7 +217,8 @@ class Weather(models.Model):
     wind_speed_kmh = models.FloatField()
     sunlight_hours = models.FloatField()
     source = models.CharField(max_length=100)
-    location = models.CharField(max_length=100)
+    location = models.CharField(max_length=100, unique=True)
+    weather_date = models.DateField()
 
     class Meta:
         db_table = 'WEATHER'
