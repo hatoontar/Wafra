@@ -1,0 +1,9 @@
+from django.urls import path
+
+from . import farmer_views
+
+# No trailing slashes. Mounted under /api/farmer/ in wafra_backend/urls.py.
+urlpatterns = [
+    path('profile', farmer_views.farmer_profile, name='farmer-profile'),
+    path('produce', farmer_views.farmer_produce, name='farmer-produce'),
+]

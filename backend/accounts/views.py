@@ -87,13 +87,17 @@ def endpoint(method, scope='auth', limit=None):
 
     @endpoint('POST')                                  -> auth scope, default limit
     @endpoint('GET', scope='weather', limit=120)       -> its own counter, 120 / 15 min
+    @endpoint(('GET', 'POST'), scope='farmer')         -> several methods, one view
+
+    `method` is one HTTP method or a tuple of them; the view can read request.method.
     """
+    allowed = (method,) if isinstance(method, str) else tuple(method)
 
     def decorator(view):
         @csrf_exempt
         @wraps(view)
         def wrapper(request, *args, **kwargs):
-            if request.method != method:
+            if request.method not in allowed:
                 return json_error(405, 'METHOD_NOT_ALLOWED', 'طريقة الطلب غير مسموحة')
             try:
                 rate_limit(request, scope, limit)
