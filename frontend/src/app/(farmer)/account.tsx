@@ -59,7 +59,7 @@ export default function AccountScreen() {
         }
 
         // Fetch the farmer's profile from the backend
-        const data: ApiFarmerProfile = await getFarmerProfile(email);
+        const data: ApiFarmerProfile = await getFarmerProfile();
 
         // Update the profile with the data received from the backend
         setProfile({
@@ -86,7 +86,7 @@ export default function AccountScreen() {
   const savePersonal = async (phone: string) => {
   try {
     // Update the farmer's phone number in the backend
-    await updateFarmerProfile(profile.email, {
+    await updateFarmerProfile({
       phone_num: phone.trim(),
     });
 
@@ -108,7 +108,7 @@ export default function AccountScreen() {
 const saveFarm = async (values: FarmValues) => {
   try {
     // Update the farm information in the backend
-    await updateFarmerProfile(profile.email, {
+    await updateFarmerProfile({
       city: values.city,
       region: values.region,
       address: values.address,

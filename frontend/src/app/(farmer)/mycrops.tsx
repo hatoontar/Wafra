@@ -47,7 +47,7 @@ export default function MyCropsScreen() {
       }
 
       // Fetch the farmer's produce from the backend
-      const response = await getFarmerProduce(email);
+      const response = await getFarmerProduce();
 
       // Convert backend data to the format used by the screen
       const mappedProduce: Produce[] = response.produces.map((item) => ({
@@ -88,7 +88,7 @@ const handleConfirmDelete = async () => {
       return;
     }
 
-    await deleteFarmerProduce(email, deletingProduce.id);
+    await deleteFarmerProduce(deletingProduce.id);
 
     setProduce((prev) =>
       prev.filter((p) => p.id !== deletingProduce.id)
@@ -127,14 +127,14 @@ const handleSubmitEditProduce = async (
       return;
     }
 
-    await updateFarmerProduce(email, {
+    await updateFarmerProduce({
       produce_id: id,
       price: Number(data.price) || currentProduce.pricePerKg,
       quantity: Number(data.quantity) || currentProduce.quantityKg,
       availability: data.available ? 'Ready' : 'Not Ready',
     });
 
-    const response = await getFarmerProduce(email);
+    const response = await getFarmerProduce();
 
     const mappedProduce: Produce[] = response.produces.map((item) => ({
       id: item.produce_id,
@@ -181,7 +181,7 @@ const handleCropCare = (item: Produce) => {
       return;
     }
 
-    await addFarmerProduce(email, {
+    await addFarmerProduce({
       produce_name: data.cropName,
       price: Number(data.price) || 0,
       quantity: parseInt(data.quantity, 10) || 0,
@@ -195,7 +195,7 @@ const handleCropCare = (item: Produce) => {
         | 'Fodder',
     });
 
-    const response = await getFarmerProduce(email);
+    const response = await getFarmerProduce();
 
     const mappedProduce: Produce[] = response.produces.map((item) => ({
       id: item.produce_id,

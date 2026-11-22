@@ -1,36 +1,53 @@
+// src/services/api.ts
+//
+// Farmer profile and crops, talking to the real backend (/api/farmer/...).
+// The server knows who you are from the login token, so no email is sent.
 
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
+import { ApiError, getToken } from './authApi';
 
-type ApiOptions = RequestInit & {
-  token?: string;
-};
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000/api';
+const REQUEST_TIMEOUT_MS = 15000;
 
 export async function apiRequest<T>(
-  endpoint: string,
-  options: ApiOptions = {}
+  path: string,
+  options: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown } = {}
 ): Promise<T> {
-  if (!API_BASE_URL) {
-    throw new Error('API URL is not configured');
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const token = await getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      method: options.method ?? 'GET',
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: controller.signal,
+    });
+  } catch {
+    throw new ApiError('NETWORK_ERROR', 0, 'تعذر الاتصال بالخادم، تحقق من اتصال الإنترنت');
+  } finally {
+    clearTimeout(timer);
   }
 
-  const { token, headers, ...requestOptions } = options;
-
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...requestOptions,
-    headers: {
-      'Content-Type': 'application/json',
-      ...headers,
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-  });
+  const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const errorMessage = await response.text();
-    throw new Error(errorMessage || `API Error: ${response.status}`);
+    throw new ApiError(
+      data?.error?.code ?? 'UNKNOWN',
+      response.status,
+      data?.error?.message ?? 'حدث خطأ، حاول مرة أخرى'
+    );
   }
 
-  return response.json() as Promise<T>;
+  return data as T;
 }
+
+// ---- crops: /api/farmer/produce ----
+
 export type ApiProduce = {
   produce_id: string;
   produce_name: string;
@@ -40,50 +57,44 @@ export type ApiProduce = {
   category: string;
 };
 
-export async function getFarmerProduce(email: string) {
-  return apiRequest<{ produces: ApiProduce[] }>(
-    `/farmer/produce/?email=${encodeURIComponent(email)}`
-  );
+export async function getFarmerProduce() {
+  return apiRequest<{ produces: ApiProduce[] }>('/farmer/produce');
 }
-export async function addFarmerProduce(email: string, data: {
+
+export async function addFarmerProduce(data: {
   produce_name: string;
   price: number;
   quantity: number;
   availability: 'Ready' | 'Not Ready';
   category: string;
 }) {
-  return apiRequest(
-    `/farmer/produce/?email=${encodeURIComponent(email)}`,
-    {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }
-  );
+  return apiRequest<{ message: string; produce_id: string }>('/farmer/produce', {
+    method: 'POST',
+    body: data,
+  });
 }
 
-export async function updateFarmerProduce(email: string, data: {
+export async function updateFarmerProduce(data: {
   produce_id: string;
-  price: number;
-  quantity: number;
-  availability: 'Ready' | 'Not Ready';
+  price?: number;
+  quantity?: number;
+  availability?: 'Ready' | 'Not Ready';
 }) {
-  return apiRequest(
-    `/farmer/produce/?email=${encodeURIComponent(email)}`,
-    {
-      method: 'PATCH',
-      body: JSON.stringify(data),
-    }
+  return apiRequest<{ message: string; produce_id: string }>('/farmer/produce', {
+    method: 'PATCH',
+    body: data,
+  });
+}
+
+export async function deleteFarmerProduce(produceId: string) {
+  return apiRequest<{ message: string; produce_id: string }>(
+    `/farmer/produce?produce_id=${encodeURIComponent(produceId)}`,
+    { method: 'DELETE' }
   );
 }
 
-export async function deleteFarmerProduce(email: string, produceId: string) {
-  return apiRequest(
-    `/farmer/produce/?email=${encodeURIComponent(email)}&produce_id=${encodeURIComponent(produceId)}`,
-    {
-      method: 'DELETE',
-    }
-  );
-}
+// ---- profile: /api/farmer/profile ----
+
 export type ApiFarmerProfile = {
   name: string;
   farm_name: string;
@@ -104,21 +115,17 @@ export type UpdateFarmerProfileData = {
   address?: string;
 };
 
-export async function getFarmerProfile(email: string) {
-  return apiRequest<ApiFarmerProfile>(
-    `/farmer/profile/?email=${encodeURIComponent(email)}`
-  );
+export async function getFarmerProfile() {
+  return apiRequest<ApiFarmerProfile>('/farmer/profile');
 }
 
-export async function updateFarmerProfile(
-  email: string,
-  data: UpdateFarmerProfileData
-) {
-  return apiRequest<ApiFarmerProfile & { message: string }>(
-    `/farmer/profile/?email=${encodeURIComponent(email)}`,
-    {
-      method: 'PATCH',
-      body: JSON.stringify(data),
-    }
-  );
+export async function updateFarmerProfile(data: UpdateFarmerProfileData) {
+  return apiRequest<ApiFarmerProfile & { message: string }>('/farmer/profile', {
+    method: 'PATCH',
+    body: data,
+  });
+}
+
+export async function deleteFarmerAccount() {
+  return apiRequest<{ message: string }>('/farmer/profile', { method: 'DELETE' });
 }
