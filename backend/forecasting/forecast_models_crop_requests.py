@@ -60,7 +60,7 @@ Fair comparison
   clipping event is saved with its crop, year, model, stage and original value.
 
 Output folder (separate from the four-model results):
-    model_comparison_dataset2_grouped_tuned_arima/
+    model_comparison_dataset2_grouped/
 
 Input checks (the script stops with an error if one fails)
 ----------------------------------------------------------
@@ -98,7 +98,7 @@ HERE = Path(__file__).resolve().parent
 DATA_PATH = HERE.parent / "data" / "crop_requests_grouped.csv"
 
 # New folder: the previous four-model results are never overwritten.
-OUTPUT_DIR = HERE / "model_comparison_dataset2_grouped_tuned_arima"
+OUTPUT_DIR = HERE / "model_comparison_dataset2_grouped"
 CHARTS_DIR = OUTPUT_DIR / "charts"
 
 MIN_TRAIN_YEARS = 4
