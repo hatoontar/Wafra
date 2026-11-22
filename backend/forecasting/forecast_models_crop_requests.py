@@ -40,8 +40,8 @@ MAE is the primary evaluation metric. RMSE and WAPE are supplementary.
 For crop-level model selection, Naive is the default. An alternative is selected
 only when it has lower absolute error than Naive in a strict majority of the
 comparable test years for that crop. Among qualifying alternatives, the lowest
-MAE is selected. RMSE-based prediction intervals are not implemented here
-while the interval method is awaiting professor clarification.
+MAE is selected. Crop-specific RMSE values for the selected models are saved for use in the
+separate 2026 forecasting script. Prediction intervals are calculated there.
 
 Fair comparison
 ---------------
@@ -1154,6 +1154,58 @@ def create_crop_model_selection(predictions_df, clipping_df):
     return pd.DataFrame(selected_rows), pd.DataFrame(rows)
 
 
+def create_selected_model_rmse(predictions_df, selection_summary):
+    """Calculate each crop's RMSE for its selected model.
+
+    Only successful expanding-window test forecasts from the selected model
+    are used. Rows marked fallback_naive are excluded because they are Naive
+    fallback predictions, not forecasts produced by the selected model.
+    """
+
+    rows = []
+
+    for _, selection in selection_summary.iterrows():
+        crop = selection["Crop"]
+        selected_model = selection["Selected model"]
+
+        if selected_model == "No selection":
+            rows.append({
+                "Crop": crop,
+                "Selected model": selected_model,
+                "Test forecasts used": 0,
+                "RMSE": np.nan,
+            })
+            continue
+
+        selected_predictions = predictions_df[
+            (predictions_df["crop"] == crop)
+            & (predictions_df["model"] == selected_model)
+            & (predictions_df["status"] == "forecast")
+            & predictions_df["actual"].notna()
+            & predictions_df["prediction"].notna()
+        ]
+
+        n_forecasts = len(selected_predictions)
+
+        rmse = (
+            float(np.sqrt(mean_squared_error(
+                selected_predictions["actual"].astype(float),
+                selected_predictions["prediction"].astype(float),
+            )))
+            if n_forecasts > 0
+            else np.nan
+        )
+
+        rows.append({
+            "Crop": crop,
+            "Selected model": selected_model,
+            "Test forecasts used": n_forecasts,
+            "RMSE": rmse,
+        })
+
+    return pd.DataFrame(rows)
+
+
 def create_sets_report(predictions_df):
     """
     How many test crop-years and crops each comparison uses.
@@ -1512,6 +1564,13 @@ def main():
         )
         save_csv(selection_summary, "selected_model_by_crop.csv")
         save_csv(selection_details, "model_selection_vs_naive_by_crop.csv")
+
+        selected_rmse = create_selected_model_rmse(
+            predictions_df,
+            selection_summary,
+        )
+        save_csv(selected_rmse, "selected_model_rmse_by_crop.csv")
+        print_table("SELECTED-MODEL RMSE BY CROP", selected_rmse)
         return
 
     n_shared = int(five_overall["Observations"].iloc[0])
@@ -1581,7 +1640,14 @@ def main():
     save_csv(selection_summary, "selected_model_by_crop.csv")
     save_csv(selection_details, "model_selection_vs_naive_by_crop.csv")
 
+    selected_rmse = create_selected_model_rmse(
+        predictions_df,
+        selection_summary,
+    )
+    save_csv(selected_rmse, "selected_model_rmse_by_crop.csv")
+
     print_table("SELECTED MODEL FOR EACH CROP (NAIVE DEFAULT RULE)", selection_summary)
+    print_table("SELECTED-MODEL RMSE BY CROP", selected_rmse)
 
     print("\n" + "=" * 78)
     print("FORECASTING EVALUATION COMPLETED")
