@@ -23,9 +23,9 @@ formal project documentation.
 | 4 | Weather retrieval logic and database behaviour | Completed |
 | 5A | Pure API response builders | Completed |
 | 5C | Location validation function (`check_location`) | Completed |
-| 5B | Django views, authentication, and URL routing | On hold (waiting for the accounts merge) |
-| 5D | Registration validation and location update endpoint (accounts owner) | Pending 5B merge |
-| 6 | React Native integration | Pending |
+| 5B | Django views, authentication, and URL routing | Completed |
+| 5D | Registration validation and location update endpoint (accounts owner) | Pending feature/weather merge |
+| 6 | React Native integration | Pending feature/weather merge |
 | 7 | End-to-end integration testing | Pending |
 | 8 | Final technical and project documentation | Pending |
 
@@ -248,58 +248,27 @@ independence).
 
 ## Stage 5B --- Django API views and routing
 
-**Status: On hold --- do not start until prerequisites are met and
-approval is given.**
+**Status: Completed**
 
-Planned files:
+- Implemented `GET /api/weather` (farmers only).
+- Implemented `GET /api/weather/locations` (public endpoint).
+- Integrated the endpoints with the Accounts authentication utilities.
+- Added separate rate limits for weather and locations (120 requests per 15 minutes per IP).
+- Added 25 endpoint tests.
 
--   `forecasting/weather_views.py`
--   `forecasting/urls.py` (`'weather'`, `'weather/locations'`; no
-    trailing slashes)
+**Commit:** `d61f5b6`
 
-Root URL configuration (`wafra_backend/urls.py`) --- the `/api/` prefix
-lives only here:
+**Verification:**
+- 198 tests passed across Weather and Accounts.
+- Django system check: passed.
+- `makemigrations --check --dry-run`: no changes detected.
+- Tested against `dev-weather`.
+- Production database was not accessed.
 
-    path('admin/', admin.site.urls),
-    path('api/auth/', include('accounts.urls')),
-    path('api/', include('forecasting.urls')),
+### Integration History
 
-Routes and rate limits:
-
-| Route | Access | Rate limit |
-|---|---|---|
-| `GET /api/weather` | Authenticated farmers only; location comes from the account, never from request parameters | `@endpoint('GET', scope='weather', limit=120)` |
-| `GET /api/weather/locations` | Public (registration dropdowns) | `@endpoint('GET', scope='locations', limit=120)` |
-
-Limits are per IP per 15 minutes. Each scope has its own counter, so
-weather and locations requests never use the auth counter (`auth`, 100).
-
-Planned integration:
-
--   Reuse the teammate's `account_from_request`, `@endpoint(method,
-    scope, limit)`, and `ApiError`; no second authentication or
-    rate-limit mechanism.
--   Inline role check in the view: buyer -> `FARMERS_ONLY` (403,
-    «خدمة الطقس متاحة للمزارعين فقط.»).
--   Reuse the Stage 5A builders; compute "city data loaded" only when the
-    result has no location.
--   View tests follow the accounts test style (`TestCase`, `cache.clear()`,
-    tokens from `make_token`) and the `dev-weather` allowlist guard.
-
-### Prerequisites
-
-1.  Done: teammate's answers received and reviewed (branch
-    `my-auth-backup`; diff touches only `accounts/`, `settings.py`,
-    `urls.py`; `SECRET_KEY` set in `.env`; `scope`/`limit` and the
-    `api/auth/` prefix implemented locally).
-2.  Teammate creates her own Neon dev branch and points `.env` to it
-    (her `.env` currently points to production).
-3.  Teammate merges `main` into her branch, runs tests with `--keepdb` on
-    her dev branch, pushes, and opens a pull request; it is merged into
-    `main`.
-4.  Update `feature/weather` from `main` and re-run all weather test
-    suites.
-5.  Explicit approval before starting Stage 5B.
+- Merged Accounts into `feature/weather`: `8965ddd`.
+- Completed and pushed Stage 5B: `d61f5b6`.
 
 ## Stage 5D --- Registration validation and location updates
 
@@ -314,7 +283,7 @@ into `main`.**
 
 ## Stage 6 --- React Native integration
 
-**Status: Pending Stage 5B completion and stable endpoint responses.**
+**Status: Pending (ready to start after the feature/weather PR is merged).**
 
 -   App base URL ends with `/api`; request timeout 15 seconds (longer
     than the backend's 10-second Open-Meteo timeout).
