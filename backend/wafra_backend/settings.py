@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 from pathlib import Path
 import os
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -25,12 +26,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-# Read from the SECRET_KEY value in .env. The old development key is only the fallback
-# for a machine that has no SECRET_KEY set; login tokens are signed with this key.
-SECRET_KEY = os.environ.get(
-    'SECRET_KEY',
-    'django-insecure-ev3srow3ce^&p+pdi^3fj%+v7cq^c!m#dt+(dk&rh&*r87&e2f',
-)
+# Read from .env. There is deliberately no fallback: login tokens are signed with this key.
+SECRET_KEY = os.environ.get('SECRET_KEY', '')
+if not SECRET_KEY or SECRET_KEY == 'change-me-to-a-long-random-string':
+    raise ImproperlyConfigured(
+        'Set SECRET_KEY in backend/.env to a long random value (see .env.example).'
+    )
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
