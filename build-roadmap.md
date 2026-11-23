@@ -10,7 +10,8 @@ formal project documentation.
 **Frontend:** React Native / TypeScript (Expo Go on phones)\
 **Database:** PostgreSQL (Neon)\
 **Weather provider:** Open-Meteo\
-**Working branch:** `feature/weather`
+**Status:** merged into `main` (last weather change `1fdc4bf`)\
+**Technical reference:** [`docs/weather-feature.md`](docs/weather-feature.md)
 
 ## Progress overview
 
@@ -24,10 +25,12 @@ formal project documentation.
 | 5A | Pure API response builders | Completed |
 | 5C | Location validation function (`check_location`) | Completed |
 | 5B | Django views, authentication, and URL routing | Completed |
-| 5D | Registration validation and location update endpoint (accounts owner) | Pending feature/weather merge |
-| 6 | React Native integration | Pending feature/weather merge |
-| 7 | End-to-end integration testing | Pending |
-| 8 | Final technical and project documentation | Pending |
+| 5D | Registration validation and location update endpoint (accounts owner) | Completed |
+| 6 | React Native integration | Completed |
+| R0--R4 | Weather recommendations (rules, engine, API, weather card) | Completed |
+| 7 | End-to-end integration testing | Completed |
+| 8 | Final technical and project documentation (R5) | Technical documentation completed; SRS/ERD updates pending supervisor approval |
+| --- | Production rollout | Pending approval |
 
 ## Stage 0 --- Preparation
 
@@ -123,8 +126,8 @@ Final implementation decisions:
 
 Migration `0017_weather_date_and_unique_location` was applied and
 verified on the Neon development database (`dev-weather`) only. It must
-not be applied to production before Stage 8 and explicit team and
-supervisor approval.
+not be applied to production before the production rollout and explicit
+team and supervisor approval.
 
 ## Stage 4 --- Weather retrieval logic
 
@@ -272,8 +275,7 @@ independence).
 
 ## Stage 5D --- Registration validation and location updates
 
-**Status: Pending (owner: accounts) --- after `feature/weather` is merged
-into `main`.**
+**Status: Completed (owner: accounts).** Commit `e4ce07f`.
 
 -   `POST /api/auth/register` validates region/city with
     `check_location` (farmers and buyers).
@@ -283,7 +285,10 @@ into `main`.**
 
 ## Stage 6 --- React Native integration
 
-**Status: Pending (ready to start after the feature/weather PR is merged).**
+**Status: Completed.** Region/city pickers from `GET /api/weather/locations`
+(`6712e5f`); weather card on farmer Home (PR #5, merged as `f736125`).
+Final behaviour: [`docs/weather-feature.md`](docs/weather-feature.md),
+section 8. The original plan is kept below.
 
 -   App base URL ends with `/api`; request timeout 15 seconds (longer
     than the backend's 10-second Open-Meteo timeout).
@@ -300,11 +305,39 @@ into `main`.**
     weather UI.
 -   Phones only (Expo Go); no web build, so no CORS configuration.
 
+## Recommendations (R0--R4)
+
+**Status: Completed.** General, non-crop-specific recommendations added
+to `GET /api/weather` as a sibling `recommendations` list.
+
+-   R0--R1: scope decisions and research; four rules approved (frost,
+    extreme heat, strong wind, rain), each with evidence, limitations
+    and sources. Rejected and deferred candidates are listed in the
+    technical documentation.
+-   R2: `weather_rules.json` and `weather_rules.py` with 41 tests
+    (`2306f7f`).
+-   R3: recommendations in the weather view; current weather only,
+    empty list when outdated; 4 new view tests (`c16ca9c`). PR #6,
+    merged as `081e191`. Full suite: **268 tests passed**.
+-   R4: weather card shows the list, an empty-day line, and no box on
+    outdated days (PR #8, merged as `67ccb31`).
+-   Shorter Arabic messages: only `message_ar` changed (`4369205`, on
+    `main` as `1fdc4bf`). **70 recommendation tests passed** (41 engine
+    + 29 view).
+
+Details: [`docs/weather-feature.md`](docs/weather-feature.md), section 6.
+
 ## Stage 7 --- End-to-end integration testing
 
-**Status: Pending Stage 6.**
+**Status: Completed (23 November 2026).** Run on `dev-weather` with
+the app on an iPhone (Expo Go). Tests T1--T8 passed: real weather,
+empty-day line, pull-to-refresh, recommendation rows (heat, wind and
+rain; frost), restore, unsupported-location fix, and network error with
+retry. The `outdated` state was not run on the phone; it is covered by
+automated tests. Results: [`docs/weather-feature.md`](docs/weather-feature.md),
+section 9.
 
-Run on the Neon development database only:
+The original plan is kept below. Run on the Neon development database only:
 
 1.  A farmer with a supported location opens weather and a record is
     created.
@@ -323,25 +356,42 @@ Open-Meteo call counts are already proven by the automated tests.
 Console logs of each call would need a `LOGGING` settings change, which
 requires explicit approval.
 
-## Stage 8 --- Final documentation and release
+## Stage 8 --- Final documentation (R5)
 
-**Status: Pending Stage 7 and required supervisor approval.**
+**Status: Technical documentation completed; SRS/ERD updates pending
+supervisor approval.**
 
--   Document the final backend flow, endpoint contract, frontend
-    behaviour, test results, and known limitations.
+-   Technical documentation: [`docs/weather-feature.md`](docs/weather-feature.md)
+    (backend flow, API contract, recommendation rules, app behaviour,
+    tests, limitations).
 -   Update the SRS (section 5.2.4, cities CSV) and ERD (`weather_date`,
     unique `location`) only in line with approved project decisions.
--   Document selected-city coverage limitations and unsupported
-    farmer-location behaviour.
 -   Supervisor questions: the `City - Region` location format, `Used_In`
-    with daily overwrites, buyers using the 1,045-city list.
--   Apply migration 0017 to production only after explicit team and
-    supervisor approval (check `showmigrations` first: production should
-    be at 0016).
+    with daily overwrites, buyers using the 1,045-city list, and the
+    recommendations scope.
+
+## Production Rollout (Pending Approval)
+
+**Status: Not started. Each step needs explicit team and supervisor
+approval.**
+
+-   Check `showmigrations` on production first (expected: up to 0016).
+-   Apply migrations 0017 and 0018. Verified from the migration files:
+    0017 depends on 0016, and 0018 depends on 0017, so they apply in
+    that order. 0018 only alters the `Produce.category` field and has
+    no data migration; check existing category values before applying
+    it.
+    Migration 0018 has not been applied to `dev-weather` either.
 -   Use a new `SECRET_KEY` in production (the old hardcoded key remains
     in Git history).
+-   Set `ALLOWED_HOSTS` for the production host.
+
+## Development Environment Cleanup
+
+**Status: Pending (not a production step).**
+
 -   Delete the `test_neondb` test database on `dev-weather` when the
-    branch is no longer needed.
+    team no longer needs it.
 
 ## Code vs database: keep the two tracks separate
 
@@ -350,8 +400,8 @@ requires explicit approval.
 -   **Neon (database):** a database changes only when someone runs
     `migrate` (or tests) against the database in `DATABASE_URL`.
     Neon branches are database copies, unrelated to Git branches.
--   Nobody runs `migrate` against production until the approved Stage 8
-    step.
+-   Nobody runs `migrate` against production until the approved
+    production rollout.
 
 ## Working rules
 
@@ -359,7 +409,8 @@ requires explicit approval.
 -   Keep weather retrieval logic in `forecasting/weather.py`; response
     construction in `forecasting/weather_responses.py`; location
     validation in `forecasting/location_validation.py`; HTTP handling in
-    the planned view module.
+    `forecasting/weather_views.py`; recommendation rules in
+    `forecasting/weather_rules.json` and `forecasting/weather_rules.py`.
 -   Completed stages are not modified; new behaviour goes into new
     modules.
 -   Do not add a City entity or city IDs for this feature.
