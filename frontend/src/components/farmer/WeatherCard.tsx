@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { updateMyLocation } from '../../services/authApi';
-import type { WeatherState } from '../../services/weatherApi';
+import type { Recommendation, WeatherState } from '../../services/weatherApi';
 import LocationFields from '../LocationFields';
 
 // The numbers are not rounded by the server, so they are rounded here (1 decimal).
@@ -58,13 +58,29 @@ function formatDate(value: string): string {
   return month ? `${Number(match[3])} ${month} ${match[1]}` : value;
 }
 
-// Placeholder only: the weather API sends no recommendations yet. Real general
-// recommendations come later as a separate step. Do not show it as real advice.
-const RECOMMENDATIONS_PLACEHOLDER =
-  'ستتوفر هنا قريبًا توصيات زراعية عامة مبنية على بيانات الطقس.';
+// Small icon per recommendation category (unknown categories get the leaf).
+const CATEGORY_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  cold: 'snow-outline',
+  heat: 'sunny-outline',
+  wind: 'flag-outline',
+  rain: 'rainy-outline',
+};
+
+function RecommendationRow({ item }: { item: Recommendation }) {
+  return (
+    <View style={styles.recommendationItem}>
+      <Text style={styles.recommendationText}>{item.message}</Text>
+      <Ionicons
+        name={CATEGORY_ICONS[item.category] ?? 'leaf-outline'}
+        size={16}
+        color="rgba(255,255,255,0.8)"
+      />
+    </View>
+  );
+}
 
 export default function WeatherCard({ state }: { state: WeatherState }) {
-  const { weather, loading, error, reload } = state;
+  const { weather, recommendations, loading, error, reload } = state;
   const [fixOpen, setFixOpen] = useState(false);
 
   const locationNotSupported = error?.code === 'LOCATION_NOT_SUPPORTED';
@@ -114,18 +130,14 @@ export default function WeatherCard({ state }: { state: WeatherState }) {
           )}
         </View>
 
-        <View style={styles.recommendationBox}>
-          <View style={styles.recommendationContent}>
-            <View style={styles.recommendationTitleRow}>
-              <View style={styles.soonBadge}>
-                <Text style={styles.soonText}>قريبًا</Text>
-              </View>
-              <Text style={styles.recommendationTitle}>توصيات الزراعة</Text>
-            </View>
-            <Text style={styles.recommendationText}>{RECOMMENDATIONS_PLACEHOLDER}</Text>
+        {recommendations.length > 0 && (
+          <View style={styles.recommendationBox}>
+            <Text style={styles.recommendationTitle}>توصيات الزراعة</Text>
+            {recommendations.map((item) => (
+              <RecommendationRow key={item.id} item={item} />
+            ))}
           </View>
-          <Ionicons name="leaf-outline" size={20} color="rgba(255,255,255,0.6)" />
-        </View>
+        )}
 
         {weather.status === 'outdated' && (
           <View style={styles.noteBox}>
@@ -386,49 +398,33 @@ const styles = StyleSheet.create({
   },
 
   recommendationBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
     marginTop: 16,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: 'rgba(255,255,255,0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
+    borderColor: 'rgba(255,255,255,0.2)',
     borderRadius: 14,
     padding: 12,
-  },
-
-  recommendationContent: {
-    flex: 1,
-    alignItems: 'flex-end',
-  },
-
-  recommendationTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 8,
-    marginBottom: 4,
   },
 
   recommendationTitle: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.7)',
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#FFFFFF',
+    textAlign: 'right',
   },
 
-  soonBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-  },
-
-  soonText: {
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.85)',
+  recommendationItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
   },
 
   recommendationText: {
+    flex: 1,
     fontSize: 13,
-    color: 'rgba(255,255,255,0.7)',
+    lineHeight: 20,
+    color: '#FFFFFF',
     textAlign: 'right',
   },
 

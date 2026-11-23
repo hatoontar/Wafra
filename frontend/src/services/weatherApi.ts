@@ -22,6 +22,10 @@ export type WeatherData = {
   sunlightHours: number | null;
 };
 
+// One short general tip from the server (at most 3, already in display order).
+// Often empty, and always empty when the weather is outdated.
+export type Recommendation = { id: string; category: string; message: string };
+
 export type WeatherError = { code: string; message: string };
 
 // Shown for any failure that did not come from the server (no internet, timeout, ...),
@@ -30,8 +34,11 @@ export const NETWORK_ERROR_MESSAGE =
   'تعذر الاتصال بالخادم. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.';
 
 export async function getWeather() {
-  const data = await apiRequest<{ weather: WeatherData }>('/weather');
-  return data.weather;
+  const data = await apiRequest<{
+    weather: WeatherData;
+    recommendations?: Recommendation[];
+  }>('/weather');
+  return { weather: data.weather, recommendations: data.recommendations ?? [] };
 }
 
 export type WeatherState = ReturnType<typeof useWeather>;
@@ -40,6 +47,7 @@ export type WeatherState = ReturnType<typeof useWeather>;
 // reload(true) for pull-to-refresh. No automatic repeating.
 export function useWeather() {
   const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<WeatherError | null>(null);
@@ -54,7 +62,9 @@ export function useWeather() {
     else setLoading(true);
 
     try {
-      setWeather(await getWeather());
+      const result = await getWeather();
+      setWeather(result.weather);
+      setRecommendations(result.recommendations);
       setError(null);
     } catch (err) {
       // Only a real answer from the server carries its own (Arabic) message.
@@ -67,7 +77,10 @@ export function useWeather() {
             : NETWORK_ERROR_MESSAGE,
       });
       // An unsupported saved location has no weather; do not keep showing an old one.
-      if (code === 'LOCATION_NOT_SUPPORTED') setWeather(null);
+      if (code === 'LOCATION_NOT_SUPPORTED') {
+        setWeather(null);
+        setRecommendations([]);
+      }
     } finally {
       // On a pull, keep the spinner visible for a moment, even when the answer is
       // instant (for example an error), so the user can see that it did refresh.
@@ -92,5 +105,5 @@ export function useWeather() {
     reload();
   }, [reload]);
 
-  return { weather, loading, refreshing, error, reload, reloadIfStale };
+  return { weather, recommendations, loading, refreshing, error, reload, reloadIfStale };
 }
