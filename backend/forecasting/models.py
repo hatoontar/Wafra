@@ -98,13 +98,14 @@ class Produce(models.Model):
         ]
     )
     category = models.CharField(
-        max_length=20,
+        max_length=30,
         choices=[
-            ('Fruits', 'Fruits'),
             ('Vegetables', 'Vegetables'),
-            ('Herbs', 'Herbs'),
+            ('Fruits', 'Fruits'),
             ('Dates', 'Dates'),
-            ('Legumes', 'Legumes'),
+            ('Leafy Greens', 'Leafy Greens'),
+            ('Grains and Legumes', 'Grains and Legumes'),
+            ('Fodder', 'Fodder'),
         ]
     )
     farmer_email = models.CharField(max_length=100)
@@ -217,7 +218,8 @@ class Weather(models.Model):
     wind_speed_kmh = models.FloatField()
     sunlight_hours = models.FloatField()
     source = models.CharField(max_length=100)
-    location = models.CharField(max_length=100)
+    location = models.CharField(max_length=100, unique=True)
+    weather_date = models.DateField()
 
     class Meta:
         db_table = 'WEATHER'

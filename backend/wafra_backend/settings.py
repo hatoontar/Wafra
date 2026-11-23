@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 from pathlib import Path
 import os
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -25,12 +26,19 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-ev3srow3ce^&p+pdi^3fj%+v7cq^c!m#dt+(dk&rh&*r87&e2f'
+# Read from .env. There is deliberately no fallback: login tokens are signed with this key.
+SECRET_KEY = os.environ.get('SECRET_KEY', '')
+if not SECRET_KEY or SECRET_KEY == 'change-me-to-a-long-random-string':
+    raise ImproperlyConfigured(
+        'Set SECRET_KEY in backend/.env to a long random value (see .env.example).'
+    )
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+# '*' lets a phone on the same Wi-Fi reach the dev server (http://<computer-ip>:8000).
+# Replace with the real domain(s) before any real deployment.
+ALLOWED_HOSTS = ['*']
 
 
 # Application definition
@@ -43,6 +51,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'forecasting',
+    'accounts',
 ]
 
 MIDDLEWARE = [
@@ -122,8 +131,31 @@ STATIC_URL = 'static/'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# With SMTP_HOST set in .env, real emails are sent (the password-reset code).
+# Without it, emails are printed in the terminal instead.
+SMTP_HOST = os.environ.get('SMTP_HOST')
+
+if SMTP_HOST:
+    _smtp_port = int(os.environ.get('SMTP_PORT', '465'))
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+            'OPTIONS': {
+                'host': SMTP_HOST,
+                'port': _smtp_port,
+                'username': os.environ.get('SMTP_USER', ''),
+                'password': os.environ.get('SMTP_PASS', ''),
+                'use_ssl': _smtp_port == 465,
+                'use_tls': _smtp_port == 587,
+            },
+        },
+    }
+else:
+    MAILERS = {
+        'default': {'BACKEND': 'django.core.mail.backends.console.EmailBackend'},
+    }
+
+DEFAULT_FROM_EMAIL = os.environ.get('MAIL_FROM', 'Wafra <no-reply@wafra.local>')
+
+# Password-reset code: seconds before a new code can be requested.
+OTP_RESEND_SECONDS = 30

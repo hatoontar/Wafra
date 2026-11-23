@@ -1,0 +1,233 @@
+"""Tests for /api/farmer/profile and /api/farmer/produce.
+
+Run with:  python manage.py test accounts --keepdb   (on your Neon dev branch only)
+"""
+import json
+from unittest import mock
+
+from forecasting.location_validation import (
+    LOCATION_INVALID,
+    LOCATION_UNAVAILABLE,
+    LOCATION_VALID,
+)
+from forecasting.models import Farmer, Produce
+
+from .tests import BUYER, FARMER, ApiTestCase
+
+FARMER_B = {
+    **FARMER,
+    'email': 'farmer.b@test.com',
+    'phone': '0507654321',
+    'registrationNumber': 'AG-2002',
+    'name': 'خالد',
+}
+
+CROP = {
+    'produce_name': 'طماطم',
+    'price': 4.5,
+    'quantity': 120,
+    'availability': 'Ready',
+    'category': 'Vegetables',
+}
+
+
+class FarmerApiTestCase(ApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.token = self.register(FARMER)
+        self.token_b = self.register(FARMER_B)
+
+    def register(self, body):
+        response = self.post('/api/auth/register', body)
+        self.assertEqual(response.status_code, 201)
+        return response.json()['token']
+
+    def call(self, method, path, body=None, token=None):
+        headers = {'HTTP_AUTHORIZATION': f'Bearer {token}'} if token else {}
+        return self.client.generic(
+            method,
+            path,
+            data=json.dumps(body) if body is not None else '',
+            content_type='application/json',
+            **headers,
+        )
+
+    def add_crop(self, token=None, **changes):
+        return self.call('POST', '/api/farmer/produce', {**CROP, **changes}, token or self.token)
+
+
+class AccessTests(FarmerApiTestCase):
+    def test_login_is_required(self):
+        for path in ('/api/farmer/profile', '/api/farmer/produce'):
+            response = self.call('GET', path)
+            self.assertEqual(response.status_code, 401)
+            self.assertEqual(self.error_code(response), 'UNAUTHORIZED')
+
+    def test_buyers_are_refused(self):
+        buyer_token = self.register(BUYER)
+        for path in ('/api/farmer/profile', '/api/farmer/produce'):
+            response = self.call('GET', path, token=buyer_token)
+            self.assertEqual(response.status_code, 403)
+            self.assertEqual(self.error_code(response), 'FARMERS_ONLY')
+
+    def test_other_methods_are_refused(self):
+        response = self.call('PUT', '/api/farmer/profile', {}, self.token)
+        self.assertEqual(response.status_code, 405)
+
+    def test_the_email_in_the_address_is_ignored(self):
+        response = self.call('GET', f'/api/farmer/profile?email={FARMER_B["email"]}', token=self.token)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['email'], FARMER['email'])
+
+
+class ProfileTests(FarmerApiTestCase):
+    def test_get_profile_has_no_password(self):
+        data = self.call('GET', '/api/farmer/profile', token=self.token).json()
+        self.assertEqual(data['farm_name'], FARMER['farmName'])
+        self.assertEqual(data['phone_num'], '0501234567')
+        self.assertNotIn('hash_password', data)
+        self.assertNotIn('password', data)
+
+    def test_update_phone_and_address(self):
+        response = self.call(
+            'PATCH', '/api/farmer/profile',
+            {'phone_num': '+966 50 111 2222', 'address': 'حي الروضة'}, self.token,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['phone_num'], '0501112222')  # stored normalized
+        farmer = Farmer.objects.get(email=FARMER['email'])
+        self.assertEqual(farmer.address, 'حي الروضة')
+
+    def test_bad_values(self):
+        for body in (
+            {},
+            {'phone_num': '12345'},
+            {'visibility': 'Everyone'},
+            {'address': ''},
+            {'address': 'x' * 51},
+            {'name': 5},
+        ):
+            response = self.call('PATCH', '/api/farmer/profile', body, self.token)
+            self.assertEqual(response.status_code, 400, body)
+            self.assertEqual(self.error_code(response), 'VALIDATION', body)
+
+    def test_phone_already_used_by_someone_else(self):
+        response = self.call('PATCH', '/api/farmer/profile', {'phone_num': FARMER_B['phone']}, self.token)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(self.error_code(response), 'DUPLICATE_DATA')
+
+    def test_own_phone_can_be_sent_again(self):
+        response = self.call('PATCH', '/api/farmer/profile', {'phone_num': FARMER['phone']}, self.token)
+        self.assertEqual(response.status_code, 200)
+
+    def test_location_is_checked_against_the_list(self):
+        body = {'region': 'منطقة الرياض', 'city': 'الرياض'}
+        path = 'accounts.farmer_views.check_location'
+
+        with mock.patch(path, return_value=LOCATION_VALID):
+            ok = self.call('PATCH', '/api/farmer/profile', body, self.token)
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.json()['region'], 'منطقة الرياض')
+
+        with mock.patch(path, return_value=LOCATION_INVALID):
+            bad = self.call('PATCH', '/api/farmer/profile', {'city': 'مدينة وهمية'}, self.token)
+        self.assertEqual(bad.status_code, 400)
+        self.assertEqual(self.error_code(bad), 'VALIDATION')
+
+        with mock.patch(path, return_value=LOCATION_UNAVAILABLE):
+            down = self.call('PATCH', '/api/farmer/profile', body, self.token)
+        self.assertEqual(down.status_code, 503)
+        self.assertEqual(self.error_code(down), 'LOCATIONS_UNAVAILABLE')
+
+    def test_other_fields_do_not_trigger_the_location_check(self):
+        with mock.patch('accounts.farmer_views.check_location') as check:
+            response = self.call('PATCH', '/api/farmer/profile', {'address': 'حي جديد'}, self.token)
+        self.assertEqual(response.status_code, 200)
+        check.assert_not_called()
+
+    def test_delete_account(self):
+        self.add_crop()
+        response = self.call('DELETE', '/api/farmer/profile', token=self.token)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Farmer.objects.filter(email=FARMER['email']).exists())
+        self.assertFalse(Produce.objects.filter(farmer_email=FARMER['email']).exists())
+        # the other farmer is untouched, and the old token no longer works
+        self.assertTrue(Farmer.objects.filter(email=FARMER_B['email']).exists())
+        again = self.call('GET', '/api/farmer/profile', token=self.token)
+        self.assertEqual(again.status_code, 401)
+
+
+class ProduceTests(FarmerApiTestCase):
+    def test_add_and_list(self):
+        response = self.add_crop()
+        self.assertEqual(response.status_code, 201)
+        produce_id = response.json()['produce_id']
+
+        listing = self.call('GET', '/api/farmer/produce', token=self.token).json()['produces']
+        self.assertEqual(len(listing), 1)
+        self.assertEqual(listing[0]['produce_id'], produce_id)
+        self.assertEqual(listing[0]['category'], 'Vegetables')
+        self.assertEqual(listing[0]['availability'], 'Ready')
+
+        # the other farmer sees nothing
+        other = self.call('GET', '/api/farmer/produce', token=self.token_b).json()['produces']
+        self.assertEqual(other, [])
+
+    def test_every_official_category_is_accepted_and_old_ones_are_not(self):
+        for category in ('Vegetables', 'Fruits', 'Dates', 'Leafy Greens', 'Grains and Legumes', 'Fodder'):
+            self.assertEqual(self.add_crop(category=category).status_code, 201, category)
+        for category in ('Herbs', 'Legumes', '', None, 5):
+            response = self.add_crop(category=category)
+            self.assertEqual(response.status_code, 400, category)
+
+    def test_bad_crop_values(self):
+        for changes in (
+            {'produce_name': ''},
+            {'price': -1},
+            {'quantity': -5},
+            {'quantity': 2.5},
+            {'price': 'abc'},
+            {'price': True},
+            {'availability': 'Maybe'},
+        ):
+            response = self.add_crop(**changes)
+            self.assertEqual(response.status_code, 400, changes)
+            self.assertEqual(self.error_code(response), 'VALIDATION', changes)
+
+    def test_update_crop(self):
+        produce_id = self.add_crop().json()['produce_id']
+        response = self.call(
+            'PATCH', '/api/farmer/produce',
+            {'produce_id': produce_id, 'price': 6, 'quantity': 50, 'availability': 'Not Ready'},
+            self.token,
+        )
+        self.assertEqual(response.status_code, 200)
+        produce = Produce.objects.get(produce_id=produce_id)
+        self.assertEqual((produce.price, produce.quantity, produce.availability), (6.0, 50, 'Not Ready'))
+
+        nothing = self.call('PATCH', '/api/farmer/produce', {'produce_id': produce_id}, self.token)
+        self.assertEqual(nothing.status_code, 400)
+        negative = self.call('PATCH', '/api/farmer/produce', {'produce_id': produce_id, 'price': -1}, self.token)
+        self.assertEqual(negative.status_code, 400)
+
+    def test_a_farmer_cannot_touch_another_farmers_crop(self):
+        produce_id = self.add_crop().json()['produce_id']
+
+        patch = self.call('PATCH', '/api/farmer/produce', {'produce_id': produce_id, 'price': 1}, self.token_b)
+        self.assertEqual(patch.status_code, 404)
+        self.assertEqual(self.error_code(patch), 'PRODUCE_NOT_FOUND')
+
+        delete = self.call('DELETE', f'/api/farmer/produce?produce_id={produce_id}', token=self.token_b)
+        self.assertEqual(delete.status_code, 404)
+
+        self.assertEqual(Produce.objects.get(produce_id=produce_id).price, 4.5)
+
+    def test_delete_crop(self):
+        produce_id = self.add_crop().json()['produce_id']
+
+        missing = self.call('DELETE', '/api/farmer/produce', token=self.token)
+        self.assertEqual(missing.status_code, 400)
+
+        response = self.call('DELETE', f'/api/farmer/produce?produce_id={produce_id}', token=self.token)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Produce.objects.filter(produce_id=produce_id).exists())

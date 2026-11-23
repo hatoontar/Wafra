@@ -22,13 +22,16 @@ export default function HomeScreen() {
           <Text style={styles.createButtonText}>إنشاء حساب</Text>
         </Pressable>
 
-        <Pressable style={styles.loginButton}>
+        <Pressable
+            style={styles.loginButton}
+              onPress={() => router.push('/login')}
+        >
           <Text style={styles.loginButtonText}>تسجيل الدخول</Text>
         </Pressable>
 
-        <Pressable>
+        <Pressable onPress={() => router.push('/forgot-password')}>
           <Text style={styles.forgotPassword}>
-            إعادة تعيين كلمة المرور
+             إعادة تعيين كلمة المرور
           </Text>
         </Pressable>
 
