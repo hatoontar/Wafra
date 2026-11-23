@@ -5,22 +5,43 @@ Professor-aligned expanding-window comparison:
 2. ARIMA(1,1,1) / ARIMAX when is_rutab varies
 3. Holt Linear Trend
 4. XGBoost
-5. Additional ARIMA comparison: all 20 (p,d,q) orders with p+d+q <= 3
+5. Additional ARIMA comparison: the 8 (p,d,q) orders with p, d, q <= 1
 
 Initial training: September 2022 - August 2023 (12 months)
-Testing: September - November 2023 (3 months), one-step-ahead expanding window.
+Testing: September - November 2023 (3 months).
+
+Evaluation strategies (kept separate in every saved result):
+- expanding_window : FINAL evaluation for all four categories. One-step-ahead
+  forecasts; the actual value of each test month is added before the next one.
+  These are repeated 1-month-ahead forecasts, NOT 1-, 2- and 3-month-ahead.
+- rolling_origin_expanding : official multi-horizon evaluation. Refit at each
+  origin (Aug, Sep, Oct 2023) and retain forecasts landing in Sep-Nov 2023.
+- fixed_12_month   : supplementary fixed-origin evaluation only.
+
+The best model per category is chosen on the observed Sep-Nov 2023 test results
+(descriptive; not independent validation). The horizon metrics rest on one test
+month per category and model (see n_observations); they are not robust evidence
+of longer-term accuracy.
+
+Non-negativity rule (all models, all stages):
+  a finite negative prediction is set to 0 and recorded; it is NOT treated as a
+  model failure and is NOT replaced by Naive. Naive fallback is kept only for
+  genuine failures (fitting errors or non-finite predictions).
 
 ARIMA order selection uses internal expanding-window validation on the
 history available at each forecast step. Test-month actuals are never used
-to select the order.
+to select the order. Validation predictions are clipped at zero before MAPE.
 """
 
 from pathlib import Path
 import itertools
 import warnings
+import re
+import unicodedata
 
 import numpy as np
 import pandas as pd
+import matplotlib.pyplot as plt
 from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
 from sklearn.metrics import mean_absolute_error, mean_squared_error
@@ -36,6 +57,7 @@ HERE = Path(__file__).resolve().parent
 DATA_PATH = HERE.parent / "data" / "quantities_and_prices_cleaned_for_forecasting.csv"
 OUTPUT_DIR = HERE / "results_dataset3"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+SHOW_PLOTS = False  # Set True to display charts after saving them.
 
 YEAR_COL = "year"
 MONTH_COL = "month"
@@ -51,12 +73,29 @@ INITIAL_TRAIN_SIZE = 12
 INITIAL_VALIDATION_SIZE = 8
 LAGS = [1, 2, 3]
 
-# All non-negative integer (p,d,q) combinations satisfying p+d+q <= 3.
-ARIMA_ORDERS = [
-    order
-    for order in itertools.product(range(4), repeat=3)
-    if sum(order) <= 3
-]
+# Evaluation strategy labels used in every saved result.
+EXPANDING = "expanding_window"
+FIXED = "fixed_12_month"
+
+# Models that existed before the improvement round (used for the "Before" bars).
+BEFORE_MODELS = ["Naive", "ARIMA(1,1,1)", "Holt"]
+
+# Ties in accuracy are resolved in favour of the simpler model (this order).
+MODEL_PRIORITY = ["Naive", "ARIMA(1,1,1)", "Holt", "XGBoost", "Tuned ARIMA"]
+ACCURACY_TIE_TOLERANCE = 1e-6  # percentage points
+
+# Dataset name written in the chart subtitles.
+CHART_DATASET_LABEL = "Processed forecasting dataset"
+
+# The best model is picked on the same Sep-Nov 2023 months it is scored on.
+SELECTION_BASIS_NOTE = (
+    "Best models are chosen on the observed Sep–Nov 2023 test results (the same "
+    "months they are scored on): descriptive only, not independent validation."
+)
+
+# Professor's simplification: p, d, q <= 1 gives these 8 candidate orders:
+# (0,0,0) (0,0,1) (0,1,0) (0,1,1) (1,0,0) (1,0,1) (1,1,0) (1,1,1)
+ARIMA_ORDERS = list(itertools.product(range(2), repeat=3))
 
 
 # --------------------------------------------------
@@ -199,29 +238,80 @@ def calculate_mape(actual, predicted):
 
 
 # --------------------------------------------------
-# 5. FORECAST VALIDATION AND FALLBACK
+# 5. NON-NEGATIVITY, FORECAST VALIDATION AND FALLBACK
 # --------------------------------------------------
+CLIPPING_COLUMNS = [
+    "evaluation_strategy", "stage", "category", "model", "forecast_date",
+    "arima_order", "validation_date",
+    "original_prediction", "corrected_prediction",
+]
+
+
 def naive_forecast(history):
     """Professor's Naive method: repeat the last observed value."""
     return float(history["actual"].iloc[-1])
 
 
-def validate_forecast(value, history):
+def apply_non_negativity(value, clipping_rows=None, **context):
     """
-    Reject non-finite or negative forecasts.
-    Use the professor's Naive forecast as the fallback.
+    Professor's rule: a finite negative prediction becomes 0 (not Naive).
+    The change is recorded in clipping_rows. A non-finite prediction is a
+    genuine model failure, so it raises and the existing fallback logic runs.
     """
     value = float(value)
-    if not np.isfinite(value) or value < 0:
+
+    if not np.isfinite(value):
         raise ValueError(f"Invalid forecast value: {value}")
+
+    if value < 0:
+        if clipping_rows is not None:
+            clipping_rows.append({
+                **context,
+                "original_prediction": value,
+                "corrected_prediction": 0.0,
+            })
+        return 0.0
+
     return value
 
 
+def validate_forecast(value, history, clipping_rows=None, **context):
+    """
+    Reject non-finite forecasts (genuine failures -> Naive fallback).
+    Clip finite negative forecasts to zero and record them.
+    """
+    return apply_non_negativity(value, clipping_rows, **context)
+
+
+def clip_forecast_path(raw_values, history, clipping_rows, category, model,
+                       strategy, dates=None, stage_suffix="test"):
+    """Apply the non-negativity rule to a multi-step forecast path."""
+    dates = TEST_DATES if dates is None else dates
+    corrected = []
+    for date, value in zip(dates, raw_values):
+        corrected.append(validate_forecast(
+            value, history, clipping_rows,
+            evaluation_strategy=strategy,
+            stage=f"{strategy}_{stage_suffix}",
+            category=category, model=model,
+            forecast_date=date,
+        ))
+    return corrected
+
+
 def forecast_with_fallback(model_name, forecast_function, history,
-                           failure_rows, category, forecast_date):
-    """Run a model; if it fails or returns an invalid value, use Naive."""
+                           failure_rows, category, forecast_date,
+                           clipping_rows=None, strategy=EXPANDING):
+    """
+    Run a model; if it fails (fitting error or non-finite value), use Naive.
+    A finite negative value is clipped to zero and recorded; it is not a failure.
+    """
     try:
-        prediction = validate_forecast(forecast_function(), history)
+        prediction = validate_forecast(
+            forecast_function(), history, clipping_rows,
+            evaluation_strategy=strategy, stage=f"{strategy}_test",
+            category=category, model=model_name, forecast_date=forecast_date,
+        )
         return prediction, False
     except Exception as exc:
         fallback = naive_forecast(history)
@@ -246,7 +336,7 @@ def should_use_rutab_exog(history):
 def fit_arima_and_forecast(history, order, future_is_rutab, future_date):
     """
     Fit ARIMA. Include is_rutab as exogenous input only when it varies
-    in the training history. Future flag uses the carry-forward assumption.
+    in the training history. Future is_rutab uses the same calendar month from the previous year.
     """
     values = history["actual"].astype(float)
 
@@ -265,14 +355,49 @@ def fit_arima_and_forecast(history, order, future_is_rutab, future_date):
     return float(np.asarray(forecast)[0])
 
 
+def interpret_arima_order(order, rutab_exog_used):
+    """
+    Plain-language meaning of a selected order for statsmodels ARIMA.
+    statsmodels default trend: no constant when d > 0, constant when d = 0.
+
+    ARIMA(0,1,0) without drift (and without a regressor) is a random walk, so
+    its forecast is the last observed value = Naive. With the is_rutab
+    regressor it is NOT identical to Naive.
+    ARIMA(0,0,0) with the default constant forecasts the historical mean.
+    """
+    order = tuple(int(v) for v in order)
+
+    if order == (0, 1, 0):
+        if rutab_exog_used:
+            return (
+                "ARIMA(0,1,0) WITH the is_rutab regressor (ARIMAX): random walk "
+                "plus a Rutab effect. Not necessarily equivalent to Naive."
+            )
+        return (
+            "ARIMA(0,1,0) WITHOUT the is_rutab regressor: random walk without "
+            "drift, equivalent to Naive (forecast = last observed value)."
+        )
+
+    if order == (0, 0, 0):
+        return (
+            "Mean/constant-type model (default constant, no differencing): "
+            "NOT Naive."
+        )
+
+    return "Standard ARIMA order."
+
+
 # --------------------------------------------------
 # 7. SELECT ARIMA ORDER USING INTERNAL VALIDATION MAPE
 # --------------------------------------------------
-def tune_arima_order(history, category, forecast_date):
+def tune_arima_order(history, category, forecast_date, clipping_rows=None,
+                     strategy=EXPANDING):
     """
-    Compare all 20 orders using expanding-window validation.
+    Compare the 8 orders (p, d, q <= 1) using expanding-window validation.
     Only history available before forecast_date is used.
-    Validation future is_rutab is carried forward from inner training.
+    Historical validation uses the observed is_rutab value for each
+    validation month. Negative validation predictions are clipped to zero
+    before MAPE.
     Ties are resolved in favor of the simpler order (lower p+d+q).
     """
     if len(history) <= INITIAL_VALIDATION_SIZE:
@@ -290,13 +415,23 @@ def tune_arima_order(history, category, forecast_date):
         ):
             inner_train = history.iloc[:validation_index]
             actual = float(history["actual"].iloc[validation_index])
-            future_flag = int(inner_train["is_rutab"].iloc[-1])
+            # Historical validation month: use its observed is_rutab value.
+            # The previous-month value is not a substitute for the target month's flag.
+            future_flag = int(history["is_rutab"].iloc[validation_index])
 
             try:
                 prediction = fit_arima_and_forecast(
                     inner_train, order, future_flag, history.index[validation_index]
                 )
-                prediction = validate_forecast(prediction, inner_train)
+                prediction = validate_forecast(
+                    prediction, inner_train, clipping_rows,
+                    evaluation_strategy=strategy,
+                    stage=f"{strategy}_arima_validation",
+                    category=category, model="Tuned ARIMA candidate",
+                    forecast_date=forecast_date,
+                    arima_order=str(order),
+                    validation_date=history.index[validation_index],
+                )
                 validation_actuals.append(actual)
                 validation_predictions.append(prediction)
             except Exception as exc:
@@ -429,7 +564,7 @@ def xgboost_forecast(history, future_date, future_is_rutab):
 
 
 # --------------------------------------------------
-# 9. EXPANDING-WINDOW FORECASTING
+# 9. EXPANDING-WINDOW FORECASTING (FINAL EVALUATION)
 # --------------------------------------------------
 def forecast_product(monthly, product_name):
     history = monthly.loc[:TRAIN_END_DATE].copy()
@@ -448,95 +583,102 @@ def forecast_product(monthly, product_name):
     selected_orders = []
     validation_score_rows = []
     failure_rows = []
+    clipping_rows = []
 
     for test_date in TEST_DATES:
-        future_flag = int(history["is_rutab"].iloc[-1])
+        # Historical test month: use its observed is_rutab value.
+        # Do not carry forward the previous month's flag.
+        future_flag = int(test.loc[test_date, "is_rutab"])
 
         # Naive
-        predictions["Naive"].append(naive_forecast(history))
+        predictions["Naive"].append(validate_forecast(
+            naive_forecast(history), history, clipping_rows,
+            evaluation_strategy=EXPANDING, stage=f"{EXPANDING}_test",
+            category=product_name, model="Naive", forecast_date=test_date,
+        ))
         fallback_flags["Naive"].append(False)
 
-        # Fixed ARIMA(1,1,1), with Naive fallback on failure/invalid output.
+        # Fixed ARIMA(1,1,1): negative -> 0; Naive fallback only on genuine failure.
         pred, used_fallback = forecast_with_fallback(
             "ARIMA(1,1,1)",
             lambda: fit_arima_and_forecast(
                 history, (1, 1, 1), future_flag, test_date
             ),
-            history, failure_rows, product_name, test_date
+            history, failure_rows, product_name, test_date,
+            clipping_rows, EXPANDING
         )
         predictions["ARIMA(1,1,1)"].append(pred)
         fallback_flags["ARIMA(1,1,1)"].append(used_fallback)
 
-        # Holt, with Naive fallback on failure/invalid output.
+        # Holt: negative -> 0; Naive fallback only on genuine failure.
         pred, used_fallback = forecast_with_fallback(
             "Holt",
             lambda: holt_forecast(history),
-            history, failure_rows, product_name, test_date
+            history, failure_rows, product_name, test_date,
+            clipping_rows, EXPANDING
         )
         predictions["Holt"].append(pred)
         fallback_flags["Holt"].append(used_fallback)
 
-        # XGBoost follows the professor's original behavior:
-        # Naive fallback only when there is insufficient lag history.
+        # XGBoost: a finite negative prediction is clipped to zero (not a
+        # failure); a genuine failure (fit error or non-finite value) -> Naive.
         try:
             xgb_prediction = xgboost_forecast(
                 history, test_date, future_flag
             )
-            xgb_prediction = validate_forecast(xgb_prediction, history)
+            xgb_prediction = validate_forecast(
+                xgb_prediction, history, clipping_rows,
+                evaluation_strategy=EXPANDING, stage=f"{EXPANDING}_test",
+                category=product_name, model="XGBoost", forecast_date=test_date,
+            )
             predictions["XGBoost"].append(xgb_prediction)
             fallback_flags["XGBoost"].append(False)
         except Exception as exc:
-            xgb_training_rows, _ = create_xgboost_training_data(history)
-            if len(xgb_training_rows) == 0:
-                xgb_prediction = naive_forecast(history)
-                predictions["XGBoost"].append(xgb_prediction)
-                fallback_flags["XGBoost"].append(True)
-                failure_rows.append({
-                    "category": product_name,
-                    "forecast_date": test_date,
-                    "model": "XGBoost",
-                    "error": str(exc),
-                    "fallback": "Naive (insufficient lag history)",
-                })
-            else:
-                predictions["XGBoost"].append(np.nan)
-                fallback_flags["XGBoost"].append(False)
-                failure_rows.append({
-                    "category": product_name,
-                    "forecast_date": test_date,
-                    "model": "XGBoost",
-                    "error": str(exc),
-                    "fallback": "None - prediction failed",
-                })
+            predictions["XGBoost"].append(naive_forecast(history))
+            fallback_flags["XGBoost"].append(True)
+            failure_rows.append({
+                "category": product_name,
+                "forecast_date": test_date,
+                "model": "XGBoost",
+                "error": str(exc),
+                "fallback": "Naive",
+            })
 
         # Additional tuned ARIMA comparison.
         best_order = None
         scores = []
+        exog_used = should_use_rutab_exog(history)
         try:
             best_order, scores = tune_arima_order(
-                history, product_name, test_date
+                history, product_name, test_date, clipping_rows, EXPANDING
             )
             validation_score_rows.extend(scores)
             if best_order is None:
-                raise RuntimeError("All 20 ARIMA orders failed internal validation.")
+                raise RuntimeError("All 8 ARIMA orders failed internal validation.")
             tuned_prediction = fit_arima_and_forecast(
                 history, best_order, future_flag, test_date
             )
             tuned_prediction = validate_forecast(
-                tuned_prediction, history
+                tuned_prediction, history, clipping_rows,
+                evaluation_strategy=EXPANDING, stage=f"{EXPANDING}_test",
+                category=product_name, model="Tuned ARIMA",
+                forecast_date=test_date, arima_order=str(best_order),
             )
             tuned_fallback = False
             selected_orders.append({
+                "evaluation_strategy": EXPANDING,
                 "category": product_name,
                 "forecast_date": test_date,
                 "selected_order": str(best_order),
                 "fallback_used": False,
+                "interpretation": interpret_arima_order(best_order, exog_used),
             })
         except Exception as exc:
             # Keep the professor-aligned Naive fallback for model failure.
             tuned_prediction = naive_forecast(history)
             tuned_fallback = True
             selected_orders.append({
+                "evaluation_strategy": EXPANDING,
                 "category": product_name,
                 "forecast_date": test_date,
                 "selected_order": (
@@ -545,6 +687,7 @@ def forecast_product(monthly, product_name):
                     else "No valid order; Naive fallback"
                 ),
                 "fallback_used": True,
+                "interpretation": "Genuine model failure: Naive fallback used.",
             })
             failure_rows.append({
                 "category": product_name,
@@ -573,6 +716,7 @@ def forecast_product(monthly, product_name):
             TEST_DATES, actual_values, predicted_values, model_fallbacks
         ):
             prediction_rows.append({
+                "evaluation_strategy": EXPANDING,
                 "category": product_name,
                 "date": date,
                 "model": model_name,
@@ -585,6 +729,7 @@ def forecast_product(monthly, product_name):
         if len(predicted_values) == 3 and np.isfinite(predicted_values).all():
             metrics = calculate_metrics(actual_values, predicted_values)
             metric_rows.append({
+                "evaluation_strategy": EXPANDING,
                 "category": product_name,
                 "model": model_name,
                 **metrics,
@@ -594,6 +739,7 @@ def forecast_product(monthly, product_name):
             })
         else:
             metric_rows.append({
+                "evaluation_strategy": EXPANDING,
                 "category": product_name,
                 "model": model_name,
                 "MAE": np.nan,
@@ -611,12 +757,13 @@ def forecast_product(monthly, product_name):
         selected_orders,
         validation_score_rows,
         failure_rows,
+        clipping_rows,
     )
 
 
 
 # --------------------------------------------------
-# 10. FIXED-ORIGIN 12-MONTH TRAINING / 3-MONTH TEST
+# 10. FIXED-ORIGIN 12-MONTH TRAINING / 3-MONTH TEST (SUPPLEMENTARY)
 # --------------------------------------------------
 def forecast_product_fixed_window(monthly, product_name):
     """
@@ -624,6 +771,8 @@ def forecast_product_fixed_window(monthly, product_name):
     - Fit using only Sep 2022-Aug 2023 (12 observations).
     - Forecast Sep-Nov 2023 without adding test actuals to training.
     - Multi-step models use their own forecast path, not test actuals.
+    - Sep = 1 month ahead, Oct = 2 months ahead, Nov = 3 months ahead.
+    - Finite negative predictions are set to zero and recorded.
     """
     history = monthly.loc[:TRAIN_END_DATE].copy()
     test = monthly.loc[TEST_DATES].copy()
@@ -634,8 +783,9 @@ def forecast_product_fixed_window(monthly, product_name):
         )
 
     actual_values = test["actual"].to_numpy(dtype=float)
-    future_flag = int(history["is_rutab"].iloc[-1])
-    future_flags = [future_flag] * len(TEST_DATES)
+    # Supplementary simulated-future evaluation: use the same calendar month
+    # from one year earlier, rather than carrying forward the last flag.
+    future_flags = prior_year_flags(monthly, TEST_DATES)
 
     model_names = [
         "Naive", "ARIMA(1,1,1)", "Holt", "XGBoost", "Tuned ARIMA"
@@ -645,9 +795,13 @@ def forecast_product_fixed_window(monthly, product_name):
     failure_rows = []
     selected_orders = []
     validation_score_rows = []
+    clipping_rows = []
 
     # Naive: repeat the last observed training value at every horizon.
-    predictions["Naive"] = [naive_forecast(history)] * 3
+    predictions["Naive"] = clip_forecast_path(
+        [naive_forecast(history)] * 3, history, clipping_rows,
+        product_name, "Naive", FIXED
+    )
     fallback_flags["Naive"] = [False] * 3
 
     # Fixed ARIMA(1,1,1): one fit, three-step forecast from the fixed origin.
@@ -669,9 +823,11 @@ def forecast_product_fixed_window(monthly, product_name):
             fitted = ARIMA(values, order=(1, 1, 1)).fit()
             raw = np.asarray(fitted.forecast(steps=3), dtype=float)
 
-        if len(raw) != 3 or not np.isfinite(raw).all() or (raw < 0).any():
+        if len(raw) != 3 or not np.isfinite(raw).all():
             raise ValueError(f"Invalid fixed ARIMA forecasts: {raw}")
-        predictions["ARIMA(1,1,1)"] = raw.tolist()
+        predictions["ARIMA(1,1,1)"] = clip_forecast_path(
+            raw, history, clipping_rows, product_name, "ARIMA(1,1,1)", FIXED
+        )
         fallback_flags["ARIMA(1,1,1)"] = [False] * 3
     except Exception as exc:
         predictions["ARIMA(1,1,1)"] = [naive_forecast(history)] * 3
@@ -689,9 +845,11 @@ def forecast_product_fixed_window(monthly, product_name):
             trend="add", seasonal=None
         ).fit()
         raw = np.asarray(fitted_holt.forecast(3), dtype=float)
-        if len(raw) != 3 or not np.isfinite(raw).all() or (raw < 0).any():
+        if len(raw) != 3 or not np.isfinite(raw).all():
             raise ValueError(f"Invalid fixed Holt forecasts: {raw}")
-        predictions["Holt"] = raw.tolist()
+        predictions["Holt"] = clip_forecast_path(
+            raw, history, clipping_rows, product_name, "Holt", FIXED
+        )
         fallback_flags["Holt"] = [False] * 3
     except Exception as exc:
         predictions["Holt"] = [naive_forecast(history)] * 3
@@ -703,6 +861,8 @@ def forecast_product_fixed_window(monthly, product_name):
         })
 
     # XGBoost: train once; recursively feed its own predictions into lag features.
+    # A negative prediction is clipped to zero and the CLIPPED value is used as
+    # the next lag, so the recursive path stays non-negative.
     xgb_predictions = []
     xgb_fallbacks = []
     try:
@@ -716,7 +876,7 @@ def forecast_product_fixed_window(monthly, product_name):
         xgb_model.fit(X_train, y_train)
         recursive_values = history["actual"].to_numpy(dtype=float).tolist()
 
-        for future_date in TEST_DATES:
+        for future_date, future_flag in zip(TEST_DATES, future_flags):
             features = [recursive_values[-lag] for lag in LAGS]
             features.extend([
                 future_date.month, future_date.quarter, future_flag
@@ -724,11 +884,12 @@ def forecast_product_fixed_window(monthly, product_name):
             prediction = float(
                 xgb_model.predict(np.asarray([features]))[0]
             )
-            if not np.isfinite(prediction) or prediction < 0:
-                raise ValueError(
-                    f"Invalid recursive XGBoost forecast for {future_date:%Y-%m}: "
-                    f"{prediction}"
-                )
+            prediction = validate_forecast(
+                prediction, history, clipping_rows,
+                evaluation_strategy=FIXED, stage=f"{FIXED}_test",
+                category=product_name, model="XGBoost",
+                forecast_date=future_date,
+            )
             xgb_predictions.append(prediction)
             xgb_fallbacks.append(False)
             recursive_values.append(prediction)
@@ -736,36 +897,36 @@ def forecast_product_fixed_window(monthly, product_name):
         predictions["XGBoost"] = xgb_predictions
         fallback_flags["XGBoost"] = xgb_fallbacks
     except Exception as exc:
-        # As agreed: Naive fallback only if there are insufficient lag rows.
-        if "X_train" not in locals() or len(X_train) == 0:
-            predictions["XGBoost"] = [naive_forecast(history)] * 3
-            fallback_flags["XGBoost"] = [True] * 3
-            fallback_name = "Naive (insufficient lag history)"
-        else:
-            existing = xgb_predictions + [np.nan] * (3 - len(xgb_predictions))
-            predictions["XGBoost"] = existing
-            fallback_flags["XGBoost"] = [False] * 3
-            fallback_name = "None - prediction failed"
+        # Genuine failure (fit error or non-finite value): Naive for all 3
+        # horizons, like the other fixed-window models.
+        predictions["XGBoost"] = [naive_forecast(history)] * 3
+        fallback_flags["XGBoost"] = [True] * 3
+        # Drop clipping records of the discarded XGBoost path.
+        clipping_rows[:] = [
+            row for row in clipping_rows
+            if not (row["model"] == "XGBoost" and row["stage"] == f"{FIXED}_test")
+        ]
         failure_rows.append({
             "category": product_name, "forecast_date": "all_test_months",
             "model": "XGBoost", "error": str(exc),
-            "fallback": fallback_name,
+            "fallback": "Naive for all 3 horizons",
         })
 
     # Tuned ARIMA: select once using only the initial 12 months, then forecast 3 steps.
     best_order = None
+    exog_used = should_use_rutab_exog(history)
     try:
         best_order, scores = tune_arima_order(
-            history, product_name, TEST_DATES[0]
+            history, product_name, TEST_DATES[0], clipping_rows, FIXED
         )
         validation_score_rows.extend(scores)
         if best_order is None:
             raise RuntimeError(
-                "All 20 ARIMA orders failed internal validation."
+                "All 8 ARIMA orders failed internal validation."
             )
 
         values = history["actual"].astype(float)
-        if should_use_rutab_exog(history):
+        if exog_used:
             exog_train = history[["is_rutab"]].astype(float)
             exog_future = pd.DataFrame(
                 {"is_rutab": future_flags}, index=TEST_DATES
@@ -780,23 +941,28 @@ def forecast_product_fixed_window(monthly, product_name):
             tuned_fit = ARIMA(values, order=best_order).fit()
             raw = np.asarray(tuned_fit.forecast(steps=3), dtype=float)
 
-        if len(raw) != 3 or not np.isfinite(raw).all() or (raw < 0).any():
+        if len(raw) != 3 or not np.isfinite(raw).all():
             raise ValueError(f"Invalid fixed Tuned ARIMA forecasts: {raw}")
 
-        predictions["Tuned ARIMA"] = raw.tolist()
+        predictions["Tuned ARIMA"] = clip_forecast_path(
+            raw, history, clipping_rows, product_name, "Tuned ARIMA", FIXED
+        )
         fallback_flags["Tuned ARIMA"] = [False] * 3
         for forecast_date in TEST_DATES:
             selected_orders.append({
+                "evaluation_strategy": FIXED,
                 "category": product_name,
                 "forecast_date": forecast_date,
                 "selected_order": str(best_order),
                 "fallback_used": False,
+                "interpretation": interpret_arima_order(best_order, exog_used),
             })
     except Exception as exc:
         predictions["Tuned ARIMA"] = [naive_forecast(history)] * 3
         fallback_flags["Tuned ARIMA"] = [True] * 3
         for forecast_date in TEST_DATES:
             selected_orders.append({
+                "evaluation_strategy": FIXED,
                 "category": product_name,
                 "forecast_date": forecast_date,
                 "selected_order": (
@@ -805,6 +971,7 @@ def forecast_product_fixed_window(monthly, product_name):
                     else "No valid order; Naive fallback"
                 ),
                 "fallback_used": True,
+                "interpretation": "Genuine model failure: Naive fallback used.",
             })
         failure_rows.append({
             "category": product_name, "forecast_date": "all_test_months",
@@ -821,7 +988,7 @@ def forecast_product_fixed_window(monthly, product_name):
             TEST_DATES, actual_values, predicted_values, flags
         ):
             prediction_rows.append({
-                "evaluation_strategy": "fixed_12_month",
+                "evaluation_strategy": FIXED,
                 "category": product_name,
                 "date": date,
                 "model": model_name,
@@ -833,7 +1000,7 @@ def forecast_product_fixed_window(monthly, product_name):
         if len(predicted_values) == 3 and np.isfinite(predicted_values).all():
             metrics = calculate_metrics(actual_values, predicted_values)
             metric_rows.append({
-                "evaluation_strategy": "fixed_12_month",
+                "evaluation_strategy": FIXED,
                 "category": product_name,
                 "model": model_name,
                 **metrics,
@@ -843,7 +1010,7 @@ def forecast_product_fixed_window(monthly, product_name):
             })
         else:
             metric_rows.append({
-                "evaluation_strategy": "fixed_12_month",
+                "evaluation_strategy": FIXED,
                 "category": product_name,
                 "model": model_name,
                 "MAE": np.nan, "RMSE": np.nan, "MAPE": np.nan,
@@ -855,7 +1022,7 @@ def forecast_product_fixed_window(monthly, product_name):
 
     return (
         prediction_rows, metric_rows, selected_orders,
-        validation_score_rows, failure_rows
+        validation_score_rows, failure_rows, clipping_rows
     )
 
 
@@ -900,6 +1067,670 @@ def create_window_strategy_comparison(expanding_metrics, fixed_metrics):
     return comparison
 
 
+# --------------------------------------------------
+# 9A. ROLLING-ORIGIN EXPANDING-WINDOW EVALUATION
+# --------------------------------------------------
+def forecast_multi_step_for_rolling(model_name, history, future_dates, future_flags,
+                                    category, clipping_rows):
+    """Refit at an origin and forecast the requested 1-3 months without adding actuals."""
+    h = len(future_dates)
+    values = history["actual"].astype(float)
+    flags = np.asarray(future_flags, dtype=float)
+
+    if model_name == "Naive":
+        raw = np.repeat(float(values.iloc[-1]), h)
+    elif model_name == "Holt":
+        fit = ExponentialSmoothing(values, trend="add", seasonal=None).fit()
+        raw = np.asarray(fit.forecast(h), dtype=float)
+    elif model_name in ("ARIMA(1,1,1)", "Dates ARIMA(1,1,1) without is_rutab",
+                        "Dates ARIMAX(1,1,1) with is_rutab"):
+        use_exog = (model_name == "Dates ARIMAX(1,1,1) with is_rutab") or (
+            model_name == "ARIMA(1,1,1)" and should_use_rutab_exog(history))
+        if use_exog:
+            fit = ARIMA(values, order=(1, 1, 1),
+                        exog=history[["is_rutab"]].astype(float)).fit()
+            future_exog = pd.DataFrame({"is_rutab": flags}, index=future_dates)
+            raw = np.asarray(fit.forecast(steps=h, exog=future_exog), dtype=float)
+        else:
+            fit = ARIMA(values, order=(1, 1, 1)).fit()
+            raw = np.asarray(fit.forecast(steps=h), dtype=float)
+    elif model_name == "XGBoost":
+        X_train, y_train = create_xgboost_training_data(history)
+        if len(X_train) == 0:
+            raise ValueError("Not enough history for XGBoost lag features.")
+        model = XGBRegressor(n_estimators=100, max_depth=3, learning_rate=0.1,
+                             objective="reg:squarederror", random_state=42, verbosity=0)
+        model.fit(X_train, y_train)
+        recursive = list(values.to_numpy(dtype=float))
+        preds = []
+        for date, flag in zip(future_dates, flags):
+            row = [recursive[-lag] for lag in LAGS]
+            row.extend([date.month, date.quarter, int(flag)])
+            pred = float(model.predict(np.asarray([row], dtype=float))[0])
+            preds.append(pred)
+            recursive.append(pred)
+        raw = np.asarray(preds, dtype=float)
+    elif model_name == "Tuned ARIMA":
+        order, _ = tune_arima_order(history, category, future_dates[0],
+                                    clipping_rows, strategy="rolling_origin_expanding")
+        if order is None:
+            raise RuntimeError("All tuned ARIMA candidates failed.")
+        if should_use_rutab_exog(history):
+            fit = ARIMA(values, order=order,
+                        exog=history[["is_rutab"]].astype(float)).fit()
+            future_exog = pd.DataFrame({"is_rutab": flags}, index=future_dates)
+            raw = np.asarray(fit.forecast(steps=h, exog=future_exog), dtype=float)
+        else:
+            fit = ARIMA(values, order=order).fit()
+            raw = np.asarray(fit.forecast(steps=h), dtype=float)
+    else:
+        raise ValueError(f"Unknown model: {model_name}")
+
+    return [validate_forecast(v, history, clipping_rows,
+             evaluation_strategy="rolling_origin_expanding",
+             stage="rolling_origin_test", category=category, model=model_name,
+             forecast_date=d) for d, v in zip(future_dates, raw)]
+
+
+def prior_year_flags(monthly, dates):
+    """Professor's rule: future is_rutab comes from the same month one year earlier."""
+    out = []
+    for date in dates:
+        prior = date - pd.DateOffset(years=1)
+        if prior not in monthly.index:
+            raise ValueError(f"Missing prior-year is_rutab for {date:%Y-%m} ({prior:%Y-%m}).")
+        out.append(int(monthly.loc[prior, "is_rutab"]))
+    return out
+
+
+def rolling_origin_evaluation(monthly, category, selected_model, clipping_rows):
+    """Origins Aug, Sep, Oct 2023; retain only Sep-Nov 2023 forecasts."""
+    rows = []
+    origin_dates = [pd.Timestamp("2023-08-01"), pd.Timestamp("2023-09-01"),
+                    pd.Timestamp("2023-10-01")]
+    # Use the model selected from this category's expanding-window results.
+    models = [selected_model]
+    if category == "التمور":
+        models.extend(["Dates ARIMA(1,1,1) without is_rutab",
+                       "Dates ARIMAX(1,1,1) with is_rutab", "XGBoost"])
+    for origin in origin_dates:
+        history = monthly.loc[:origin].copy()
+        future_dates = pd.date_range(origin + pd.offsets.MonthBegin(1),
+                                     TEST_DATES[-1], freq="MS")
+        future_dates = future_dates[future_dates.isin(TEST_DATES)]
+        flags = prior_year_flags(monthly, future_dates)
+        for model_name in models:
+            try:
+                preds = forecast_multi_step_for_rolling(
+                    model_name, history, future_dates, flags, category, clipping_rows)
+                for date, pred in zip(future_dates, preds):
+                    rows.append({
+                        "evaluation_strategy": "rolling_origin_expanding",
+                        "category": category, "origin": origin, "date": date,
+                        "horizon_months": (date.year-origin.year)*12+date.month-origin.month,
+                        "model": model_name, "actual": float(monthly.loc[date, "actual"]),
+                        "predicted": float(pred), "error": float(monthly.loc[date, "actual"])-float(pred),
+                        "assumed_is_rutab": int(flags[list(future_dates).index(date)]),
+                    })
+            except Exception as exc:
+                # Do not silently substitute a different model in this evaluation.
+                rows.append({"evaluation_strategy": "rolling_origin_expanding",
+                             "category": category, "origin": origin, "date": None,
+                             "horizon_months": None, "model": model_name,
+                             "actual": np.nan, "predicted": np.nan, "error": np.nan,
+                             "assumed_is_rutab": np.nan, "failure": str(exc)})
+    return rows
+
+
+def rolling_horizon_metrics(rolling_df):
+    """
+    Official horizon-specific RMSEs from rolling-origin expanding-window
+    backtesting. Use these RMSE_tons values for the professor's interval method.
+    """
+    rows=[]
+    if rolling_df.empty:
+        return pd.DataFrame(rows)
+    valid=rolling_df.dropna(subset=["error"])
+    for (category, model, horizon), group in valid.groupby(
+            ["category", "model", "horizon_months"], sort=False):
+        rmse=float(np.sqrt(np.mean(np.square(group["error"].to_numpy(dtype=float)))))
+        rows.append({"category":category,"model":model,"horizon_months":int(horizon),
+                     "n_observations":len(group),"RMSE_tons":rmse})
+    return pd.DataFrame(rows)
+
+
+
+# --------------------------------------------------
+# 10A. VISUALIZATIONS
+# --------------------------------------------------
+def create_dataset3_plots(
+    expanding_predictions,
+    expanding_metrics,
+    fixed_predictions,
+    fixed_metrics,
+    source_df,
+):
+    """
+    Create actual-vs-forecast charts per category and MAPE comparisons
+    for expanding-window and fixed 12-month evaluation.
+    """
+    plots_dir = OUTPUT_DIR / "plots"
+    plots_dir.mkdir(parents=True, exist_ok=True)
+
+    categories = sorted(source_df[PRODUCT_COL].unique().tolist())
+    strategies = [
+        ("expanding_window", expanding_predictions, expanding_metrics),
+        ("fixed_12_month", fixed_predictions, fixed_metrics),
+    ]
+
+    # Actual vs. forecast: one chart per category and strategy.
+    for category in categories:
+        monthly = prepare_product_series(source_df, category)
+        actual_series = monthly["actual"]
+
+        for strategy_name, predictions_df, _ in strategies:
+            if predictions_df.empty:
+                continue
+
+            category_predictions = predictions_df[
+                predictions_df["category"] == category
+            ].copy()
+            if category_predictions.empty:
+                continue
+
+            fig, ax = plt.subplots(figsize=(11, 6))
+
+            train_actual = actual_series.loc[:TRAIN_END_DATE]
+            test_actual = actual_series.loc[TEST_DATES]
+
+            ax.plot(
+                train_actual.index, train_actual.values,
+                marker="o", linewidth=2, label="Training actual"
+            )
+            ax.plot(
+                test_actual.index, test_actual.values,
+                marker="o", linewidth=2, label="Test actual"
+            )
+
+            for model_name in [
+                "Naive", "ARIMA(1,1,1)", "Holt", "XGBoost", "Tuned ARIMA"
+            ]:
+                model_rows = category_predictions[
+                    category_predictions["model"] == model_name
+                ].sort_values("date")
+                valid = model_rows.dropna(subset=["predicted"])
+
+                if not valid.empty:
+                    ax.plot(
+                        pd.to_datetime(valid["date"]),
+                        valid["predicted"],
+                        marker="x",
+                        linestyle="--",
+                        linewidth=1.5,
+                        label=model_name,
+                    )
+
+            ax.axvline(
+                TEST_DATES[0], linestyle=":", linewidth=1.5,
+                label="Forecast evaluation starts"
+            )
+            ax.set_title(
+                f"{category} — Actual vs. Forecast "
+                f"({strategy_name.replace('_', ' ')})"
+            )
+            ax.set_xlabel("Month")
+            ax.set_ylabel("Monthly quantity")
+            ax.grid(True, alpha=0.3)
+            ax.legend(loc="best", fontsize=8)
+            fig.autofmt_xdate()
+            fig.tight_layout()
+
+            safe_category = re.sub(
+                r"[^\w.-]+", "_", str(category), flags=re.UNICODE
+            ).strip("_.") or "category"
+            fig.savefig(
+                plots_dir / (
+                    f"{strategy_name}_forecast_vs_actual_{safe_category}.png"
+                ),
+                dpi=200,
+                bbox_inches="tight",
+            )
+            if SHOW_PLOTS:
+                plt.show()
+            plt.close(fig)
+
+    # MAPE comparison: average category-level MAPE, giving each category
+    # equal weight. This is a visualization, not a replacement for CSV metrics.
+    for strategy_name, _, metrics_df in strategies:
+        if metrics_df.empty or "MAPE" not in metrics_df.columns:
+            continue
+
+        eligible = metrics_df[
+            metrics_df["comparison_eligible"].astype(bool)
+        ].dropna(subset=["MAPE"])
+        if eligible.empty:
+            continue
+
+        summary = eligible.groupby("model", as_index=False)["MAPE"].mean()
+        model_order = [
+            "Naive", "ARIMA(1,1,1)", "Holt", "XGBoost", "Tuned ARIMA"
+        ]
+        summary["model"] = pd.Categorical(
+            summary["model"], categories=model_order, ordered=True
+        )
+        summary = summary.sort_values("model")
+
+        fig, ax = plt.subplots(figsize=(10, 6))
+        ax.bar(summary["model"].astype(str), summary["MAPE"])
+        ax.axhline(
+            20, linestyle="--", linewidth=1.5, label="20% reference"
+        )
+        ax.axhline(
+            30, linestyle=":", linewidth=1.5, label="30% reference"
+        )
+        ax.set_title(
+            f"Model MAPE Comparison ({strategy_name.replace('_', ' ')})"
+        )
+        ax.set_xlabel("Forecasting model")
+        ax.set_ylabel("Mean category-level MAPE (%)")
+        ax.tick_params(axis="x", rotation=20)
+        ax.grid(axis="y", alpha=0.3)
+        ax.legend()
+        fig.tight_layout()
+        fig.savefig(
+            plots_dir / f"{strategy_name}_model_mape_comparison.png",
+            dpi=200,
+            bbox_inches="tight",
+        )
+        if SHOW_PLOTS:
+            plt.show()
+        plt.close(fig)
+
+    print("Dataset 3 charts saved to:", plots_dir.resolve())
+
+
+
+# --------------------------------------------------
+# 10B. SELECTED-MODEL SUMMARY CHARTS
+# --------------------------------------------------
+# Professor's decision: the FINAL comparison uses the expanding-window results
+# for all four categories. The selected model of each category is therefore
+# chosen from the expanding-window metrics (highest accuracy = lowest MAPE);
+# it is no longer hard-coded.
+SELECTED_CATEGORY_CONFIG = {
+    "Feed": {
+        "aliases": ["feed", "اعلاف", "الأعلاف", "الاعلاف"],
+    },
+    "Fruits": {
+        "aliases": ["fruits", "فاكهة", "فاكهه", "فواكه"],
+    },
+    "Dates": {
+        "aliases": ["dates", "تمور", "التمور"],
+    },
+    "Vegetables": {
+        "aliases": ["vegetables", "خضروات", "الخضروات", "الخضراوات"],
+    },
+}
+
+CHART_CATEGORY_LABELS = {"Dates": "Dates (including Rutab)"}
+
+
+
+def normalize_category_name(value):
+    """Normalize Arabic/English category text for robust alias matching."""
+    value = str(value).strip().lower()
+    value = "".join(
+        char for char in unicodedata.normalize("NFKD", value)
+        if not unicodedata.combining(char)
+    )
+    value = value.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+    value = value.replace("ة", "ه").replace("ى", "ي")
+    return re.sub(r"[\s_\-]+", "", value)
+
+
+def resolve_selected_categories(available_categories):
+    """Match the four requested chart categories to the actual CSV labels."""
+    normalized_available = {
+        normalize_category_name(category): category
+        for category in available_categories
+    }
+    resolved = {}
+
+    for display_name, config in SELECTED_CATEGORY_CONFIG.items():
+        match = None
+        aliases = [normalize_category_name(alias) for alias in config["aliases"]]
+
+        # Prefer exact matches.
+        for alias in aliases:
+            if alias in normalized_available:
+                match = normalized_available[alias]
+                break
+
+        # Allow a category label to contain an alias, e.g. a longer Arabic label.
+        if match is None:
+            for normalized_name, original_name in normalized_available.items():
+                if any(alias and alias in normalized_name for alias in aliases):
+                    match = original_name
+                    break
+
+        if match is None:
+            raise ValueError(
+                f"Could not identify the '{display_name}' category in Dataset 3. "
+                f"Available categories: {list(available_categories)}"
+            )
+
+        resolved[display_name] = match
+
+    return resolved
+
+
+def pick_best_model(eligible):
+    """
+    Highest accuracy wins. Models within ACCURACY_TIE_TOLERANCE of the best
+    are tied; the simplest one (MODEL_PRIORITY order) is chosen.
+    """
+    top = eligible["Accuracy"].max()
+    tied = eligible[
+        eligible["Accuracy"] >= top - ACCURACY_TIE_TOLERANCE
+    ].copy()
+    tied["priority"] = tied["model"].map(
+        lambda m: MODEL_PRIORITY.index(m) if m in MODEL_PRIORITY
+        else len(MODEL_PRIORITY)
+    )
+    return tied.sort_values("priority").iloc[0]
+
+
+def tick_label(display_name, extra=None):
+    name = CHART_CATEGORY_LABELS.get(display_name, display_name)
+    return f"{name}\n{extra}" if extra else name
+
+
+def plot_before_after_chart(before_after_df, path):
+    """Grouped bars: best model before improvement vs selected model after."""
+    df = before_after_df.reset_index(drop=True)
+    x = np.arange(len(df))
+    width = 0.36
+
+    fig, ax = plt.subplots(figsize=(12.5, 7.5))
+    before_bars = ax.bar(
+        x - width / 2, df["before_accuracy"], width,
+        color="#9ecae1", edgecolor="#4a7ea8",
+        label="Before: best of Naive / ARIMA(1,1,1) / Holt (fixed 12-month)",
+    )
+    after_bars = ax.bar(
+        x + width / 2, df["after_accuracy"], width,
+        color="#31a354", edgecolor="#1c6b34",
+        label="After: selected model, 5 candidates (expanding window)",
+    )
+
+    low = min(0.0, float(np.nanmin(
+        df[["before_accuracy", "after_accuracy"]].to_numpy()
+    )))
+    bottom = np.floor(low / 10) * 10
+    ax.set_ylim(bottom, 112)
+
+    for bars in (before_bars, after_bars):
+        for bar in bars:
+            value = bar.get_height()
+            if np.isfinite(value):
+                ax.annotate(
+                    f"{value:.1f}%",
+                    (bar.get_x() + bar.get_width() / 2, max(value, 0)),
+                    xytext=(0, 3), textcoords="offset points",
+                    ha="center", va="bottom", fontsize=9,
+                )
+
+    for position, row in zip(x, df.itertuples()):
+        change = row.change_pp
+        if np.isfinite(change):
+            ax.annotate(
+                f"{change:+.1f} pp",
+                (position, max(row.before_accuracy, row.after_accuracy, 0)),
+                xytext=(0, 20), textcoords="offset points",
+                ha="center", va="bottom", fontsize=10, fontweight="bold",
+                color="#1c6b34" if change >= 0 else "#a32020",
+            )
+
+    labels = []
+    for row in df.itertuples():
+        if row.produce_category.startswith("Mean"):
+            labels.append("Mean\n(unweighted)")
+        else:
+            labels.append(tick_label(row.produce_category))
+    ax.set_xticks(x, labels)
+    ax.set_ylabel("Average Accuracy Across 3 Test Months (%)")
+    ax.grid(axis="y", alpha=0.25)
+    fig.legend(
+        *ax.get_legend_handles_labels(), loc="upper center",
+        bbox_to_anchor=(0.5, 0.925), ncol=2, fontsize=9, frameon=False,
+    )
+
+    fig.suptitle(
+        "Best-Model Accuracy by Category: Before vs. After Improvement",
+        fontsize=14, fontweight="bold", y=0.985,
+    )
+    ax.set_title(
+        f"{CHART_DATASET_LABEL}, test months September–November 2023, "
+        "accuracy = 100 − MAPE.",
+        fontsize=10,
+    )
+    fig.text(
+        0.5, 0.01,
+        "Note: Before = best of 3 models (Naive, ARIMA(1,1,1), Holt) under fixed 12-month evaluation. "
+        "After = selected model among 5 candidates\n"
+        "(adds XGBoost and Tuned ARIMA with p, d, q ≤ 1) under expanding-window evaluation, "
+        "negative forecasts set to 0. Different model sets and evaluation designs.\n"
+        f"{SELECTION_BASIS_NOTE} Not evidence of statistical superiority. "
+        "Mean gives each category equal weight.",
+        ha="center", va="bottom", fontsize=8.5, color="#444444",
+    )
+    fig.tight_layout(rect=(0, 0.12, 1, 0.9))
+    fig.savefig(path, dpi=200, bbox_inches="tight")
+    if SHOW_PLOTS:
+        plt.show()
+    plt.close(fig)
+
+
+def plot_naive_vs_selected_chart(line_df, path):
+    """Grouped bars: Naive baseline vs. selected best model per category."""
+    df = line_df.reset_index(drop=True)
+    x = np.arange(len(df))
+    width = 0.36
+
+    fig, ax = plt.subplots(figsize=(11.5, 7))
+    naive_bars = ax.bar(
+        x - width / 2, df["naive_baseline_accuracy"], width,
+        color="#bdbdbd", edgecolor="#6e6e6e", label="Naive Baseline",
+    )
+    selected_bars = ax.bar(
+        x + width / 2, df["selected_model_accuracy"], width,
+        color="#31a354", edgecolor="#1c6b34", label="Selected Best Model",
+    )
+
+    low = min(0.0, float(np.nanmin(
+        df[["naive_baseline_accuracy", "selected_model_accuracy"]].to_numpy()
+    )))
+    ax.set_ylim(np.floor(low / 10) * 10, 108)
+
+    for bars in (naive_bars, selected_bars):
+        for bar in bars:
+            value = bar.get_height()
+            if np.isfinite(value):
+                ax.annotate(
+                    f"{value:.1f}%",
+                    (bar.get_x() + bar.get_width() / 2, max(value, 0)),
+                    xytext=(0, 3), textcoords="offset points",
+                    ha="center", va="bottom", fontsize=9,
+                )
+
+    labels = [
+        tick_label(row.produce_category, row.selected_model)
+        for row in df.itertuples()
+    ]
+
+    ax.set_xticks(x, labels)
+    ax.set_ylabel("Average Accuracy Across 3 Test Months (%)")
+    ax.set_xlabel("Produce Category (selected model shown under the name)")
+    ax.grid(axis="y", alpha=0.25)
+    fig.legend(
+        *ax.get_legend_handles_labels(), loc="upper center",
+        bbox_to_anchor=(0.5, 0.925), ncol=2, fontsize=10, frameon=False,
+    )
+
+    fig.suptitle(
+        "Naive Baseline vs. Selected Best Model by Produce Category",
+        fontsize=14, fontweight="bold", y=0.985,
+    )
+    ax.set_title(
+        f"{CHART_DATASET_LABEL}, test months September–November 2023, "
+        "accuracy = 100 − MAPE.",
+        fontsize=10,
+    )
+    fig.text(
+        0.5, 0.01,
+        "Expanding-window evaluation (repeated one-month-ahead forecasts); negative forecasts set to 0.\n"
+        f"{SELECTION_BASIS_NOTE} Not evidence of statistical superiority.",
+        ha="center", va="bottom", fontsize=8.5, color="#444444",
+    )
+    fig.tight_layout(rect=(0, 0.07, 1, 0.9))
+    fig.savefig(path, dpi=200, bbox_inches="tight")
+    if SHOW_PLOTS:
+        plt.show()
+    plt.close(fig)
+
+
+def create_selected_model_summary_charts(expanding_metrics, fixed_metrics):
+    """
+    Save:
+    1. A grouped bar chart: best model before improvement (Naive/ARIMA(1,1,1)/
+       Holt, fixed 12-month) vs. selected model after improvement (expanding
+       window, five candidates), both on the processed dataset, with the
+       change in points.
+    2. A grouped bar chart: Naive baseline vs. selected model (expanding window).
+    The selected model of each category is computed from the expanding-window
+    results; nothing is hard-coded. The selection uses the observed test months
+    (SELECTION_BASIS_NOTE): descriptive, not independent validation.
+    """
+    plots_dir = OUTPUT_DIR / "plots"
+    plots_dir.mkdir(parents=True, exist_ok=True)
+
+    available_categories = set(expanding_metrics["category"].dropna().unique())
+    resolved_categories = resolve_selected_categories(sorted(available_categories))
+
+    line_rows = []        # Naive vs. selected model (expanding window)
+    before_after_rows = []
+
+    for display_name, actual_category in resolved_categories.items():
+
+        # ---- expanding window (final evaluation) ----
+        exp_rows = expanding_metrics[
+            expanding_metrics["category"] == actual_category
+        ]
+        exp_eligible = exp_rows[
+            exp_rows["comparison_eligible"].astype(bool)
+        ].dropna(subset=["Accuracy"])
+
+        if exp_eligible.empty:
+            raise ValueError(
+                f"No valid expanding-window accuracy values for {display_name}."
+            )
+
+        best_row = pick_best_model(exp_eligible)
+
+        naive_rows = exp_eligible[exp_eligible["model"] == "Naive"]
+        if naive_rows.empty:
+            raise ValueError(
+                f"Naive Baseline accuracy is unavailable for {display_name}."
+            )
+
+        line_rows.append({
+            "produce_category": display_name,
+            "source_category": actual_category,
+            "evaluation_window": EXPANDING,
+            "selected_model": best_row["model"],
+            "naive_baseline_accuracy": float(naive_rows.iloc[0]["Accuracy"]),
+            "selected_model_accuracy": float(best_row["Accuracy"]),
+        })
+
+        # ---- fixed 12-month, 3 original models (the "Before" bars) ----
+        fixed_rows = fixed_metrics[
+            fixed_metrics["category"] == actual_category
+        ]
+        fixed_eligible = fixed_rows[
+            fixed_rows["comparison_eligible"].astype(bool)
+            & fixed_rows["model"].isin(BEFORE_MODELS)
+        ].dropna(subset=["Accuracy"])
+
+        if fixed_eligible.empty:
+            raise ValueError(
+                f"No valid fixed 12-month accuracy for {display_name}."
+            )
+
+        before_row = pick_best_model(fixed_eligible)
+
+        before_after_rows.append({
+            "produce_category": display_name,
+            "source_category": actual_category,
+            "before_evaluation": FIXED,
+            "before_model": before_row["model"],
+            "before_accuracy": float(before_row["Accuracy"]),
+            "after_evaluation": EXPANDING,
+            "after_model": best_row["model"],
+            "after_accuracy": float(best_row["Accuracy"]),
+            "change_pp": float(best_row["Accuracy"] - before_row["Accuracy"]),
+        })
+
+    line_df = pd.DataFrame(line_rows)
+    before_after_df = pd.DataFrame(before_after_rows)
+
+    # Unweighted mean: every category has equal weight.
+    mean_before = before_after_df["before_accuracy"].mean()
+    mean_after = before_after_df["after_accuracy"].mean()
+    before_after_plot_df = pd.concat([
+        before_after_df,
+        pd.DataFrame([{
+            "produce_category": "Mean (unweighted)",
+            "source_category": "",
+            "before_evaluation": FIXED,
+            "before_model": "",
+            "before_accuracy": mean_before,
+            "after_evaluation": EXPANDING,
+            "after_model": "",
+            "after_accuracy": mean_after,
+            "change_pp": mean_after - mean_before,
+        }]),
+    ], ignore_index=True)
+
+    plot_before_after_chart(
+        before_after_plot_df,
+        plots_dir / "dataset3_before_after_best_model_accuracy_bar.png",
+    )
+    plot_naive_vs_selected_chart(
+        line_df,
+        plots_dir / "dataset3_naive_vs_selected_best_model_bar.png",
+    )
+
+    # Save the exact values used to build the charts for transparency/review.
+    line_df.to_csv(
+        OUTPUT_DIR / "dataset3_naive_vs_selected_model_accuracy.csv",
+        index=False,
+        encoding="utf-8-sig",
+    )
+    before_after_plot_df.to_csv(
+        OUTPUT_DIR / "dataset3_before_after_best_model_accuracy.csv",
+        index=False,
+        encoding="utf-8-sig",
+    )
+
+    print("Selected-model summary charts saved:")
+    print(" -", plots_dir / "dataset3_before_after_best_model_accuracy_bar.png")
+    print(" -", plots_dir / "dataset3_naive_vs_selected_best_model_bar.png")
+    print("Baseline vs selected-model summary (expanding window):")
+    print(line_df.round(3).to_string(index=False))
+    print("Before vs after (before = fixed 12-month, after = expanding window):")
+    print(before_after_plot_df.round(3).to_string(index=False))
+    print("Note:", SELECTION_BASIS_NOTE)
+
 
 # --------------------------------------------------
 # 11. MAIN
@@ -912,6 +1743,8 @@ def main():
     all_selected_orders = []
     all_validation_scores = []
     all_failures = []
+    all_clipping = []
+    rolling_origin_rows = []
 
     fixed_predictions = []
     fixed_metrics = []
@@ -929,29 +1762,47 @@ def main():
     print("Testing:", TEST_DATES[0].date(), "to", TEST_DATES[-1].date())
 
     for category in categories:
-        print(f"\\nProcessing: {category}")
+        print(f"\nProcessing: {category}")
         try:
             monthly = prepare_product_series(df, category)
 
-            # Existing expanding-window evaluation.
-            predictions, metrics, orders, scores, failures = forecast_product(
-                monthly, category
+            # Final expanding-window evaluation.
+            predictions, metrics, orders, scores, failures, clipped = (
+                forecast_product(monthly, category)
             )
             all_predictions.extend(predictions)
             all_metrics.extend(metrics)
             all_selected_orders.extend(orders)
             all_validation_scores.extend(scores)
             all_failures.extend(failures)
+            all_clipping.extend(clipped)
 
-            # New fixed-origin 12-month training / 3-month test evaluation.
-            f_predictions, f_metrics, f_orders, f_scores, f_failures = (
-                forecast_product_fixed_window(monthly, category)
+            # Select the same model used in the summary charts, using the
+            # expanding-window accuracy and the shared tie-breaking rule.
+            category_metrics = pd.DataFrame(metrics)
+            eligible_metrics = category_metrics[
+                category_metrics["comparison_eligible"].astype(bool)
+            ].dropna(subset=["Accuracy"])
+            if eligible_metrics.empty:
+                raise ValueError(
+                    f"No valid expanding-window accuracy values for {category}."
+                )
+            selected_model = pick_best_model(eligible_metrics)["model"]
+            rolling_origin_rows.extend(
+                rolling_origin_evaluation(
+                    monthly, category, selected_model, all_clipping
+                )
             )
+
+            # Supplementary fixed-origin 12-month training / 3-month test evaluation.
+            (f_predictions, f_metrics, f_orders, f_scores, f_failures,
+             f_clipped) = forecast_product_fixed_window(monthly, category)
             fixed_predictions.extend(f_predictions)
             fixed_metrics.extend(f_metrics)
             fixed_selected_orders.extend(f_orders)
             fixed_validation_scores.extend(f_scores)
             fixed_failures.extend(f_failures)
+            all_clipping.extend(f_clipped)
 
             print("Expanding-window and fixed-window evaluations completed.")
         except Exception as exc:
@@ -971,7 +1822,7 @@ def main():
                 "fallback": "",
             })
 
-    # Existing expanding-window outputs (same filenames and structure).
+    # Expanding-window outputs (final evaluation).
     predictions_df = pd.DataFrame(all_predictions)
     metrics_df = pd.DataFrame(all_metrics)
     orders_df = pd.DataFrame(all_selected_orders)
@@ -991,7 +1842,7 @@ def main():
         index=False, encoding="utf-8-sig"
     )
     validation_df.to_csv(
-        OUTPUT_DIR / "dataset3_arima_validation_scores_all_20.csv",
+        OUTPUT_DIR / "dataset3_arima_validation_scores_all_8.csv",
         index=False, encoding="utf-8-sig"
     )
     failures_df.to_csv(
@@ -999,12 +1850,17 @@ def main():
         index=False, encoding="utf-8-sig"
     )
 
-    # New fixed-origin outputs, kept separate from the original files.
+    # Fixed-origin outputs (supplementary), kept separate from the files above.
     fixed_predictions_df = pd.DataFrame(fixed_predictions)
     fixed_metrics_df = pd.DataFrame(fixed_metrics)
     fixed_orders_df = pd.DataFrame(fixed_selected_orders)
     fixed_validation_df = pd.DataFrame(fixed_validation_scores)
     fixed_failures_df = pd.DataFrame(fixed_failures)
+
+    create_dataset3_plots(
+        predictions_df, metrics_df, fixed_predictions_df,
+        fixed_metrics_df, df
+    )
 
     fixed_predictions_df.to_csv(
         OUTPUT_DIR / "dataset3_fixed_12_month_predictions.csv",
@@ -1027,6 +1883,24 @@ def main():
         index=False, encoding="utf-8-sig"
     )
 
+    # Fixed-origin horizon metrics are intentionally not used for prediction intervals.
+    # Official horizon-specific RMSEs are calculated from rolling-origin results below.
+
+    # Official rolling-origin expanding-window horizon evaluation.
+    rolling_df = pd.DataFrame(rolling_origin_rows)
+    rolling_df.to_csv(OUTPUT_DIR / "dataset3_rolling_origin_predictions.csv",
+                      index=False, encoding="utf-8-sig")
+    rolling_metrics_df = rolling_horizon_metrics(rolling_df)
+    rolling_metrics_df.to_csv(OUTPUT_DIR / "dataset3_rolling_origin_horizon_metrics.csv",
+                              index=False, encoding="utf-8-sig")
+
+    # Every negative prediction that was set to zero.
+    clipping_df = pd.DataFrame(all_clipping, columns=CLIPPING_COLUMNS)
+    clipping_df.to_csv(
+        OUTPUT_DIR / "dataset3_negative_predictions_clipped_to_zero.csv",
+        index=False, encoding="utf-8-sig"
+    )
+
     comparison_df = create_window_strategy_comparison(
         metrics_df, fixed_metrics_df
     )
@@ -1035,17 +1909,22 @@ def main():
         index=False, encoding="utf-8-sig"
     )
 
-    print("\\nForecasting finished.")
-    print("\\nExpanding-window metrics:")
+    # Summary charts last: they also read the original CSV, so a missing
+    # original file cannot stop the evaluation outputs above from being saved.
+    # (before/after grouped bars and Naive vs. selected model)
+    create_selected_model_summary_charts(metrics_df, fixed_metrics_df)
+
+    print("\nForecasting finished.")
+    print("\nExpanding-window metrics:")
     if not metrics_df.empty:
         print(metrics_df.round(3).to_string(index=False))
-    print("\\nFixed 12-month metrics:")
+    print("\nFixed 12-month metrics:")
     if not fixed_metrics_df.empty:
         print(fixed_metrics_df.round(3).to_string(index=False))
-    print("\\nWindow strategy comparison:")
+    print("\nWindow strategy comparison:")
     if not comparison_df.empty:
         print(comparison_df.round(3).to_string(index=False))
-    print("\\nSaved results to:", OUTPUT_DIR)
+    print("\nSaved results to:", OUTPUT_DIR)
 
 
 if __name__ == "__main__":
