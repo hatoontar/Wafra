@@ -39,10 +39,12 @@ export function useWeather() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<WeatherError | null>(null);
   const busy = useRef(false);
+  const lastLoaded = useRef(0);
 
   const reload = useCallback(async (pull = false) => {
     if (busy.current) return;
     busy.current = true;
+    const started = Date.now();
     if (pull) setRefreshing(true);
     else setLoading(true);
 
@@ -58,15 +60,28 @@ export function useWeather() {
       // An unsupported saved location has no weather; do not keep showing an old one.
       if (code === 'LOCATION_NOT_SUPPORTED') setWeather(null);
     } finally {
+      // On a pull, keep the spinner visible for a moment, even when the answer is
+      // instant (for example an error), so the user can see that it did refresh.
+      if (pull) {
+        const wait = 700 - (Date.now() - started);
+        if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+      }
+      lastLoaded.current = Date.now();
       busy.current = false;
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
+  // For when the user comes back to the home screen (for example after changing the
+  // location in the Account tab). Skipped if the weather was loaded in the last 30 s.
+  const reloadIfStale = useCallback(() => {
+    if (Date.now() - lastLoaded.current > 30000) reload();
+  }, [reload]);
+
   useEffect(() => {
     reload();
   }, [reload]);
 
-  return { weather, loading, refreshing, error, reload };
+  return { weather, loading, refreshing, error, reload, reloadIfStale };
 }

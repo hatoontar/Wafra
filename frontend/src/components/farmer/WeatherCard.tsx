@@ -41,7 +41,7 @@ function weatherIcon(weather: WeatherData): {
 const MOCK_RECOMMENDATION = 'بناءً على الطقس الحالي، يُنصح بزراعة الطماطم.';
 
 export default function WeatherCard({ state }: { state: WeatherState }) {
-  const { weather, loading, error, reload } = state;
+  const { weather, loading, refreshing, error, reload } = state;
   const [fixOpen, setFixOpen] = useState(false);
 
   const locationNotSupported = error?.code === 'LOCATION_NOT_SUPPORTED';
@@ -51,8 +51,24 @@ export default function WeatherCard({ state }: { state: WeatherState }) {
     content = (
       <>
         <View style={styles.locationRow}>
-          <Text style={styles.location}>{weather.location}</Text>
-          <Ionicons name="location-outline" size={16} color="#FFFFFF" />
+          {/* Refresh button; shows a spinner while the weather is reloading. */}
+          <Pressable
+            style={styles.refreshButton}
+            onPress={() => reload(true)}
+            disabled={refreshing}
+            hitSlop={10}
+          >
+            {refreshing ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Ionicons name="refresh-outline" size={18} color="#FFFFFF" />
+            )}
+          </Pressable>
+
+          <View style={styles.locationInfo}>
+            <Text style={styles.location}>{weather.location}</Text>
+            <Ionicons name="location-outline" size={16} color="#FFFFFF" />
+          </View>
         </View>
 
         <View style={styles.mainRow}>
@@ -104,6 +120,11 @@ export default function WeatherCard({ state }: { state: WeatherState }) {
         {error && weather.status !== 'outdated' && (
           <View style={styles.noteBox}>
             <Text style={styles.noteText}>{error.message}</Text>
+            {error.code !== 'UNAUTHORIZED' && (
+              <Pressable onPress={() => reload()} hitSlop={8}>
+                <Text style={styles.noteLink}>إعادة المحاولة</Text>
+              </Pressable>
+            )}
           </View>
         )}
       </>
@@ -264,9 +285,23 @@ const styles = StyleSheet.create({
   locationRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 6,
+    justifyContent: 'space-between',
     marginBottom: 14,
+  },
+
+  locationInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+
+  refreshButton: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   location: {

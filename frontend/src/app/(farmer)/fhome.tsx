@@ -55,6 +55,15 @@ export default function FarmerHomeScreen() {
   );
 
   // An expired session sends the farmer back to the login screen.
+  // Coming back to this screen (for example from Account after a location change)
+  // reloads the weather, unless it was loaded in the last 30 seconds.
+  const { reloadIfStale } = weatherState;
+  useFocusEffect(
+    useCallback(() => {
+      reloadIfStale();
+    }, [reloadIfStale])
+  );
+
   useEffect(() => {
     if (weatherState.error?.code === 'UNAUTHORIZED') {
       logout().finally(() => router.replace('/login'));
@@ -76,6 +85,7 @@ export default function FarmerHomeScreen() {
           refreshing={weatherState.refreshing}
           onRefresh={() => weatherState.reload(true)}
           tintColor="#1F7A3D"
+          colors={['#1F7A3D']}
         />
       }
     >
