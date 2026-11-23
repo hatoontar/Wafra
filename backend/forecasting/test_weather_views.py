@@ -18,7 +18,7 @@ from django.db import connection
 from django.test import TestCase
 
 from accounts.tokens import make_token
-from forecasting import weather, weather_responses
+from forecasting import weather, weather_responses, weather_rules
 from forecasting.models import Buyer, Farmer, Weather
 from forecasting.test_weather import (
     LOGGER_NAME,
@@ -104,11 +104,13 @@ class WeatherAccessTests(WeatherApiTestCase):
         response = self.client.get(WEATHER_URL)
         self.assertEqual(response.status_code, 401)
         self.assertEqual(self.error_code(response), "UNAUTHORIZED")
+        self.assertNotIn("recommendations", response.json())
 
     def test_invalid_token_is_unauthorized(self):
         response = self.get(WEATHER_URL, token="not-a-real-token")
         self.assertEqual(response.status_code, 401)
         self.assertEqual(self.error_code(response), "UNAUTHORIZED")
+        self.assertNotIn("recommendations", response.json())
 
     def test_buyer_is_forbidden_before_any_weather_work(self):
         buyer = self.create_buyer()
@@ -153,7 +155,9 @@ class WeatherResultMappingTests(WeatherApiTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/json")
-        self.assertEqual(response.json(), weather_responses.weather_body(result))
+        expected = weather_responses.weather_body(result)
+        expected["recommendations"] = weather_rules.get_recommendations(result["weather"])
+        self.assertEqual(response.json(), expected)
         get_weather.assert_called_once()
         self.assertEqual(get_weather.call_args.args[0].email, self.farmer.email)
 
@@ -162,7 +166,9 @@ class WeatherResultMappingTests(WeatherApiTestCase):
         response, _ = self.request_with_result(result)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), weather_responses.weather_body(result))
+        expected = weather_responses.weather_body(result)
+        expected["recommendations"] = []
+        self.assertEqual(response.json(), expected)
         self.assertEqual(response.json()["weather"]["status"], "outdated")
 
     def test_unavailable_with_known_location_is_weather_unavailable(self):
@@ -179,6 +185,80 @@ class WeatherResultMappingTests(WeatherApiTestCase):
         with mock.patch.object(weather, "get_regions_with_cities", return_value=None):
             response, _ = self.request_with_result(result)
         self.assert_error(response, weather_responses.WEATHER_UNAVAILABLE)
+
+
+# ---------------------------------------------------------------------------
+# GET /api/weather: recommendations (R3; weather logic mocked, real rules file)
+# ---------------------------------------------------------------------------
+
+CALM_VALUES = {  # matches no rule
+    "temperature_max": 25.0,
+    "temperature_min": 15.0,
+    "wind_speed_kmh": 10.0,
+    "precipitation_mm": 0.0,
+}
+
+
+class WeatherRecommendationsTests(WeatherApiTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.farmer = self.create_farmer()
+        self.token = self.token_for("farmer", self.farmer)
+
+    def result_with(self, status, **values):
+        """A Stage 4 result of this status whose weather values are calm, then overridden."""
+        result = make_result(status)
+        result["weather"] = {**result["weather"], **CALM_VALUES, **values}
+        return result
+
+    def request_with_result(self, result):
+        with mock.patch.object(weather, "get_weather_for_farmer", return_value=result):
+            return self.get(WEATHER_URL, token=self.token)
+
+    def rule_item(self, rule_id):
+        rule = next(r for r in weather_rules.load_rules()["rules"] if r["id"] == rule_id)
+        return {"id": rule["id"], "category": rule["category"], "message": rule["message"]}
+
+    def test_current_hot_day_gets_the_heat_recommendation(self):
+        result = self.result_with("current", temperature_max=41.0)
+        response = self.request_with_result(result)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["recommendations"], [self.rule_item("heat_extreme")])
+        self.assertEqual(
+            response.json()["weather"], weather_responses.weather_body(result)["weather"]
+        )
+
+    def test_current_calm_day_gets_an_empty_list(self):
+        response = self.request_with_result(self.result_with("current"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["recommendations"], [])
+
+    def test_outdated_day_gets_no_recommendations_even_if_a_rule_matches(self):
+        result = self.result_with("outdated", temperature_max=41.0, wind_speed_kmh=30.0)
+        with mock.patch.object(weather_rules, "get_recommendations") as get_recommendations:
+            response = self.request_with_result(result)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["recommendations"], [])
+        get_recommendations.assert_not_called()
+
+    def test_rules_problem_keeps_the_weather_and_returns_an_empty_list(self):
+        result = self.result_with("current", temperature_max=41.0)
+        with mock.patch.object(weather_rules, "_cached_rules", None), \
+                mock.patch.object(
+                    weather_rules, "load_rules",
+                    side_effect=weather_rules.RulesError("broken"),
+                ), \
+                self.assertLogs("forecasting.weather_rules", level="ERROR"):
+            response = self.request_with_result(result)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            "weather": weather_responses.weather_body(result)["weather"],
+            "recommendations": [],
+        })
 
 
 # ---------------------------------------------------------------------------
@@ -220,7 +300,8 @@ class WeatherEndToEndTests(WeatherApiTestCase):
                 "windSpeedKmh": EXPECTED_VALUES["wind_speed_kmh"],
                 "precipitationMm": EXPECTED_VALUES["precipitation_mm"],
                 "sunlightHours": EXPECTED_VALUES["sunlight_hours"],
-            }
+            },
+            "recommendations": weather_rules.get_recommendations(EXPECTED_VALUES),
         })
         self.assertEqual(self.urlopen.call_count, 1)
         self.assertEqual(Weather.objects.filter(location=RIYADH_LOCATION).count(), 1)
