@@ -12,9 +12,7 @@ import type { BuyerOrderRequest } from '@/data/buyer-mock-data';
 import { useUnreadNotificationsCount } from '@/hooks/use-unread-notifications-count';
 import { fetchBuyerOrderRequests, submitFarmRating } from '@/services/buyer-api';
 
-// This is the buyer's "Requests" tab (Figure 86 in the SRS): a switch
-// between requests that are still "قيد الانتظار" (pending) and the
-// "السابقة" (past) ones that were already accepted or rejected.
+// Switches between "قيد الانتظار" (pending) and "السابقة" (past) orders.
 const TAB_BAR_CLEARANCE = 110;
 
 type RequestsTab = 'pending' | 'past';

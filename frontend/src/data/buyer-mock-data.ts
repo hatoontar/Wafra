@@ -3,11 +3,9 @@ import type { FarmProduceListing } from '@/components/buyer/farm-listing-card';
 import type { ProduceListing } from '@/components/buyer/product-card';
 
 /**
- * The category filter chips on the Buyer Home screen. The `id` of each one
- * has to match the lowercased `category` the backend sends for a produce
- * item (see Produce.category in backend/forecasting/models.py and
- * toProduceListing() in services/buyer-api.ts) — only the Arabic `label`
- * shown to the user is free to read however reads best.
+ * Category chips on the Buyer Home screen. Each `id` must match the
+ * lowercased `category` value the backend sends — only the Arabic
+ * `label` is free to write however reads best.
  */
 export const PRODUCE_CATEGORIES: ProduceCategory[] = [
   { id: 'fruits', label: 'فواكه' },
@@ -105,10 +103,8 @@ export const PRODUCE_LISTINGS: ProduceListing[] = [
 ];
 
 /**
- * Sample farms. For now every farm "sells" every product (this is fake data
- * just to make the Produce Sellers screen work). Each farm's price is the
- * product's average price plus a small offset, just so the prices are not
- * all identical.
+ * Mock farms — every farm "sells" every product here, just to make the
+ * Produce Sellers screen work with fake data.
  */
 const FARMS = [
   {
@@ -161,10 +157,8 @@ export function getFarmListingsForProduce(
 }
 
 /**
- * Sample data for the "Farms" tab (Figure 84 in the SRS) — browsing all
- * farms, filtered by region. This is a different screen from Produce
- * Sellers above: that one shows farms for ONE product, this one shows
- * farm profiles for a whole region.
+ * Mock data for the Farms tab (browse by region) — different from
+ * Produce Sellers above, which shows farms for ONE product only.
  */
 export type FarmRegion = { id: string; label: string };
 
@@ -258,17 +252,15 @@ export function getFarmsByRegion(regionId: string): FarmProfile[] {
 
 /** Returns a few produce items for one farm, for the Farm Produce screen. */
 export function getProduceForFarm(farmId: string): ProduceListing[] {
-  // Simple fake pairing: just give each farm a different slice of the full
-  // produce list, so different farms show different items.
+  // Give each farm a different slice of the produce list, so items differ.
   const startIndex = FARM_PROFILES.findIndex((farm) => farm.id === farmId) * 2;
   const items = [...PRODUCE_LISTINGS, ...PRODUCE_LISTINGS];
   return items.slice(startIndex, startIndex + 4);
 }
 
 /**
- * Sample order requests for the buyer's "Requests" tab (Figure 86 in the
- * SRS). `status: 'pending'` shows under "قيد الانتظار", anything else
- * (accepted/rejected) shows under "السابقة".
+ * Mock order requests for the Requests tab. `status: 'pending'` shows
+ * under "قيد الانتظار", anything else under "السابقة".
  */
 export type BuyerOrderStatus = 'pending' | 'accepted' | 'rejected';
 
@@ -287,10 +279,7 @@ export type BuyerOrderRequest = {
   agreementDate?: string;
 };
 
-/**
- * Sample data for the buyer's "Account" tab (Figure 89 in the SRS). There
- * is no login yet, so this just stands in for "the logged-in buyer".
- */
+/** Mock profile for the Account tab — used only if the real fetch fails. */
 export type BuyerProfile = {
   companyName: string;
   email: string;
@@ -375,9 +364,8 @@ export const BUYER_ORDER_REQUESTS: BuyerOrderRequest[] = [
 ];
 
 /**
- * Sample data for the buyer's "الإشعارات" (Notifications) screen. Grouped
- * by `day` so the screen can show "اليوم" / "أمس" / "هذا الأسبوع" sections
- * without needing real date math for this mock version.
+ * Mock notifications, grouped by `day` so the screen can show
+ * "اليوم" / "أمس" / "هذا الأسبوع" sections without real date math.
  */
 export type NotificationType = 'accepted' | 'new-agreement' | 'pending' | 'rejected' | 'agreement-created';
 

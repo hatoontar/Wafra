@@ -12,10 +12,8 @@ import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constan
 import { useUnreadNotificationsCount } from '@/hooks/use-unread-notifications-count';
 import { createOrderRequest } from '@/services/buyer-api';
 
-// This is the "Make Order Request" screen (Figure 83 in the SRS).
-// The buyer gets here after picking a farm on the Produce Sellers screen.
-// The product name, farm name, and price come in as navigation params, and
-// the buyer only has to type how many kilos they want.
+// Product, farm, and price come in as navigation params — the buyer
+// only has to type the quantity.
 
 // A little extra green space at the bottom of the header, just enough so the
 // subtitle is not crowded, without leaving a big empty green area.
@@ -73,8 +71,7 @@ export default function OrderRequestScreen() {
   const handleSubmit = async () => {
     setSubmitting(true);
     try {
-      // Posts to the real backend (falls back to a mock success only if
-      // that request fails — see services/buyer-api.ts).
+      // Falls back to a mock success if the real request fails.
       await createOrderRequest({
         produceName: produceName ?? '',
         farmName: farmName ?? '',

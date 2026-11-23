@@ -1,8 +1,6 @@
 /**
- * All the colors used in the Wafra app, kept in one place.
- * We use the same colors in the Farmer, Buyer, and Admin screens so the
- * whole app looks like one connected product.
- * These colors were taken from the screen designs in Chapter 4 of the SRS document.
+ * All the colors used in the app, kept in one place so Farmer, Buyer,
+ * and Admin screens all look like one product. Taken from the SRS designs.
  */
 export const WafraColors = {
   primary: '#4CAF50',

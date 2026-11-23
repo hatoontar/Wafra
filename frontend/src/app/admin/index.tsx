@@ -98,10 +98,7 @@ const styles = StyleSheet.create({
     padding: WafraSpacing.lg,
     gap: WafraSpacing.lg,
   },
-  // Icon box on the right, label filling the middle, chevron on the left —
-  // flexDirection 'row-reverse' + 'flex-start' packs content to the right,
-  // same pattern used throughout the buyer screens. Taller + more padding
-  // than a typical list row, to match Figure 94's thicker cards.
+  // Icon on the right, label in the middle, chevron on the left.
   card: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

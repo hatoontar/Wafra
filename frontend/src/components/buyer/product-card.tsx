@@ -66,9 +66,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 2,
   },
-  // Takes up the middle space between the button and the image, so its
-  // right-aligned text sits right next to the image, vertically centered
-  // with it (the card's own alignItems: 'center' handles that).
+  // Fills the space between the image and button, text aligned next to the image.
   details: {
     flex: 1,
     alignItems: 'flex-end',

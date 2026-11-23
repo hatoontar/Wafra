@@ -11,11 +11,7 @@ type SuccessModalProps = {
   onClose: () => void;
 };
 
-/**
- * Wafra's own "done!" pop-up — a white card with a checkmark, a bold title,
- * a gray subtitle, and a green gradient button — used instead of the plain
- * gray system `Alert.alert` wherever we confirm something succeeded.
- */
+/** Our own "done!" pop-up, used instead of the plain system Alert. */
 export function SuccessModal({ visible, title, message, onClose }: SuccessModalProps) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>

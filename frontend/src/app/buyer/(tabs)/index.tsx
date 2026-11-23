@@ -22,8 +22,7 @@ export default function BuyerHomeScreen() {
   const [selectedCategoryId, setSelectedCategoryId] = useState(PRODUCE_CATEGORIES[0].id);
   const [query, setQuery] = useState('');
 
-  // All the produce fetched from the real backend (falls back to mock data
-  // only if that request fails — see buyer-api.ts).
+  // Produce from the backend (falls back to mock data on failure).
   const [allProduce, setAllProduce] = useState<ProduceListing[]>([]);
   const [loading, setLoading] = useState(true);
   const unreadNotifications = useUnreadNotificationsCount();
@@ -42,9 +41,7 @@ export default function BuyerHomeScreen() {
   }, [allProduce, selectedCategoryId, query]);
 
   const handleOrderNow = (item: ProduceListing) => {
-    // Go to the Produce Sellers screen and send along the product info it
-    // needs, so it does not have to fetch the whole produce list again just
-    // to find this one item.
+    // Send the product info along, so we don't have to re-fetch it there.
     router.push({
       pathname: '/buyer/produce-sellers',
       params: {

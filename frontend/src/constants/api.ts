@@ -4,11 +4,9 @@ import { Platform } from 'react-native';
 const API_PORT = 8000;
 
 /**
- * On web the backend is the same machine, so 'localhost' is correct. On a
- * physical device in Expo Go, 'localhost' would point at the phone itself —
- * instead this reads the LAN IP Metro is already serving from (the same one
- * shown in the Expo Go connection URL), so no IP has to be hardcoded or
- * updated when the network changes.
+ * On a real phone, 'localhost' points at the phone itself, not the laptop.
+ * So instead we grab the LAN IP Metro is already using — no IP to hardcode
+ * or update by hand when the network changes.
  */
 function resolveApiBaseUrl(): string {
   if (Platform.OS === 'web') {

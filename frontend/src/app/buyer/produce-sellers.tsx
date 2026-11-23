@@ -11,18 +11,13 @@ import { WafraColors, WafraSpacing } from '@/constants/wafra-colors';
 import { useUnreadNotificationsCount } from '@/hooks/use-unread-notifications-count';
 import { fetchFarmListingsForProduce } from '@/services/buyer-api';
 
-// This is the "Produce Sellers" screen (Figure 82 in the SRS): the buyer
-// gets here from the Home screen by tapping "طلب الآن" on a product, and
-// it shows every farm that sells that one product.
-// This is different from the "farms" tab, which browses ALL farms by region.
+// Shows every farm that sells one product — different from the Farms
+// tab, which browses ALL farms by region.
 export default function ProduceSellersScreen() {
-  // There is no tab bar on this screen (see buyer/_layout.tsx), so we only
-  // need a little bit of space at the bottom, not room for the tab bar.
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
-  // The Home screen sends these along so we don't have to fetch the whole
-  // produce list again, just to find the one product the buyer picked.
+  // Sent from the Home screen, so we don't have to re-fetch the product.
   const { produceName, averagePrice, unit } = useLocalSearchParams<{
     produceId?: string;
     produceName?: string;
@@ -47,8 +42,7 @@ export default function ProduceSellersScreen() {
   }, [hasProduce, produceName, averagePrice, unit]);
 
   const handleOrderNow = (listing: FarmProduceListing) => {
-    // Go to the order request screen and send along everything it needs to
-    // show: which product, which farm, and the price for that farm.
+    // Send along the product, farm, and price it needs to show.
     router.push({
       pathname: '/buyer/order-request',
       params: {
@@ -63,6 +57,7 @@ export default function ProduceSellersScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView
+        // No tab bar on this screen, so no need for the usual TAB_BAR_CLEARANCE.
         contentContainerStyle={{ paddingBottom: insets.bottom + WafraSpacing.xl }}
         showsVerticalScrollIndicator={false}>
         <GradientHeader

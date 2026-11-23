@@ -11,9 +11,7 @@ import { isValidDatasetCsv } from '@/utils/csv-validation';
 
 type FileError = { title: string; message: string };
 
-// Strong, high-contrast green (the same dark green as the header gradient)
-// so the button reads clearly as the primary action, plus a muted gray for
-// when no file is selected yet.
+// Dark green for the active button, gray when no file is picked yet.
 const UPLOAD_BUTTON_GREEN = WafraColors.primaryDark;
 const UPLOAD_BUTTON_DISABLED_GRAY = '#B9BDB9';
 
@@ -61,9 +59,7 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
 
     setUploading(true);
     try {
-      // A light client-side look at the file's own content (columns + row
-      // count) before sending it anywhere — stands in for the backend's
-      // real time-series validation, which doesn't exist yet.
+      // Quick check before sending it — the backend checks again too.
       const content = await new File(selectedFile.uri).text();
       if (!isValidDatasetCsv(content)) {
         setFileError({
@@ -84,9 +80,8 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
-      {/* The sheet and the error card both live inside this ONE native Modal
-          — see the same note in edit-profile-modal.tsx about why stacking a
-          second Modal on top is not reliably ordered on every platform. */}
+      {/* Sheet + error card both live in this one Modal — see edit-profile-modal.tsx
+          for why stacking two Modals doesn't work reliably on every platform. */}
       <View style={styles.modalRoot}>
         <View style={styles.overlay}>
           <View style={[styles.sheet, { paddingBottom: insets.bottom + WafraSpacing.lg }]}>
@@ -225,8 +220,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 15,
   },
-  // The error card (wrong file type - Figure 96, or invalid data - Figure 97),
-  // drawn on top of the sheet. Title/message come from `fileError`.
+  // Error card, drawn on top of the sheet. Text comes from `fileError`.
   errorOverlay: {
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     alignItems: 'center',

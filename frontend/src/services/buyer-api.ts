@@ -18,30 +18,23 @@ import {
 } from '@/data/buyer-mock-data';
 
 /**
- * This file is the ONE place the buyer screens go through to get data.
- *
- * Every function below now calls the real Django backend (produce, farms,
- * orders, ratings, agreements, agreement template, buyer profile,
- * notifications). Each one falls back to mock data only if the request
- * fails (network error, non-2xx), so the screens keep working even if the
- * backend is unreachable.
+ * All buyer screens get their data through this file.
+ * Each function calls the real backend, and falls back to mock data if
+ * the request fails, so the app still works without a connection.
  */
 
-/** Pretends to be a network request, so switching to a real `fetch` later feels the same. */
+/** Fake delay so a mock response feels like a real network call. */
 function mockNetworkDelay<T>(value: T): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(value), 300));
 }
 
 /**
- * The real logged-in buyer's email and auth header, read from the session
- * authApi.ts keeps (SecureStore token + in-memory cached user). Throws
- * explicitly — instead of silently acting as a placeholder buyer — when
- * there is no buyer session, so a function never sends data under the
- * wrong identity.
+ * Gets the logged-in buyer's email and auth header from authApi.ts.
+ * Throws if there's no buyer session, so a request never goes out under
+ * the wrong account.
  *
- * In normal use this should never actually throw: buyer/_layout.tsx already
- * keeps anyone without a buyer session out of every screen that calls these
- * functions.
+ * This should never actually happen — buyer/_layout.tsx already blocks
+ * anyone without a buyer session from reaching these screens.
  */
 async function requireBuyerSession(): Promise<{ email: string; headers: Record<string, string> }> {
   let user = getCachedUser();
@@ -60,9 +53,8 @@ async function requireBuyerSession(): Promise<{ email: string; headers: Record<s
 }
 
 /**
- * Throws ApiError (the same class authApi.ts throws) if `response` is
- * 401/403, so an auth/permission failure surfaces clearly instead of
- * being swallowed by the mock fallback below.
+ * If the response is 401/403, throw ApiError instead of letting it fall
+ * through to the mock fallback below.
  */
 async function throwIfAuthError(response: Response): Promise<void> {
   if (response.status !== 401 && response.status !== 403) return;
@@ -90,8 +82,7 @@ type ProduceDto = {
   unit: string;
 };
 
-// Produce has no image column in the database, so this fills in a
-// decorative photo by category — purely cosmetic, not real data.
+// No image column in the DB, so use a stock photo by category.
 const CATEGORY_IMAGE: Record<string, string> = {
   Fruits: 'https://commons.wikimedia.org/wiki/Special:FilePath/Red_Apple.jpg?width=300',
   Vegetables: 'https://commons.wikimedia.org/wiki/Special:FilePath/Tomato_je.jpg?width=300',
@@ -275,9 +266,8 @@ export async function fetchBuyerOrderRequests(): Promise<BuyerOrderRequest[]> {
 }
 
 /**
- * Gets one order request by id, for the "عرض التعهد" (view pledge) screen.
- * The pledge itself isn't a separate thing yet — it's just this order's own
- * data (produce, farm, quantity, price, date), shown in the pledge template.
+ * Gets one order by id, for the pledge screen. There's no separate
+ * "pledge" record — it's just this order's own data.
  */
 export async function fetchOrderRequestById(
   orderId: string,
@@ -286,8 +276,7 @@ export async function fetchOrderRequestById(
   try {
     const response = await fetch(`${API_BASE_URL}/orders/${encodeURIComponent(orderId)}/`, { headers });
     await throwIfAuthError(response);
-    // A real "not found" from a working server — show it as not found,
-    // don't paper over it with a mock match.
+    // Real 404 means the order doesn't exist — don't fall back to mock here.
     if (response.status === 404) return undefined;
     if (!response.ok) throw new Error(`Failed to fetch order request: ${response.status}`);
     const dto: OrderDto = await response.json();
@@ -394,11 +383,9 @@ export async function createOrderRequest(
 }
 
 /**
- * Creates the real SalesAgreement record for an accepted order. Called
- * automatically the first time the buyer opens the pledge screen — the
- * backend uses get_or_create keyed on request_id, so opening it again
- * never creates a duplicate, and it checks the order belongs to this
- * buyer (see forecasting/views.py's agreements_create).
+ * Creates the SalesAgreement for an order. Called automatically when the
+ * buyer opens the pledge screen — the backend uses get_or_create, so
+ * opening it again doesn't create a duplicate.
  */
 export async function createSalesAgreement(orderId: string): Promise<{ success: boolean }> {
   const { headers } = await requireBuyerSession();
@@ -443,10 +430,8 @@ export type AgreementTemplateDto = {
 };
 
 /**
- * Gets the farmer/buyer terms, cancellation policy, and legal terms shown
- * on the "عرض التعهد" screen. This is a REAL backend call (not mock data)
- * — the terms live in the AgreementTemplate table in the database, not in
- * this app, since an admin/team member edits them there directly.
+ * Gets the terms and policy text for the pledge screen. Always a real
+ * call, no mock fallback — the terms live only in the database.
  */
 export async function fetchAgreementTemplate(): Promise<AgreementTemplateDto> {
   const response = await fetch(`${API_BASE_URL}/agreement-template/`);

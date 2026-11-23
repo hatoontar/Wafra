@@ -1,8 +1,7 @@
 import type { BuyerOrderRequest } from '@/data/buyer-mock-data';
 import type { AgreementTemplateDto } from '@/services/buyer-api';
 
-// Used only until the real template loads from the backend (or if that
-// fetch fails), so the pledge screen always has something to show.
+// Fallback text, used only if the real template hasn't loaded yet.
 export const DEFAULT_PLEDGE_TITLE = 'تعهد شراء منتجات زراعية';
 
 export const DEFAULT_FARMER_OBLIGATIONS = [
@@ -41,11 +40,8 @@ export const DEFAULT_AGREEMENT_TERMS: AgreementTerms = {
 };
 
 /**
- * The farmer/buyer terms come back from the database as one free-text
- * field (`terms_farmer` / `terms_buyer`), not a list — so this splits it
- * into separate bullet items the same way the old hardcoded list read.
- * It tries newlines first (one obligation per line), then "•", since we
- * don't control how whoever typed the text into the database formatted it.
+ * The DB stores terms as one free-text field, not a list, so this splits
+ * it into bullet items. Tries newlines first, then "•".
  */
 function splitIntoItems(text: string): string[] {
   const byLine = text.split('\n').map((line) => line.trim()).filter(Boolean);
@@ -68,11 +64,7 @@ export function toAgreementTerms(dto: AgreementTemplateDto): AgreementTerms {
   };
 }
 
-/**
- * Builds the pledge document as an HTML string, for `expo-print` to turn
- * into a PDF. This mirrors the same content shown on the "عرض التعهد"
- * screen — see src/app/buyer/agreement.tsx.
- */
+/** Builds the pledge as an HTML string, for `expo-print` to turn into a PDF. */
 export function buildAgreementHtml(
   order: BuyerOrderRequest,
   buyerOrgName: string,

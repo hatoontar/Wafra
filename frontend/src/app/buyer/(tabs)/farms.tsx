@@ -23,9 +23,8 @@ function formatFarmCount(count: number) {
   return `${count} مزرعة`;
 }
 
-// This is the "Farms" tab (Figure 84 in the SRS): browsing all farms,
-// filtered by region. This is different from the Produce Sellers screen,
-// which only shows farms for ONE product.
+// Browse all farms by region — different from Produce Sellers, which
+// only shows farms for ONE product.
 export default function FarmsScreen() {
   const router = useRouter();
   const [selectedRegionId, setSelectedRegionId] = useState(FARM_REGIONS[0].id);

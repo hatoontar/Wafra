@@ -4,9 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
 
-// Width of the sprout icon circle, plus the gap next to it. The name/price
-// text stops here (to the left of the circle), so we push the contact info
-// in by the same amount to line up with it instead of the card's edge.
+// Width of the avatar circle + gap, so other rows line up with the name text.
 const AVATAR_INSET = 44 + WafraSpacing.sm;
 
 export type FarmProduceListing = {

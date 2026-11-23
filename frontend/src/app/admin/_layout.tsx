@@ -4,15 +4,11 @@ import { View } from 'react-native';
 
 import { getCurrentUser, logout } from '@/services/authApi';
 
-// The admin side has no bottom tab bar (see Figure 94) — just a plain stack,
-// so each screen pushes on top of the last with the standard back gesture.
+// Plain stack, no tab bar on the admin side.
 //
-// Guarded: anyone who isn't logged in as an admin is sent back to /login
-// before any admin screen renders. This always re-checks with the server
-// (GET /api/auth/me) rather than trusting a cached value, since the token
-// may have expired or been invalidated by a password change since it was
-// issued, and getCachedUser() would still be empty right after a cold
-// app start even with a valid token in SecureStore.
+// Always checks the session with the server before showing anything —
+// a cached value isn't enough, since the token could be expired or this
+// could be a cold app start.
 export default function AdminLayout() {
   const router = useRouter();
   const [allowed, setAllowed] = useState(false);
@@ -26,8 +22,7 @@ export default function AdminLayout() {
         if (user.role === 'admin') {
           setAllowed(true);
         } else {
-          // Valid session, just the wrong role — leave it alone, only
-          // send them away from the admin section.
+          // Right session, wrong role — just send them away, don't log out.
           router.replace('/login');
         }
       })

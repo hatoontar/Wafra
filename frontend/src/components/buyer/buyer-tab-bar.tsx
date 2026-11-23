@@ -23,16 +23,11 @@ const LABELS: Record<string, string> = {
 const INACTIVE_OPACITY = 0.7;
 
 /**
- * The green bottom tab bar for the buyer screens.
- * Each tab shows an icon on top and its name right below it.
- * The tab we are currently on looks fully bright, while the other tabs look
- * a bit see-through (dimmed), so it is easy to tell which page is active.
- * We show the tabs in reverse order so "Home" ends up on the right side,
- * since the app is in Arabic and reads from right to left.
+ * Green bottom tab bar for the buyer screens. Active tab is fully bright,
+ * others are dimmed. Tabs are reversed so "Home" lands on the right,
+ * since the app reads right-to-left.
  *
- * This Tabs navigator only ever holds the 4 real tabs (see (tabs)/_layout.tsx)
- * — pushed-only screens live outside it as plain Stack screens — so every
- * route in `state.routes` here is always meant to show as a tab button.
+ * `state.routes` only ever has the 4 real tabs, so no filtering is needed.
  */
 export function BuyerTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();

@@ -30,9 +30,8 @@ type EditProfileModalProps = {
 
 type FormError = { title: string; message: string };
 
-// Accepts a Saudi mobile number either as a local number (05XXXXXXXX) or
-// with the country code (+9665XXXXXXXX), ignoring any spaces the user typed
-// (e.g. "+966 50 123 4567", which is how the number is shown elsewhere).
+// Accepts a Saudi number as local (05XXXXXXXX) or with country code
+// (+9665XXXXXXXX), ignoring spaces.
 function isValidSaudiPhone(value: string): boolean {
   const compact = value.replace(/\s+/g, '');
   return /^(\+9665\d{8}|05\d{8})$/.test(compact);
@@ -50,8 +49,7 @@ export function EditProfileModal({
   const [city, setCity] = useState(initialValues.city);
   const [error, setError] = useState<FormError | null>(null);
 
-  // Reset the fields (and any leftover error) to the current profile values
-  // every time the pop-up opens, so a previous unsaved edit doesn't linger.
+  // Reset fields and any error each time the pop-up opens.
   useEffect(() => {
     if (visible) {
       setPhone(initialValues.phone);
@@ -61,8 +59,7 @@ export function EditProfileModal({
     }
   }, [visible, initialValues]);
 
-  // Once an error is showing, editing any field clears it — the user is
-  // already correcting the problem, so the message doesn't need to persist.
+  // Clear the error as soon as the user edits any field.
   const updateField = (setter: (value: string) => void) => (value: string) => {
     setter(value);
     setError(null);
@@ -94,15 +91,13 @@ export function EditProfileModal({
     console.log('Validation Result:', validationError === null);
 
     if (validationError) {
-      // Give the keyboard-closing animation a beat to finish before the
-      // error card appears, so the two don't visually fight each other.
+      // Wait for the keyboard to close before showing the error card.
       const errorToShow = validationError;
       setTimeout(() => setError(errorToShow), 100);
       return;
     }
 
-    // Save and close together, right here — closing never waits on whatever
-    // `onSave` does (network call, state update, ...).
+    // Close right away — don't wait on whatever onSave does.
     onSave({ phone: trimmedPhone, region: trimmedRegion, city: trimmedCity });
     onClose();
   };
@@ -110,20 +105,14 @@ export function EditProfileModal({
   return (
     <>
       <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-        {/* Everything — the edit form AND the error card — lives inside this
-            ONE native Modal. React Native's Modal renders as its own native
-            window/Dialog, and stacking two of them at once (one Modal for
-            the form, another for the error) is not reliably ordered on every
-            platform — the second can end up rendered behind the first. An
-            absolutely-positioned view inside the same Modal has no such
-            ambiguity: normal view stacking always paints it on top. */}
+        {/* Form + error card both live in this one Modal — stacking two
+            Modals doesn't reliably order them on every platform. */}
         <View style={styles.modalRoot}>
           <KeyboardAvoidingView
             style={styles.overlay}
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-            {/* A plain backdrop behind the sheet, not wrapping it — tapping
-                the dark area dismisses the keyboard without ever sitting on
-                top of (and stealing touches from) the Save/Cancel buttons. */}
+            {/* Backdrop behind the sheet — tapping it closes the keyboard
+                without blocking the Save/Cancel buttons. */}
             <Pressable style={StyleSheet.absoluteFill} onPress={Keyboard.dismiss} />
 
             <View style={styles.sheet}>
@@ -160,8 +149,7 @@ export function EditProfileModal({
             </View>
           </KeyboardAvoidingView>
 
-          {/* The error card (Figures 91-93). Dismissing it only clears this
-              local `error` state — the edit pop-up above stays open. */}
+          {/* Dismissing the error card just clears `error` — the pop-up stays open. */}
           {error ? <ErrorOverlay error={error} onDismiss={() => setError(null)} /> : null}
         </View>
       </Modal>
@@ -296,8 +284,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 14,
   },
-  // The validation error card (Figures 91-93): covers the whole modal on
-  // its own dark scrim, drawn above the sheet (see the comment in the JSX).
+  // Error card, covers the whole modal on its own dark scrim.
   errorOverlay: {
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     alignItems: 'center',

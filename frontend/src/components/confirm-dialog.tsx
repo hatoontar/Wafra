@@ -15,11 +15,7 @@ type ConfirmDialogProps = {
   onCancel: () => void;
 };
 
-/**
- * A reusable "are you sure?" pop-up, shared by the buyer's delete-account
- * (Figure 76) / log-out (Figure 77) confirmations and the admin's log-out
- * confirmation (Figure 94) — same layout, different icon/text.
- */
+/** Reusable "are you sure?" pop-up, used for delete-account and log-out. */
 export function ConfirmDialog({
   visible,
   icon,

@@ -24,10 +24,8 @@ import {
   type AgreementTerms,
 } from '@/utils/agreement-template';
 
-// This is the "عرض التعهد" (View Pledge) screen, Figure 68 in the SRS.
-// Everything shown here is read straight from the order that was accepted —
-// there is no separate "pledge" record, since the order already has all the
-// information a pledge needs (who, what, how much, for how much).
+// Everything here is read from the accepted order — there's no separate
+// "pledge" record, the order already has all the info needed.
 function joinWithDots(items: string[]) {
   return '•  ' + items.join('  •  ');
 }
@@ -50,12 +48,9 @@ export default function AgreementScreen() {
     }
     Promise.all([
       fetchOrderRequestById(orderId),
-      // Falls back to DEFAULT_AGREEMENT_TERMS if the backend table isn't
-      // ready yet (e.g. the AgreementTemplate migration hasn't run), so
-      // the pledge screen never breaks because of this one call.
+      // Falls back to null if the template table isn't ready yet.
       fetchAgreementTemplate().catch(() => null),
-      // fetchBuyerProfile() already falls back to mock data internally on
-      // failure, so it never rejects — no .catch() needed here.
+      // fetchBuyerProfile() already falls back to mock data on its own.
       fetchBuyerProfile(),
     ])
       .then(([fetchedOrder, fetchedTemplate, buyerProfile]) => {
@@ -64,9 +59,7 @@ export default function AgreementScreen() {
         if (fetchedTemplate) {
           setTerms(toAgreementTerms(fetchedTemplate));
         }
-        // Records the real SalesAgreement row for this order the first
-        // time the buyer opens the pledge — the backend uses get_or_create
-        // so opening it again never creates a duplicate.
+        // Creates the SalesAgreement row the first time the pledge is opened.
         if (fetchedOrder) {
           void createSalesAgreement(orderId);
         }
@@ -215,8 +208,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: WafraColors.textSecondary,
   },
-  // row-reverse so the icon (first in JSX) lands on the right, with the
-  // title to its left — the pair still centered as a group.
+  // row-reverse so the icon lands on the right, title to its left.
   docTitleRow: {
     flexDirection: 'row-reverse',
     justifyContent: 'center',
@@ -262,14 +254,11 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: WafraColors.border,
   },
-  // An explicit, equal percentage width for both buttons — not `flex: 1` —
-  // so their containers are identically sized no matter how long each
-  // button's own label is.
+  // Equal percentage width, not flex: 1, so both buttons stay the same size.
   downloadButtonWrapper: {
     width: '48%',
   },
-  // Uses the app's standard green gradient (same as the header/primary
-  // buttons elsewhere) instead of a flat color, for a consistent shade.
+  // Same green gradient used for the header/primary buttons elsewhere.
   downloadButton: {
     width: '100%',
     flexDirection: 'row-reverse',
@@ -288,13 +277,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 14,
   },
-  // Nudged in from the bar's far edge (instead of sitting flush against it)
-  // for better visual balance against the download button.
-  // A real button now — light gray fill + a visible border — instead of
-  // bare text, so it clearly reads as tappable next to the download button.
-  // Same `width: '48%'` as downloadButtonWrapper above — identical box size
-  // regardless of label length, with no margin/padding on the bar side to
-  // throw that off.
+  // Light gray fill + border, so it reads as tappable next to the download
+  // button. Same 48% width as downloadButtonWrapper above.
   backButton: {
     width: '48%',
     alignItems: 'center',

@@ -5,9 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
 import type { BuyerOrderRequest, BuyerOrderStatus } from '@/data/buyer-mock-data';
 
-// Width of the sprout icon circle, plus the gap next to it. The farm/produce
-// name text stops here (to the left of the circle), so we push the details
-// below in by the same amount to line up with it instead of the card's edge.
+// Width of the avatar + gap, so the rows below line up with the name text.
 const AVATAR_INSET = 38 + WafraSpacing.sm;
 
 // Colors and text for each order status.
@@ -167,10 +165,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Quantity and price grouped together, hugging the right edge (under the
-  // farm/produce names above), instead of spread across the whole card.
-  // The extra paddingRight lines this up with the name text, which stops
-  // short of the card's edge because of the avatar circle next to it.
+  // paddingRight = AVATAR_INSET lines this up with the name text above.
   detailsRow: {
     flexDirection: 'row-reverse',
     alignSelf: 'flex-end',
@@ -199,8 +194,7 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: WafraColors.border,
   },
-  // Same paddingRight trick as detailsRow, so the phone/email line up with
-  // the name and quantity/price above instead of the card's raw edge.
+  // Same paddingRight trick as detailsRow, so phone/email line up too.
   contactBlock: {
     alignItems: 'flex-end',
     paddingRight: AVATAR_INSET,
@@ -215,17 +209,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: WafraColors.textSecondary,
   },
-  // Transparent wrapper: this is what actually lines up with the card's
-  // right edge, and its padding is what pushes the visible badge over to
-  // match the name text above (see AVATAR_INSET). Keeping this separate
-  // from the badge itself means the pill shape stays tight around its text
-  // instead of stretching.
+  // Separate wrapper so the badge pill stays tight instead of stretching.
   statusBadgeWrapper: {
     alignSelf: 'flex-end',
     paddingRight: AVATAR_INSET,
   },
-  // "عرض التعهد" on one side, the status badge on the other. Same
-  // paddingRight as the rows above, so the badge's right edge lines up too.
+  // "عرض التعهد" on one side, status badge on the other.
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',

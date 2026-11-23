@@ -1,9 +1,6 @@
 /**
- * This file is the ONE place the admin screens go through to get data.
- * Same pattern as buyer-api.ts: every function below calls the real Django
- * backend, falling back to mock data/success only if the request fails
- * (network error, non-2xx), so the screens keep working even if the
- * backend is unreachable.
+ * All admin screens get their data through this file, same pattern as
+ * buyer-api.ts: real backend first, mock fallback only if it fails.
  */
 
 import { API_BASE_URL } from '@/constants/api';
@@ -28,9 +25,8 @@ async function authHeader(): Promise<Record<string, string>> {
 }
 
 /**
- * Throws ApiError (the same class authApi.ts throws) if `response` is
- * 401/403, so a session/permission failure surfaces clearly instead of
- * being swallowed by the mock fallback below.
+ * If the response is 401/403, throw ApiError instead of letting it fall
+ * through to the mock fallback below.
  */
 async function throwIfAuthError(response: Response): Promise<void> {
   if (response.status !== 401 && response.status !== 403) return;
@@ -51,7 +47,7 @@ async function throwIfAuthError(response: Response): Promise<void> {
 // Mock list for now — used only if the real /crops/ request fails.
 const MOCK_CROP_OPTIONS = ['طماطم', 'خيار', 'بصل', 'تمر', 'قمح', 'ذرة'];
 
-/** Pretends to be a network request, so switching to a real `fetch` later feels the same. */
+/** Fake delay so a mock response feels like a real network call. */
 function mockNetworkDelay<T>(value: T): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(value), 600));
 }

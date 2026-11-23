@@ -33,10 +33,7 @@ export function RateFarmModal({ visible, onClose, onSubmit }: RateFarmModalProps
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
-      {/* Both the rating form and the error card live inside this ONE native
-          Modal — stacking two separate Modals is not reliably ordered on
-          every platform, so the error is just an absolutely-positioned view
-          drawn on top instead (see the same fix in edit-profile-modal.tsx). */}
+      {/* Form + error card both live in this one Modal — see edit-profile-modal.tsx. */}
       <View style={styles.modalRoot}>
         <View style={styles.overlay}>
           <View style={styles.sheet}>
@@ -139,8 +136,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: WafraColors.textSecondary,
   },
-  // Reversed so star 1 sits on the right (Arabic reads right-to-left) and
-  // filling more stars grows the highlighted group leftward as score rises.
+  // Reversed so star 1 is on the right, matching Arabic reading direction.
   starsRow: {
     flexDirection: 'row-reverse',
     justifyContent: 'center',

@@ -1,6 +1,5 @@
-// A light client-side check on the dataset's shape, standing in for the
-// backend's real time-series validation: the file needs a time column and a
-// demand/quantity column, and the row count has to stay under a sane limit.
+// Quick check before upload: file needs a time column and a demand/quantity
+// column, and the row count must stay under the limit.
 const TIME_COLUMN_KEYWORDS = ['وقت', 'تاريخ', 'date', 'time'];
 const DEMAND_COLUMN_KEYWORDS = ['طلب', 'كمية', 'quantity', 'demand', 'request'];
 const MAX_ALLOWED_ROWS = 5000;

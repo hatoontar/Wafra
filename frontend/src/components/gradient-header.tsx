@@ -21,13 +21,10 @@ type GradientHeaderProps = {
 };
 
 /**
- * The green header with rounded bottom corners, used at the top of the
- * Buyer, Admin, and Farmer home screens.
- * The green color fills the whole top of the screen, even behind the phone's
- * status bar (the clock/battery area). The title and subtitle text are
- * pushed down a little bit so they don't overlap with those status bar icons.
- * The text is aligned to the right for Arabic, and `rightAction` (like a
- * bell icon) is placed on the left side.
+ * Green header with rounded bottom corners, used at the top of the
+ * Buyer, Admin, and Farmer screens. Fills the area behind the status bar
+ * too, so the title is pushed down a bit to avoid overlapping it.
+ * Text is right-aligned for Arabic, `rightAction` sits on the left.
  */
 export function GradientHeader({
   title,
@@ -91,8 +88,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-between',
   },
-  // Groups the title with the back arrow so they move together, right next
-  // to each other, as the row's second ("right side") slot.
+  // Groups the title with the back arrow so they move together.
   titleWithBackGroup: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -112,8 +108,7 @@ const styles = StyleSheet.create({
   titleCentered: {
     textAlign: 'center',
   },
-  // Same as titleBlock, but sized to its own content instead of stretching,
-  // so it sits snugly next to the back arrow.
+  // Like titleBlock, but sized to its content so it fits next to the back arrow.
   titleBlockAuto: {
     alignItems: 'flex-end',
   },

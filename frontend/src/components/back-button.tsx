@@ -11,11 +11,7 @@ type BackButtonProps = {
   color?: string;
 };
 
-/**
- * A simple back button, used inside a green header (like on the Produce
- * Sellers screen). The arrow points right because the app is in Arabic and
- * "back" goes toward the right side.
- */
+/** Back button for a green header. Arrow points right since the app is RTL. */
 export function BackButton({ onPress = () => router.back(), color = WafraColors.textOnPrimary }: BackButtonProps) {
   return (
     <Pressable onPress={onPress} style={styles.button} hitSlop={8}>

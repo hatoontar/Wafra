@@ -16,8 +16,7 @@ import { GradientHeader } from '@/components/gradient-header';
 import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
 import { fetchCrops, saveCropCareInstructions } from '@/services/admin-api';
 
-// Each care-instruction row needs a stable key for React's list rendering,
-// separate from its own text (which can be empty or repeated).
+// Stable key for each row, separate from its text (which can repeat or be empty).
 let nextRowId = 0;
 function makeRow() {
   nextRowId += 1;
@@ -74,15 +73,12 @@ export default function CropCareInstructionsScreen() {
     <View style={styles.screen}>
       <GradientHeader title="مرحباً بك" subtitle="إدارة النظام الزراعي" />
 
-      {/* Dims the whole screen behind the card (header included), so the
-          card reads as a prominent pop-up floating above it. */}
+      {/* Dims the screen behind the card, so the card reads as a pop-up. */}
       <View style={[StyleSheet.absoluteFill, styles.backdrop]} pointerEvents="none" />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* The shadow lives on this outer, non-clipped wrapper — `overflow:
-            hidden` on the card itself (needed to clip the gradient header's
-            square corners to the card's rounded ones) would otherwise clip
-            the shadow too, especially on iOS. */}
+        {/* Shadow on this outer wrapper — overflow:hidden on the card itself
+            would clip it too, especially on iOS. */}
         <View style={styles.cardShadowWrap}>
         <View style={styles.card}>
           <LinearGradient
@@ -201,8 +197,7 @@ const styles = StyleSheet.create({
   backdrop: {
     backgroundColor: 'rgba(0, 0, 0, 0.4)',
   },
-  // Enough top padding for the card to sit clearly below the green header's
-  // rounded bottom edge, instead of sticking right to it.
+  // Top padding so the card clears the header's rounded bottom edge.
   scrollContent: {
     padding: WafraSpacing.md,
     paddingTop: WafraSpacing.lg,
@@ -349,9 +344,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: WafraColors.text,
   },
-  // Always the app's full, clear primary green with bold white text — the
-  // Figure 99 error dialog (not a dimmed button) is what tells the admin
-  // the form isn't ready yet.
+  // Always full green — the error dialog handles telling the admin it's not ready.
   saveButton: {
     marginTop: WafraSpacing.sm,
     backgroundColor: WafraColors.primaryDark,

@@ -29,10 +29,7 @@ export default function AccountScreen() {
     setEditModalVisible(true);
   };
 
-  // Saves the pop-up's fields. The screen updates right away and the pop-up
-  // closes immediately — it doesn't wait on the network call, so the button
-  // never looks stuck. Once the backend is ready, only the inside of
-  // `updateBuyerProfile` needs to change (see buyer-api.ts); this stays the same.
+  // Update the screen and close the pop-up right away, don't wait on the request.
   const handleSaveProfile = (values: EditableProfileFields) => {
     setProfile((current) => (current ? { ...current, ...values } : current));
     setEditModalVisible(false);
@@ -153,9 +150,8 @@ const styles = StyleSheet.create({
     color: WafraColors.textSecondary,
     marginTop: WafraSpacing.xl,
   },
-  // The small badge showing the buyer's company name, right below the header.
-  // Note: with flexDirection 'row-reverse', the main-axis start is the
-  // RIGHT side, so 'flex-start' (not 'flex-end') is what packs content there.
+  // Company name badge below the header. With row-reverse, 'flex-start'
+  // packs content to the RIGHT, not 'flex-end'.
   companyCard: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
@@ -225,8 +221,7 @@ const styles = StyleSheet.create({
     color: WafraColors.text,
     textAlign: 'right',
   },
-  // Gear icon on the far right, "الإعدادات" label right next to it.
-  // Same 'row-reverse' + 'flex-start' pairing as companyCard above.
+  // Same row-reverse + flex-start pairing as companyCard above.
   settingsCard: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

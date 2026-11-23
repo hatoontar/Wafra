@@ -5,10 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
 import type { FarmProfile } from '@/data/buyer-mock-data';
 
-// The avatar (44px) plus its gap from the title block pushes the farm
-// name/location to the left of the card's true right edge. Any full-width
-// block below (like the contact info) needs this same inset so its text
-// lines up with the name/location above it instead of the card's edge.
+// Width of the avatar + gap, so other rows line up with the name/location.
 const AVATAR_INSET = 44 + WafraSpacing.sm;
 
 type FarmProfileCardProps = {

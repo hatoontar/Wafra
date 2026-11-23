@@ -11,9 +11,7 @@ import { WafraColors, WafraSpacing } from '@/constants/wafra-colors';
 import { useUnreadNotificationsCount } from '@/hooks/use-unread-notifications-count';
 import { fetchProduceForFarm } from '@/services/buyer-api';
 
-// This is the "Farm Produce" screen (Figure 85 in the SRS): opened by
-// tapping "عرض المنتجات" on a farm card in the Farms tab. It shows what
-// that one farm currently has for sale.
+// Opened from "عرض المنتجات" on a farm card — shows what that farm sells.
 export default function FarmProduceScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -31,8 +29,7 @@ export default function FarmProduceScreen() {
   }, [farmId]);
 
   const handleOrderNow = (item: ProduceListing) => {
-    // We already know the farm here, so we can skip straight to the order
-    // form instead of going through the Produce Sellers screen.
+    // We already know the farm, so skip straight to the order form.
     router.push({
       pathname: '/buyer/order-request',
       params: {

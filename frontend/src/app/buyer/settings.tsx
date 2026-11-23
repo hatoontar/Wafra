@@ -10,8 +10,7 @@ import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors
 import { logout } from '@/services/authApi';
 import { deleteBuyerAccount } from '@/services/buyer-api';
 
-// The "الإعدادات" screen (Figure 75 in the SRS), reached from the settings
-// card on the Account tab. Just one section for now: account management.
+// Just one section for now: account management.
 export default function SettingsScreen() {
   const router = useRouter();
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);

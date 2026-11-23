@@ -18,8 +18,7 @@ const TAB_BAR_CLEARANCE = 40;
 
 type NotificationsTab = 'all' | 'unread';
 
-// One look per notification type: an icon, its color, and a tinted
-// background for the circle behind it (Figures in the notifications screen).
+// Icon, color, and background per notification type.
 const TYPE_STYLES: Record<NotificationType, { icon: keyof typeof Ionicons.glyphMap; color: string; bg: string }> = {
   accepted: { icon: 'checkmark-circle', color: WafraColors.primary, bg: WafraColors.primaryLight },
   'new-agreement': { icon: 'document-text', color: '#8B5CF6', bg: '#EDE9FE' },
@@ -207,8 +206,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // The segmented control + "mark all read" link, in a white card that sits
-  // right below the green header.
+  // Segmented control + "mark all read" link, in a card below the header.
   tabsCard: {
     marginHorizontal: WafraSpacing.lg,
     marginTop: -WafraSpacing.xl,
@@ -303,9 +301,7 @@ const styles = StyleSheet.create({
   dayList: {
     gap: WafraSpacing.sm,
   },
-  // Icon on the right, text block filling the rest — flexDirection
-  // 'row-reverse' + first-child-is-icon packs it to the right, same pattern
-  // used throughout the buyer screens.
+  // Icon on the right, text filling the rest.
   card: {
     flexDirection: 'row-reverse',
     alignItems: 'flex-start',
