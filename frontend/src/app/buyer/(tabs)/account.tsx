@@ -8,6 +8,7 @@ import { EditProfileModal, type EditableProfileFields } from '@/components/buyer
 import { GradientHeader } from '@/components/gradient-header';
 import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
 import type { BuyerProfile } from '@/data/buyer-mock-data';
+import { logout } from '@/services/authApi';
 import { fetchBuyerProfile, updateBuyerProfile } from '@/services/buyer-api';
 
 // This is the buyer's "Account" tab (Figure 89 in the SRS): the company
@@ -42,8 +43,9 @@ export default function AccountScreen() {
     router.push('/buyer/settings');
   };
 
-  const handleConfirmLogout = () => {
+  const handleConfirmLogout = async () => {
     setLogoutDialogVisible(false);
+    await logout();
     router.replace('/');
   };
 

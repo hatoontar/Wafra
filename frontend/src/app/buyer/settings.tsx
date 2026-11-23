@@ -7,6 +7,7 @@ import { BackButton } from '@/components/back-button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { GradientHeader } from '@/components/gradient-header';
 import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
+import { logout } from '@/services/authApi';
 import { deleteBuyerAccount } from '@/services/buyer-api';
 
 // The "الإعدادات" screen (Figure 75 in the SRS), reached from the settings
@@ -15,9 +16,10 @@ export default function SettingsScreen() {
   const router = useRouter();
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     setDeleteDialogVisible(false);
-    void deleteBuyerAccount();
+    await deleteBuyerAccount();
+    await logout();
     router.replace('/');
   };
 

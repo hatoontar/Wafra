@@ -1,7 +1,7 @@
 import type { FarmProduceListing } from '@/components/buyer/farm-listing-card';
 import type { ProduceListing } from '@/components/buyer/product-card';
 import { API_BASE_URL } from '@/constants/api';
-import { getCachedUser, getCurrentUser, getToken } from '@/services/authApi';
+import { ApiError, getCachedUser, getCurrentUser, getToken } from '@/services/authApi';
 import {
   BUYER_NOTIFICATIONS,
   BUYER_ORDER_REQUESTS,
@@ -57,6 +57,27 @@ async function requireBuyerSession(): Promise<{ email: string; headers: Record<s
   }
   const token = await getToken();
   return { email: user.email, headers: token ? { Authorization: `Bearer ${token}` } : {} };
+}
+
+/**
+ * Throws ApiError (the same class authApi.ts throws) if `response` is
+ * 401/403, so an auth/permission failure surfaces clearly instead of
+ * being swallowed by the mock fallback below.
+ */
+async function throwIfAuthError(response: Response): Promise<void> {
+  if (response.status !== 401 && response.status !== 403) return;
+  const code = response.status === 401 ? 'UNAUTHORIZED' : 'FORBIDDEN';
+  let message =
+    response.status === 401
+      ? 'انتهت الجلسة، يرجى تسجيل الدخول مرة أخرى'
+      : 'لا تملك صلاحية تنفيذ هذا الإجراء';
+  try {
+    const data = await response.clone().json();
+    message = data?.detail ?? message;
+  } catch {
+    // Body wasn't JSON — keep the default message.
+  }
+  throw new ApiError(code, response.status, message);
 }
 
 /** The shape `/produce/` and `/farms/<id>/produce/` return for one item. */
@@ -358,21 +379,25 @@ export async function createOrderRequest(
 }
 
 /**
- * Creates the real SalesAgreement record for an accepted order. Nothing
- * calls this yet — accepting an order is the farmer's action, and the
- * farmer screens haven't been built. It's implemented and tested so it's
- * ready to wire up once that flow exists.
+ * Creates the real SalesAgreement record for an accepted order. Called
+ * automatically the first time the buyer opens the pledge screen — the
+ * backend uses get_or_create keyed on request_id, so opening it again
+ * never creates a duplicate, and it checks the order belongs to this
+ * buyer (see forecasting/views.py's agreements_create).
  */
 export async function createSalesAgreement(orderId: string): Promise<{ success: boolean }> {
+  const { headers } = await requireBuyerSession();
   try {
     const response = await fetch(`${API_BASE_URL}/agreements/`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify({ request_id: orderId }),
     });
+    await throwIfAuthError(response);
     if (!response.ok) throw new Error(`Failed to create agreement: ${response.status}`);
     return response.json();
-  } catch {
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
     console.log('[mock] creating sales agreement for order:', orderId);
     return mockNetworkDelay({ success: true });
   }
