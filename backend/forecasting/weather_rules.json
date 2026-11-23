@@ -15,7 +15,7 @@
           "value": 0
         }
       ],
-      "message_ar": "تشير بيانات الطقس اليومية إلى احتمال وصول درجة الحرارة الصغرى اليوم إلى الصفر أو أقل، مع احتمال حدوث الصقيع. احمِ النباتات الحساسة بتغطيتها، وتابع تنبيهات المركز الوطني للأرصاد.",
+      "message_ar": "تشير بيانات اليوم إلى احتمال صقيع (الصغرى صفر أو أقل). غطِّ النباتات الحساسة، وتابع تنبيهات المركز الوطني للأرصاد.",
       "evidence": "FAO defines frost as air temperature at or below 0 °C and lists passive protection methods. MEWA describes NCM agrometeorology as providing early warning of weather hazards affecting crops.",
       "limitations": "Uses today's daily minimum only. The minimum usually occurs around dawn, so the frost event may already have passed when the farmer opens the app. General awareness message, not crop-specific.",
       "sources": [
@@ -47,7 +47,7 @@
           "value": 40
         }
       ],
-      "message_ar": "يُتوقع أن تصل درجة الحرارة العظمى اليوم إلى 40°م أو أكثر. راقب نباتاتك لملاحظة أي علامات على الإجهاد الحراري، فالحرارة المرتفعة قد تؤثر على الإزهار وعقد الثمار في بعض المحاصيل. وبشكل عام، يُفضَّل تجنّب الري في أوقات الحرارة العالية، وأن يكون الري في الصباح الباكر أو المساء بما يناسب المحصول ونظام الري المستخدم.",
+      "message_ar": "حرارة مرتفعة اليوم (40°م أو أكثر). راقب نباتاتك من الإجهاد الحراري، ويُفضَّل الري صباحًا أو مساءً بما يناسب محصولك ونظام الري.",
       "evidence": "Research reports adverse effects on flowering and fruit set above 35 °C in tomato and reduced fruit set under heat in fruiting vegetables. MEWA agricultural extension (secondary press report) advised farmers in several regions to avoid irrigating during high heat and to irrigate in the early morning or evening; a MEWA primary page gives the same timing advice for trees in summer.",
       "limitations": "40 °C is a proposed alert threshold for this app, not a universal crop-damage threshold. Evidence on flowering and fruit set comes mainly from fruiting crops such as tomato. The irrigation-timing advice is general guidance, not a universal instruction for all crops or irrigation systems: the MEWA primary source concerns trees, and extension research suggests timing matters less for drip irrigation.",
       "sources": [
@@ -89,7 +89,7 @@
           "value": 16
         }
       ],
-      "message_ar": "قد تشتد الرياح في بعض أوقات اليوم. قبل رش المبيدات، تحقّق من سرعة الرياح الفعلية في المزرعة، وتجنّب الرش إذا كانت الرياح قوية (أكثر من نحو 16 كم/ساعة)، والتزم بتعليمات ملصق المنتج.",
+      "message_ar": "قد تشتد الرياح اليوم. تحقّق من سرعتها في المزرعة قبل رش المبيدات، وتجنّب الرش إذا تجاوزت نحو 16 كم/ساعة، والتزم بتعليمات ملصق المنتج.",
       "evidence": "Extension and regulatory guidance identifies wind above 10 mph (about 16 km/h) as a main cause of spray drift and advises against spraying above it. MEWA agricultural extension (secondary press report) advised farmers to avoid pest control during windy periods. Product labels may set their own limits.",
       "limitations": "The value is the daily maximum at 10 m, not the wind at spraying time or spray height. The message asks the farmer to check actual conditions; it does not prohibit spraying for the whole day.",
       "sources": [
@@ -126,7 +126,7 @@
           "value": 5
         }
       ],
-      "message_ar": "يُتوقع هطول أمطار اليوم (5 ملم أو أكثر). راجع جدول الري، فقد تتمكن من تقليل كمية الري بحسب كمية المطر الفعلية وحالة التربة.",
+      "message_ar": "يُتوقع مطر اليوم (5 ملم أو أكثر). راجع جدول الري، فقد تحتاج إلى ري أقل بحسب كمية المطر الفعلية وحالة التربة.",
       "evidence": "FAO: irrigation need equals crop water need minus effective rainfall, and effectiveness depends on climate, soil and root depth. Several methods in FAO's effective-rainfall paper disregard daily rain below about 5-6 mm. Saudi reference evapotranspiration averages about 5 mm/day in January and over 15 mm/day in July.",
       "limitations": "ADAPTED threshold: 5 mm is taken from FAO-documented methods (mainly rice, outside Saudi Arabia). It is not a scientifically established universal threshold for Saudi farms. Reminder only: no automatic irrigation reduction is recommended.",
       "sources": [
