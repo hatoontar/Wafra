@@ -242,8 +242,8 @@ class DataSet(models.Model):
     end_date = models.DateTimeField()
     record_count = models.IntegerField(default=0)
     valid = models.BooleanField()
-    forecast_id = models.CharField(max_length=10)
-    admin_email = models.CharField(max_length=10)
+    forecast_id = models.CharField(max_length=10,null=True)
+    admin_email = models.CharField(max_length=100)
 
     class Meta:
         db_table = 'DATASET'
