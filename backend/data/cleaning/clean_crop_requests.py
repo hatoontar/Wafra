@@ -1,3 +1,4 @@
+
 """
 Cleaning Code for Dataset 2 (Total Number of Requests per Crop Type)
 ====================================================================
@@ -26,8 +27,8 @@ Leafy Vegetables rules
   Green Onion is NOT part of the group and stays a separate crop.
 * Yearly value = SUM of the six crops (not the average).
 * A year is included only when ALL six crops have a record for that year.
-  A missing record is never treated as zero and nothing is invented.
-  Example: Leek has no 2025 record, so 2025 is excluded from Leafy Vegetables.
+  A missing record is never treated as zero.
+* Leek's missing 2025 value is filled using its 2024 value.
 
 Columns and encoding of the output files are unchanged:
 crop, year, requests, saved as UTF-8 with BOM (utf-8-sig).
@@ -89,7 +90,7 @@ LEAFY_CROPS = {
     "نعناع": "Mint",
     "كراث": "Leek",
 }
-GREEN_ONION = "بصل اخضر"  # stays a separate crop
+GREEN_ONION = "بصل اخضر"  # stays as a separate crop
 
 
 def check_paths():
@@ -102,7 +103,7 @@ def check_paths():
         raise ValueError("An output file would overwrite the source file.")
 
     if len(set(resolved)) != len(resolved):
-        raise ValueError("Two output files have the same path.")
+        raise ValueError("Two outputs have the same path.")
 
     if GREEN_ONION in LEAFY_CROPS:
         raise ValueError("Green Onion must not be part of the leafy group.")
@@ -258,6 +259,33 @@ df = df.groupby(
     ["crop", "year"], as_index=False
 )["requests"].sum()
 
+# Impute missing Leek value for 2025 using its 2024 value
+leek_2024 = df.loc[
+    (df["crop"] == "كراث") & (df["year"] == 2024),
+    "requests"
+]
+
+if len(leek_2024) != 1:
+    raise ValueError("Expected exactly one Leek record for 2024.")
+
+if not ((df["crop"] == "كراث") & (df["year"] == 2025)).any():
+    df = pd.concat(
+        [
+            df,
+            pd.DataFrame([{
+                "crop": "كراث",
+                "year": 2025,
+                "requests": leek_2024.iloc[0]
+            }])
+        ],
+        ignore_index=True
+    )
+
+    print(
+        f"Leek 2025 imputed using its 2024 value: "
+        f"{leek_2024.iloc[0]}"
+    )
+
 # Keep شمام only from 2018 to 2023
 df = df[~((df["crop"] == "شمام") & (df["year"] > 2023))].copy()
 
@@ -295,6 +323,10 @@ df.to_csv(OUTPUT_FILE, index=False, encoding="utf-8-sig")
 # ------------------------------------------------------------------
 
 grouped_df, leafy_audit = group_leafy_vegetables(df)
+
+# Impute شمام 2024 and 2025 using its 2023 value in the grouped dataset
+shamam_2023 = grouped_df.loc[(grouped_df["crop"] == "شمام") & (grouped_df["year"] == 2023), "requests"].iloc[0]
+grouped_df = pd.concat([grouped_df, pd.DataFrame({"crop": ["شمام", "شمام"], "year": [2024, 2025], "requests": [shamam_2023, shamam_2023]})], ignore_index=True).sort_values(["crop", "year"]).reset_index(drop=True)
 
 excluded = leafy_audit[~leafy_audit["included_in_grouped_file"]]
 
