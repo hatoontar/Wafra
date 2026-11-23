@@ -104,8 +104,6 @@ class Produce(models.Model):
             ('Fruits', 'Fruits'),
             ('Dates', 'Dates'),
             ('Leafy Greens', 'Leafy Greens'),
-            ('Grains and Legumes', 'Grains and Legumes'),
-            ('Fodder', 'Fodder'),
         ]
     )
     farmer_email = models.CharField(max_length=100)
