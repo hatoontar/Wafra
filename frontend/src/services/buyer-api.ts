@@ -278,15 +278,18 @@ export async function fetchBuyerOrderRequests(): Promise<BuyerOrderRequest[]> {
 export async function fetchOrderRequestById(
   orderId: string,
 ): Promise<BuyerOrderRequest | undefined> {
+  const { headers } = await requireBuyerSession();
   try {
-    const response = await fetch(`${API_BASE_URL}/orders/${encodeURIComponent(orderId)}/`);
+    const response = await fetch(`${API_BASE_URL}/orders/${encodeURIComponent(orderId)}/`, { headers });
+    await throwIfAuthError(response);
     // A real "not found" from a working server — show it as not found,
     // don't paper over it with a mock match.
     if (response.status === 404) return undefined;
     if (!response.ok) throw new Error(`Failed to fetch order request: ${response.status}`);
     const dto: OrderDto = await response.json();
     return toBuyerOrderRequest(dto);
-  } catch {
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
     return mockNetworkDelay(BUYER_ORDER_REQUESTS.find((order) => order.id === orderId));
   }
 }
