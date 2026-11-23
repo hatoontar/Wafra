@@ -66,6 +66,9 @@ const CATEGORY_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   rain: 'rainy-outline',
 };
 
+// Shown on a normal ("current") day when the server has no advice. Not a recommendation.
+const NO_RECOMMENDATIONS_TEXT = 'لا توجد توصيات خاصة بطقس اليوم.';
+
 function RecommendationRow({ item }: { item: Recommendation }) {
   return (
     <View style={styles.recommendationItem}>
@@ -130,12 +133,16 @@ export default function WeatherCard({ state }: { state: WeatherState }) {
           )}
         </View>
 
-        {recommendations.length > 0 && (
+        {/* Hidden on outdated days: the list is empty there because we give no advice
+            for old data, and the note below already explains it. */}
+        {weather.status === 'current' && (
           <View style={styles.recommendationBox}>
             <Text style={styles.recommendationTitle}>توصيات الزراعة</Text>
-            {recommendations.map((item) => (
-              <RecommendationRow key={item.id} item={item} />
-            ))}
+            {recommendations.length > 0 ? (
+              recommendations.map((item) => <RecommendationRow key={item.id} item={item} />)
+            ) : (
+              <Text style={styles.noRecommendationText}>{NO_RECOMMENDATIONS_TEXT}</Text>
+            )}
           </View>
         )}
 
@@ -411,6 +418,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: '#FFFFFF',
+    textAlign: 'right',
+  },
+
+  noRecommendationText: {
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.7)',
     textAlign: 'right',
   },
 
