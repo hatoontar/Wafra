@@ -2,9 +2,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { getCachedUser, getCurrentUser } from '../../services/authApi';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import WeatherCard from '../../components/farmer/WeatherCard';
+import { getCachedUser, getCurrentUser, logout } from '../../services/authApi';
 import { getUnreadCount } from '../../services/mockNotifications';
+import { useWeather } from '../../services/weatherApi';
 
 // Only the first name is shown in the greeting.
 const firstNameOf = (fullName: string) => fullName.trim().split(/\s+/)[0];
@@ -25,14 +34,6 @@ const forecastData = [
 const chartMax = 25;
 const yAxisTicks = [25, 14, 7, 0];
 
-const weather = {
-  location: 'الرياض، المملكة العربية السعودية',
-  temperature: 32,
-  condition: 'مشمس وصافي',
-  windSpeed: 15,
-  humidity: 20,
-  recommendation: 'بناءً على الطقس الحالي، يُنصح بزراعة الطماطم.',
-};
 // ---------------------------------------------------------------
 
 export default function FarmerHomeScreen() {
@@ -43,6 +44,8 @@ export default function FarmerHomeScreen() {
     return user ? firstNameOf(user.name) : '';
   });
   const [notificationCount, setNotificationCount] = useState(getUnreadCount());
+  // Real weather for the farmer's saved location (GET /api/weather).
+  const weatherState = useWeather();
 
   // Refresh the bell badge every time the home screen comes back into view.
   useFocusEffect(
@@ -51,6 +54,13 @@ export default function FarmerHomeScreen() {
     }, [])
   );
 
+  // An expired session sends the farmer back to the login screen.
+  useEffect(() => {
+    if (weatherState.error?.code === 'UNAUTHORIZED') {
+      logout().finally(() => router.replace('/login'));
+    }
+  }, [weatherState.error, router]);
+
   useEffect(() => {
     getCurrentUser()
       .then((user) => setFarmerName(firstNameOf(user.name)))
@@ -58,7 +68,17 @@ export default function FarmerHomeScreen() {
   }, []);
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={styles.container}
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={weatherState.refreshing}
+          onRefresh={() => weatherState.reload(true)}
+          tintColor="#1F7A3D"
+        />
+      }
+    >
       {/* Header */}
             <LinearGradient
         colors={['#1F7A3D', '#0F4C24']}
@@ -153,46 +173,8 @@ export default function FarmerHomeScreen() {
           <Text style={styles.chartXAxisTitle}>المحصول</Text>
         </View>
 
-        {/* Weather */}
-        <LinearGradient
-          colors={['#22C55E', '#0F4C24']}
-          style={styles.weatherCard}
-        >
-          <View style={styles.weatherLocationRow}>
-            <Text style={styles.weatherLocation}>{weather.location}</Text>
-            <Ionicons name="location-outline" size={16} color="#FFFFFF" />
-          </View>
-
-          <View style={styles.weatherMainRow}>
-            <View style={styles.weatherIconWrapper}>
-              <Ionicons name="sunny" size={28} color="#FBBF24" />
-            </View>
-            <View style={styles.weatherTempBlock}>
-              <Text style={styles.weatherTemp}>{weather.temperature}°</Text>
-              <Text style={styles.weatherCondition}>{weather.condition}</Text>
-            </View>
-          </View>
-
-          <View style={styles.weatherDetailsRow}>
-            <View style={styles.weatherDetailItem}>
-              <Text style={styles.weatherDetailLabel}>الرياح</Text>
-              <Text style={styles.weatherDetailValue}>
-                {weather.windSpeed} كم/س
-              </Text>
-            </View>
-            <View style={styles.weatherDetailItem}>
-              <Text style={styles.weatherDetailLabel}>الرطوبة</Text>
-              <Text style={styles.weatherDetailValue}>{weather.humidity}%</Text>
-            </View>
-          </View>
-
-          <View style={styles.recommendationBox}>
-            <Ionicons name="leaf-outline" size={16} color="#FFFFFF" />
-            <Text style={styles.recommendationText}>
-              {weather.recommendation}
-            </Text>
-          </View>
-        </LinearGradient>
+        {/* Weather: real data from GET /api/weather */}
+        <WeatherCard state={weatherState} />
       </View>
     </ScrollView>
   );
@@ -420,90 +402,4 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
 
-  weatherCard: {
-    borderRadius: 20,
-    padding: 18,
-  },
-
-  weatherLocationRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 14,
-  },
-
-  weatherLocation: {
-    fontSize: 13,
-    color: '#FFFFFF',
-  },
-
-  weatherMainRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 12,
-    marginBottom: 16,
-  },
-
-  weatherIconWrapper: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  weatherTempBlock: {
-    alignItems: 'flex-end',
-  },
-
-  weatherTemp: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-
-  weatherCondition: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.9)',
-  },
-
-  weatherDetailsRow: {
-    flexDirection: 'row-reverse',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-
-  weatherDetailItem: {
-    alignItems: 'flex-end',
-  },
-
-  weatherDetailLabel: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.8)',
-    marginBottom: 2,
-  },
-
-  weatherDetailValue: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-
-  recommendationBox: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderRadius: 14,
-    padding: 12,
-  },
-
-  recommendationText: {
-    flex: 1,
-    fontSize: 13,
-    color: '#FFFFFF',
-    textAlign: 'right',
-  },
 });
