@@ -72,7 +72,7 @@ export default function FarmsScreen() {
 
         <View style={[styles.section, styles.sectionHeaderRow]}>
           <Text style={styles.countText}>{formatFarmCount(farms.length)}</Text>
-          <Text style={styles.sectionTitle}>مزارعو منطقة {selectedRegion?.label}</Text>
+          <Text style={styles.sectionTitle}>مزارعو {selectedRegion?.label}</Text>
         </View>
 
         <View style={[styles.section, styles.list]}>

@@ -8,11 +8,10 @@ import type { ProduceListing } from '@/components/buyer/product-card';
  * `label` is free to write however reads best.
  */
 export const PRODUCE_CATEGORIES: ProduceCategory[] = [
-  { id: 'fruits', label: 'فواكه' },
   { id: 'vegetables', label: 'خضروات' },
-  { id: 'herbs', label: 'ورقيات' },
+  { id: 'fruits', label: 'فواكه' },
   { id: 'dates', label: 'تمور' },
-  { id: 'legumes', label: 'بقوليات' },
+  { id: 'leafy greens', label: 'ورقيات' },
 ];
 
 function wikimediaImage(file: string) {
@@ -79,7 +78,7 @@ export const PRODUCE_LISTINGS: ProduceListing[] = [
   {
     id: 'lettuce',
     name: 'خس',
-    category: 'herbs',
+    category: 'leafy greens',
     averagePrice: 6,
     unit: 'كجم',
     image: wikimediaImage('Iceberg_lettuce.jpg'),
@@ -87,7 +86,7 @@ export const PRODUCE_LISTINGS: ProduceListing[] = [
   {
     id: 'spinach',
     name: 'سبانخ',
-    category: 'herbs',
+    category: 'leafy greens',
     averagePrice: 7,
     unit: 'كجم',
     image: wikimediaImage('Spinach_leaves.jpg'),
@@ -162,11 +161,23 @@ export function getFarmListingsForProduce(
  */
 export type FarmRegion = { id: string; label: string };
 
+// Labels must match the backend's region names exactly (same strings used
+// at registration and in /api/farms/?region=), since the filter there is
+// an exact match.
 export const FARM_REGIONS: FarmRegion[] = [
-  { id: 'riyadh', label: 'الرياض' },
-  { id: 'eastern', label: 'الشرقية' },
-  { id: 'makkah', label: 'مكة المكرمة' },
-  { id: 'qassim', label: 'القصيم' },
+  { id: 'eastern', label: 'المنطقة الشرقية' },
+  { id: 'baha', label: 'منطقة الباحة' },
+  { id: 'jouf', label: 'منطقة الجوف' },
+  { id: 'northern-borders', label: 'منطقة الحدود الشمالية' },
+  { id: 'riyadh', label: 'منطقة الرياض' },
+  { id: 'qassim', label: 'منطقة القصيم' },
+  { id: 'madinah', label: 'منطقة المدينة المنورة' },
+  { id: 'tabuk', label: 'منطقة تبوك' },
+  { id: 'jazan', label: 'منطقة جازان' },
+  { id: 'hail', label: 'منطقة حائل' },
+  { id: 'aseer', label: 'منطقة عسير' },
+  { id: 'makkah', label: 'منطقة مكة المكرمة' },
+  { id: 'najran', label: 'منطقة نجران' },
 ];
 
 export type FarmProfile = {

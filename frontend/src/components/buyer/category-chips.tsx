@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { useRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, type ScrollViewInstance } from 'react-native';
 
 import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
 
@@ -14,11 +15,17 @@ type CategoryChipsProps = {
 };
 
 export function CategoryChips({ categories, selectedId, onSelect }: CategoryChipsProps) {
+  const scrollRef = useRef<ScrollViewInstance>(null);
+
   return (
     <ScrollView
+      ref={scrollRef}
       horizontal
       // We show the categories from right to left, so the first category in
       // the list appears on the right side (since the app is in Arabic).
+      // With row-reverse, that right-side position is the scroll end, not
+      // the default start, so jump there once the content is laid out.
+      onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
       contentContainerStyle={styles.content}
       showsHorizontalScrollIndicator={false}>
       {categories.map((category) => {
