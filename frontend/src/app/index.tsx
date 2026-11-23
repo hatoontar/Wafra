@@ -1,4 +1,4 @@
-import { Link, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 export default function HomeScreen() {
@@ -34,16 +34,6 @@ export default function HomeScreen() {
              إعادة تعيين كلمة المرور
           </Text>
         </Pressable>
-
-        {/* Temporary links just for testing these screens while there is no login yet.
-            `replace` clears this welcome screen from history, so swiping back
-            from inside buyer/admin can't land here. */}
-        <Link replace href="/buyer" style={styles.devLink}>
-          معاينة شاشات المشتري (Buyer) ←
-        </Link>
-        <Link replace href="/admin" style={styles.devLink}>
-          معاينة شاشات الأدمن (Admin) ←
-        </Link>
 
       </View>
     </View>
@@ -112,13 +102,6 @@ const styles = StyleSheet.create({
   forgotPassword: {
     color: '#405064',
     fontSize: 15,
-    textDecorationLine: 'underline',
-  },
-
-  devLink: {
-    marginTop: 24,
-    color: '#8A8F98',
-    fontSize: 13,
     textDecorationLine: 'underline',
   },
 });
