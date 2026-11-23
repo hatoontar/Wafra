@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import views, weather_views
 
 urlpatterns = [
     path('agreement-template/', views.agreement_template_latest, name='agreement-template-latest'),
@@ -17,4 +17,7 @@ urlpatterns = [
     path('crops/', views.crops_list, name='crops-list'),
     path('crop-care/', views.crop_care_create, name='crop-care-create'),
     path('datasets/upload/', views.dataset_upload, name='dataset-upload'),
+    # No trailing slashes, like accounts.urls.
+    path('weather', weather_views.weather_view, name='weather'),
+    path('weather/locations', weather_views.locations_view, name='weather-locations'),
 ]
