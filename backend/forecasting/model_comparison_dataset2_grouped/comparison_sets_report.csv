@@ -1,0 +1,7 @@
+﻿Set,Test crop-years,Crops
+All expanding-window test crop-years,70,19
+Four existing models all have a forecast (previous comparison),70,19
+Tuned ARIMA has a forecast,32,16
+Tuned ARIMA not eligible (fewer than 6 known years),38,19
+Tuned ARIMA failed,0,0
+SHARED SET: all five models have a forecast,32,16

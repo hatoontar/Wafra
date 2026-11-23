@@ -1,0 +1,8 @@
+﻿crop,forecast_year,validation_year,model,stage,arima_order,original_prediction,corrected_prediction
+بصل احمر,2024,,ARIMA,test_forecast,,-9.55361912291508e-06,0.0
+بصل احمر,2024,,Holt,test_forecast,,-0.9999999403953517,0.0
+بصل اخضر,2025,,ARIMA,test_forecast,,-0.10542103396065494,0.0
+بصل اخضر,2025,,Holt,test_forecast,,-0.7737199463037423,0.0
+بصل اخضر,2025,,Tuned ARIMA,test_forecast,"(1, 1, 0)",-0.10064363161116718,0.0
+بطيخ,2025,,ARIMA,test_forecast,,-1.211829849337267,0.0
+بطيخ,2025,,Holt,test_forecast,,-3.0000000149011563,0.0

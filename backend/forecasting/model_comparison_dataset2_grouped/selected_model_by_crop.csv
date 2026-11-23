@@ -1,0 +1,20 @@
+﻿Crop,Selected model,Selection basis test forecasts,Selected model years it beat Naive,Selected model test forecasts clipped to 0,Selected model tuning forecasts clipped to 0,Clipping review,Selection reason
+باذنجان,Tuned ARIMA,2,2.0,0,0,No clipping recorded for selected model.,Selected because it beat Naive in a strict majority of its comparable test years; lowest MAE among qualifying alternatives.
+بصل احمر,Naive,2,,0,0,No clipping recorded for selected model.,Naive retained: no alternative beat it in a strict majority of comparable test years.
+بصل اخضر,Naive,4,,0,0,No clipping recorded for selected model.,Naive retained: no alternative beat it in a strict majority of comparable test years.
+بطاطس,ARIMA,4,3.0,0,0,No clipping recorded for selected model.,Selected because it beat Naive in a strict majority of its comparable test years; lowest MAE among qualifying alternatives.
+بطيخ,Tuned ARIMA,2,2.0,0,0,No clipping recorded for selected model.,Selected because it beat Naive in a strict majority of its comparable test years; lowest MAE among qualifying alternatives.
+تمر,Naive,4,,0,0,No clipping recorded for selected model.,Naive retained: no alternative beat it in a strict majority of comparable test years.
+تين,Naive,4,,0,0,No clipping recorded for selected model.,Naive retained: no alternative beat it in a strict majority of comparable test years.
+ثوم,Naive,4,,0,0,No clipping recorded for selected model.,Naive retained: no alternative beat it in a strict majority of comparable test years.
+جزر,Naive,4,,0,0,No clipping recorded for selected model.,Naive retained: no alternative beat it in a strict majority of comparable test years.
+خيار,Naive,4,,0,0,No clipping recorded for selected model.,Naive retained: no alternative beat it in a strict majority of comparable test years.
+ذرة,Naive,2,,0,0,No clipping recorded for selected model.,Naive retained: no alternative beat it in a strict majority of comparable test years.
+رمان,Naive,4,,0,0,No clipping recorded for selected model.,Naive retained: no alternative beat it in a strict majority of comparable test years.
+شمام,Naive,4,,0,0,No clipping recorded for selected model.,Naive retained: no alternative beat it in a strict majority of comparable test years.
+شمندر,Naive,4,,0,0,No clipping recorded for selected model.,Naive retained: no alternative beat it in a strict majority of comparable test years.
+طماطم,XGBoost,4,3.0,0,0,No clipping recorded for selected model.,Selected because it beat Naive in a strict majority of its comparable test years; lowest MAE among qualifying alternatives.
+قمح,Tuned ARIMA,2,2.0,0,0,No clipping recorded for selected model.,Selected because it beat Naive in a strict majority of its comparable test years; lowest MAE among qualifying alternatives.
+كوسه,Naive,4,,0,0,No clipping recorded for selected model.,Naive retained: no alternative beat it in a strict majority of comparable test years.
+ليمون اخضر,Naive,2,,0,0,No clipping recorded for selected model.,Naive retained: no alternative beat it in a strict majority of comparable test years.
+ورقيات,ARIMA,4,3.0,0,0,No clipping recorded for selected model.,Selected because it beat Naive in a strict majority of its comparable test years; lowest MAE among qualifying alternatives.
