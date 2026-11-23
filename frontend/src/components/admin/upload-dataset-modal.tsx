@@ -1,0 +1,284 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
+import { useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
+import { uploadDataset, type PickedDatasetFile } from '@/services/admin-api';
+import { isValidDatasetCsv } from '@/utils/csv-validation';
+
+type FileError = { title: string; message: string };
+
+// Strong, high-contrast green (the same dark green as the header gradient)
+// so the button reads clearly as the primary action, plus a muted gray for
+// when no file is selected yet.
+const UPLOAD_BUTTON_GREEN = WafraColors.primaryDark;
+const UPLOAD_BUTTON_DISABLED_GRAY = '#B9BDB9';
+
+type UploadDatasetModalProps = {
+  visible: boolean;
+  onClose: () => void;
+};
+
+/** The "رفع مجموعة البيانات" bottom sheet (Figure 95), opened from the Admin Home Page. */
+export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps) {
+  const insets = useSafeAreaInsets();
+  const [selectedFile, setSelectedFile] = useState<PickedDatasetFile | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [fileError, setFileError] = useState<FileError | null>(null);
+  const [uploadSucceeded, setUploadSucceeded] = useState(false);
+
+  const handleClose = () => {
+    setSelectedFile(null);
+    setFileError(null);
+    setUploadSucceeded(false);
+    onClose();
+  };
+
+  const handlePickFile = async () => {
+    // The picker browses every file type — the CSV checks happen later,
+    // when the admin actually presses "رفع الملف".
+    const result = await DocumentPicker.getDocumentAsync({
+      type: '*/*',
+      copyToCacheDirectory: true,
+    });
+    if (result.canceled) return;
+
+    const file = result.assets[0];
+    setSelectedFile({ uri: file.uri, name: file.name });
+    setFileError(null);
+  };
+
+  const handleUpload = async () => {
+    if (!selectedFile) return;
+
+    if (!selectedFile.name.toLowerCase().endsWith('.csv')) {
+      setFileError({ title: 'تعذر رفع الملف', message: 'يرجى التأكد من اختيار الملف بصيغة CSV' });
+      return;
+    }
+
+    setUploading(true);
+    try {
+      // A light client-side look at the file's own content (columns + row
+      // count) before sending it anywhere — stands in for the backend's
+      // real time-series validation, which doesn't exist yet.
+      const content = await new File(selectedFile.uri).text();
+      if (!isValidDatasetCsv(content)) {
+        setFileError({
+          title: 'البيانات غير صالحة',
+          message: 'يرجى التأكد من وجود أعمدة الوقت والطلب، وأن عدد القيم المسموحة ضمن الحد المسموح',
+        });
+        return;
+      }
+
+      const result = await uploadDataset(selectedFile);
+      if (result.success) {
+        setUploadSucceeded(true);
+      }
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
+      {/* The sheet and the error card both live inside this ONE native Modal
+          — see the same note in edit-profile-modal.tsx about why stacking a
+          second Modal on top is not reliably ordered on every platform. */}
+      <View style={styles.modalRoot}>
+        <View style={styles.overlay}>
+          <View style={[styles.sheet, { paddingBottom: insets.bottom + WafraSpacing.lg }]}>
+            <View style={styles.headerRow}>
+              <View style={styles.headerSpacer} />
+              <Text style={styles.title}>رفع مجموعة البيانات</Text>
+              <Pressable onPress={handleClose} style={styles.closeButton} hitSlop={8}>
+                <Ionicons name="close" size={16} color={WafraColors.textSecondary} />
+              </Pressable>
+            </View>
+
+            <Pressable style={styles.dropzone} onPress={handlePickFile}>
+              <Ionicons name="arrow-up-outline" size={28} color={WafraColors.primary} />
+              <Text style={styles.dropzoneTitle} numberOfLines={1}>
+                {selectedFile ? selectedFile.name : 'اضغط لاختيار ملف'}
+              </Text>
+              <Text style={styles.dropzoneSubtitle}>CSV</Text>
+            </Pressable>
+
+            <Pressable
+              style={[
+                styles.uploadButton,
+                { backgroundColor: selectedFile ? UPLOAD_BUTTON_GREEN : UPLOAD_BUTTON_DISABLED_GRAY },
+              ]}
+              disabled={!selectedFile || uploading}
+              onPress={handleUpload}>
+              <Text style={styles.uploadButtonText}>{uploading ? 'جاري الرفع...' : 'رفع الملف'}</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {fileError ? (
+          <View style={[StyleSheet.absoluteFill, styles.errorOverlay]}>
+            <View style={styles.errorCard}>
+              <View style={styles.errorCardHeader}>
+                <Text style={styles.errorCardTitle}>{fileError.title}</Text>
+              </View>
+              <View style={styles.errorCardBody}>
+                <Text style={styles.errorCardMessage}>{fileError.message}</Text>
+                <Pressable style={styles.errorCardButton} onPress={() => setFileError(null)}>
+                  <Text style={styles.errorCardButtonText}>حسنًا</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        ) : null}
+
+        {uploadSucceeded ? (
+          <View style={[StyleSheet.absoluteFill, styles.errorOverlay]}>
+            <View style={styles.errorCard}>
+              <View style={styles.successCardHeader}>
+                <Text style={styles.errorCardTitle}>تم الرفع</Text>
+              </View>
+              <View style={styles.errorCardBody}>
+                <Text style={styles.errorCardMessage}>تم رفع مجموعة البيانات بنجاح.</Text>
+                <Pressable style={styles.errorCardButton} onPress={handleClose}>
+                  <Text style={styles.errorCardButtonText}>حسنًا</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        ) : null}
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  modalRoot: {
+    flex: 1,
+  },
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    backgroundColor: WafraColors.card,
+    borderTopLeftRadius: WafraRadius.large,
+    borderTopRightRadius: WafraRadius.large,
+    padding: WafraSpacing.lg,
+    gap: WafraSpacing.lg,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  // Same width as the close button, so the title stays visually centered.
+  headerSpacer: {
+    width: 28,
+  },
+  title: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: WafraColors.text,
+  },
+  closeButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dropzone: {
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: WafraColors.primary,
+    borderRadius: WafraRadius.medium,
+    paddingVertical: WafraSpacing.xxl,
+    alignItems: 'center',
+    gap: 6,
+  },
+  dropzoneTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: WafraColors.text,
+  },
+  dropzoneSubtitle: {
+    fontSize: 12,
+    color: WafraColors.textSecondary,
+  },
+  uploadButton: {
+    borderRadius: WafraRadius.medium,
+    paddingVertical: WafraSpacing.lg,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
+  },
+  uploadButtonText: {
+    color: '#ffffff',
+    fontWeight: 'bold',
+    fontSize: 15,
+  },
+  // The error card (wrong file type - Figure 96, or invalid data - Figure 97),
+  // drawn on top of the sheet. Title/message come from `fileError`.
+  errorOverlay: {
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: WafraSpacing.xl,
+    zIndex: 9999,
+    elevation: 10,
+  },
+  errorCard: {
+    width: '100%',
+    maxWidth: 300,
+    borderRadius: WafraRadius.large,
+    overflow: 'hidden',
+    elevation: 10,
+  },
+  errorCardHeader: {
+    backgroundColor: '#EF4444',
+    paddingVertical: WafraSpacing.md,
+    alignItems: 'center',
+  },
+  // Same shape as errorCardHeader, just the app's dark green instead of red.
+  successCardHeader: {
+    backgroundColor: WafraColors.primaryDark,
+    paddingVertical: WafraSpacing.md,
+    alignItems: 'center',
+  },
+  errorCardTitle: {
+    color: WafraColors.textOnPrimary,
+    fontWeight: '700',
+    fontSize: 15,
+  },
+  errorCardBody: {
+    backgroundColor: WafraColors.card,
+    alignItems: 'center',
+    gap: WafraSpacing.md,
+    paddingVertical: WafraSpacing.lg,
+    paddingHorizontal: WafraSpacing.lg,
+  },
+  errorCardMessage: {
+    fontSize: 13,
+    color: WafraColors.text,
+    textAlign: 'center',
+  },
+  errorCardButton: {
+    backgroundColor: '#F3F4F6',
+    borderRadius: WafraRadius.pill,
+    paddingVertical: WafraSpacing.sm,
+    paddingHorizontal: WafraSpacing.xxl,
+  },
+  errorCardButtonText: {
+    color: WafraColors.text,
+    fontWeight: '600',
+    fontSize: 13,
+  },
+});

@@ -1,0 +1,20 @@
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path('agreement-template/', views.agreement_template_latest, name='agreement-template-latest'),
+    path('produce/', views.produce_list, name='produce-list'),
+    path('farms/', views.farms_list, name='farms-list'),
+    path('farms/<str:farmer_email>/produce/', views.farm_produce, name='farm-produce'),
+    path('orders/', views.orders_collection, name='orders-collection'),
+    path('orders/<str:request_id>/', views.order_detail, name='order-detail'),
+    path('agreements/', views.agreements_create, name='agreements-create'),
+    path('ratings/', views.ratings_create, name='ratings-create'),
+    path('buyers/me/', views.buyer_detail, name='buyer-detail'),
+    path('notifications/', views.notifications_collection, name='notifications-collection'),
+    path('notifications/<str:notification_id>/', views.notification_detail, name='notification-detail'),
+    path('crops/', views.crops_list, name='crops-list'),
+    path('crop-care/', views.crop_care_create, name='crop-care-create'),
+    path('datasets/upload/', views.dataset_upload, name='dataset-upload'),
+]
