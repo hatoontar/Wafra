@@ -24,6 +24,11 @@ export type WeatherData = {
 
 export type WeatherError = { code: string; message: string };
 
+// Shown for any failure that did not come from the server (no internet, timeout, ...),
+// because the built-in error text of the phone is usually English.
+export const NETWORK_ERROR_MESSAGE =
+  'تعذر الاتصال بالخادم. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.';
+
 export async function getWeather() {
   const data = await apiRequest<{ weather: WeatherData }>('/weather');
   return data.weather;
@@ -52,10 +57,14 @@ export function useWeather() {
       setWeather(await getWeather());
       setError(null);
     } catch (err) {
-      const code = err instanceof ApiError ? err.code : 'UNKNOWN';
+      // Only a real answer from the server carries its own (Arabic) message.
+      const code = err instanceof ApiError ? err.code : 'NETWORK_ERROR';
       setError({
         code,
-        message: err instanceof Error ? err.message : 'حدث خطأ، حاول مرة أخرى',
+        message:
+          err instanceof ApiError && err.code !== 'NETWORK_ERROR'
+            ? err.message
+            : NETWORK_ERROR_MESSAGE,
       });
       // An unsupported saved location has no weather; do not keep showing an old one.
       if (code === 'LOCATION_NOT_SUPPORTED') setWeather(null);

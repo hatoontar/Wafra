@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -77,116 +78,133 @@ export default function FarmerHomeScreen() {
   }, []);
 
   return (
-    <ScrollView
-      style={styles.container}
-      showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl
-          refreshing={weatherState.refreshing}
-          onRefresh={() => weatherState.reload(true)}
-          tintColor="#1F7A3D"
-          colors={['#1F7A3D']}
-        />
-      }
-    >
-      {/* Header */}
-            <LinearGradient
-        colors={['#1F7A3D', '#0F4C24']}
-        style={styles.header}
+    <View style={styles.root}>
+      <ScrollView
+        style={styles.container}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        // Pulling down past the top and letting go refreshes the weather. This does not
+        // depend on the phone's own spinner (which does not show on every phone).
+        onScrollEndDrag={(event) => {
+          if (event.nativeEvent.contentOffset.y < -80) weatherState.reload(true);
+        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={weatherState.refreshing}
+            onRefresh={() => weatherState.reload(true)}
+            tintColor="#1F7A3D"
+            colors={['#1F7A3D']}
+          />
+        }
       >
-        <View style={styles.headerRow}>
-          <Pressable
-            style={styles.bellWrapper}
-            onPress={() => router.push('/notifications')}
-          >
-            <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
-            {notificationCount > 0 && (
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>{notificationCount}</Text>
-              </View>
-            )}
-          </Pressable>
-
-          <View style={styles.greetingBlock}>
-            <Text style={styles.greeting}>🌿 مرحباً، {farmerName}</Text>
-            <Text style={styles.greetingSubtitle}>مساعدك الزراعي</Text>
-          </View>
-        </View>
-      </LinearGradient>
-
-      <View style={styles.body}>
-        {/* Stats */}
-        <Text style={styles.sectionTitle}>إحصائيات مزرعتي</Text>
-
-        <View style={styles.statsRow}>
-          <StatCard
-            icon="star"
-            iconColor="#F5A623"
-            iconBg="#FFF7E6"
-            label="متوسط التقييم"
-            value={`${stats.averageRating} ⭐`}
-          />
-          <StatCard
-            icon="cube"
-            iconColor="#8B5CF6"
-            iconBg="#F3EEFF"
-            label="عدد المنتجات"
-            value={`${stats.produceCount} منتج`}
-          />
-          <StatCard
-            icon="document-text"
-            iconColor="#3B82F6"
-            iconBg="#EAF2FF"
-            label="عدد الطلبات"
-            value={`${stats.requestCount} طلب`}
-          />
-        </View>
-
-        {/* Forecast chart */}
-        <View style={styles.card}>
-          <View style={styles.cardHeaderRow}>
-            <View style={styles.cardIconBadge}>
-              <Ionicons name="leaf-outline" size={16} color="#00A65A" />
-            </View>
-            <Text style={styles.cardTitle}>توقعات الطلب على محاصيلك</Text>
-          </View>
-
-          <View style={styles.chartArea}>
-            <View style={styles.yAxis}>
-              {yAxisTicks.map((tick) => (
-                <Text key={tick} style={styles.yAxisLabel}>
-                  {tick}
-                </Text>
-              ))}
-            </View>
-
-            <View style={styles.barsArea}>
-              {forecastData.map((item) => (
-                <View key={item.label} style={styles.barColumn}>
-                  <View style={styles.barTrack}>
-                    <View
-                      style={[
-                        styles.bar,
-                        {
-                          height: `${(item.value / chartMax) * 100}%`,
-                          backgroundColor: item.color,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <Text style={styles.barLabel}>{item.label}</Text>
+        {/* Header */}
+              <LinearGradient
+          colors={['#1F7A3D', '#0F4C24']}
+          style={styles.header}
+        >
+          <View style={styles.headerRow}>
+            <Pressable
+              style={styles.bellWrapper}
+              onPress={() => router.push('/notifications')}
+            >
+              <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
+              {notificationCount > 0 && (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{notificationCount}</Text>
                 </View>
-              ))}
+              )}
+            </Pressable>
+
+            <View style={styles.greetingBlock}>
+              <Text style={styles.greeting}>🌿 مرحباً، {farmerName}</Text>
+              <Text style={styles.greetingSubtitle}>مساعدك الزراعي</Text>
             </View>
           </View>
+        </LinearGradient>
 
-          <Text style={styles.chartXAxisTitle}>المحصول</Text>
+        <View style={styles.body}>
+          {/* Stats */}
+          <Text style={styles.sectionTitle}>إحصائيات مزرعتي</Text>
+
+          <View style={styles.statsRow}>
+            <StatCard
+              icon="star"
+              iconColor="#F5A623"
+              iconBg="#FFF7E6"
+              label="متوسط التقييم"
+              value={`${stats.averageRating} ⭐`}
+            />
+            <StatCard
+              icon="cube"
+              iconColor="#8B5CF6"
+              iconBg="#F3EEFF"
+              label="عدد المنتجات"
+              value={`${stats.produceCount} منتج`}
+            />
+            <StatCard
+              icon="document-text"
+              iconColor="#3B82F6"
+              iconBg="#EAF2FF"
+              label="عدد الطلبات"
+              value={`${stats.requestCount} طلب`}
+            />
+          </View>
+
+          {/* Forecast chart */}
+          <View style={styles.card}>
+            <View style={styles.cardHeaderRow}>
+              <View style={styles.cardIconBadge}>
+                <Ionicons name="leaf-outline" size={16} color="#00A65A" />
+              </View>
+              <Text style={styles.cardTitle}>توقعات الطلب على محاصيلك</Text>
+            </View>
+
+            <View style={styles.chartArea}>
+              <View style={styles.yAxis}>
+                {yAxisTicks.map((tick) => (
+                  <Text key={tick} style={styles.yAxisLabel}>
+                    {tick}
+                  </Text>
+                ))}
+              </View>
+
+              <View style={styles.barsArea}>
+                {forecastData.map((item) => (
+                  <View key={item.label} style={styles.barColumn}>
+                    <View style={styles.barTrack}>
+                      <View
+                        style={[
+                          styles.bar,
+                          {
+                            height: `${(item.value / chartMax) * 100}%`,
+                            backgroundColor: item.color,
+                          },
+                        ]}
+                      />
+                    </View>
+                    <Text style={styles.barLabel}>{item.label}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+
+            <Text style={styles.chartXAxisTitle}>المحصول</Text>
+          </View>
+
+          {/* Weather: real data from GET /api/weather */}
+          <WeatherCard state={weatherState} />
         </View>
+      </ScrollView>
 
-        {/* Weather: real data from GET /api/weather */}
-        <WeatherCard state={weatherState} />
-      </View>
-    </ScrollView>
+      {/* Always visible at the top while the weather reloads (the weather card itself
+          is far down the page). */}
+      {weatherState.refreshing && (
+        <View style={styles.refreshToast} pointerEvents="none">
+          <ActivityIndicator size="small" color="#1F7A3D" />
+          <Text style={styles.refreshToastText}>جاري تحديث الطقس...</Text>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -211,6 +229,34 @@ function StatCard({ icon, iconColor, iconBg, label, value }: StatCardProps) {
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+
+  refreshToast: {
+    position: 'absolute',
+    top: 64,
+    alignSelf: 'center',
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    shadowColor: '#000000',
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
+
+  refreshToastText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1F2937',
+  },
+
   container: {
     flex: 1,
     backgroundColor: '#F4F7F5',

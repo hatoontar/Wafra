@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { updateMyLocation } from '../../services/authApi';
-import type { WeatherData, WeatherState } from '../../services/weatherApi';
+import type { WeatherState } from '../../services/weatherApi';
 import LocationFields from '../LocationFields';
 
 // The numbers are not rounded by the server, so they are rounded here (1 decimal).
@@ -20,28 +20,51 @@ const fmt = (value: number | null | undefined) =>
     ? String(Math.round(value * 10) / 10)
     : '—';
 
-// The server sends no weather condition, so the icon is chosen from today's numbers:
-// rain first, then how many hours of sunshine there were. Change the limits here.
-function weatherIcon(weather: WeatherData): {
-  name: keyof typeof Ionicons.glyphMap;
-  color: string;
-} {
-  const rain = weather.precipitationMm ?? 0;
-  const sun = weather.sunlightHours;
+// The thermometer icon takes its colour from today's average temperature, so it always
+// matches the number shown. All the limits are here, in one place (°C).
+const TEMPERATURE_LIMITS = {
+  cold: 15, // below this: blue
+  warm: 30, // above this: orange
+  hot: 38, // from this: red
+};
 
-  if (rain >= 1) return { name: 'rainy', color: '#BFDBFE' };
-  if (sun === null || sun === undefined) return { name: 'sunny', color: '#FDE68A' };
-  if (sun >= 9) return { name: 'sunny', color: '#FDE68A' };
-  if (sun >= 5) return { name: 'partly-sunny', color: '#FDE68A' };
-  return { name: 'cloudy', color: '#E5E7EB' };
+const TEMPERATURE_COLORS = {
+  cold: '#93C5FD',
+  normal: '#FFFFFF',
+  warm: '#FDBA74',
+  hot: '#F87171',
+};
+
+function temperatureColor(temperature: number | null | undefined): string {
+  if (typeof temperature !== 'number' || !Number.isFinite(temperature)) {
+    return TEMPERATURE_COLORS.normal;
+  }
+  if (temperature >= TEMPERATURE_LIMITS.hot) return TEMPERATURE_COLORS.hot;
+  if (temperature > TEMPERATURE_LIMITS.warm) return TEMPERATURE_COLORS.warm;
+  if (temperature < TEMPERATURE_LIMITS.cold) return TEMPERATURE_COLORS.cold;
+  return TEMPERATURE_COLORS.normal;
 }
 
-// MOCK DATA: the weather server does not send a recommendation. Replace this text
-// with the real one once a backend source exists.
-const MOCK_RECOMMENDATION = 'بناءً على الطقس الحالي، يُنصح بزراعة الطماطم.';
+const ARABIC_MONTHS = [
+  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+];
+
+// "2026-11-23" -> "23 نوفمبر 2026". Anything unexpected is shown as received.
+function formatDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return value;
+  const month = ARABIC_MONTHS[Number(match[2]) - 1];
+  return month ? `${Number(match[3])} ${month} ${match[1]}` : value;
+}
+
+// Placeholder only: the weather API sends no recommendations yet. Real general
+// recommendations come later as a separate step. Do not show it as real advice.
+const RECOMMENDATIONS_PLACEHOLDER =
+  'ستتوفر هنا قريبًا توصيات زراعية عامة مبنية على بيانات الطقس.';
 
 export default function WeatherCard({ state }: { state: WeatherState }) {
-  const { weather, loading, refreshing, error, reload } = state;
+  const { weather, loading, error, reload } = state;
   const [fixOpen, setFixOpen] = useState(false);
 
   const locationNotSupported = error?.code === 'LOCATION_NOT_SUPPORTED';
@@ -51,20 +74,6 @@ export default function WeatherCard({ state }: { state: WeatherState }) {
     content = (
       <>
         <View style={styles.locationRow}>
-          {/* Refresh button; shows a spinner while the weather is reloading. */}
-          <Pressable
-            style={styles.refreshButton}
-            onPress={() => reload(true)}
-            disabled={refreshing}
-            hitSlop={10}
-          >
-            {refreshing ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Ionicons name="refresh-outline" size={18} color="#FFFFFF" />
-            )}
-          </Pressable>
-
           <View style={styles.locationInfo}>
             <Text style={styles.location}>{weather.location}</Text>
             <Ionicons name="location-outline" size={16} color="#FFFFFF" />
@@ -74,9 +83,9 @@ export default function WeatherCard({ state }: { state: WeatherState }) {
         <View style={styles.mainRow}>
           <View style={styles.iconWrapper}>
             <Ionicons
-              name={weatherIcon(weather).name}
+              name="thermometer"
               size={32}
-              color={weatherIcon(weather).color}
+              color={temperatureColor(weather.temperatureAvg)}
             />
           </View>
           <View style={styles.tempBlock}>
@@ -96,20 +105,32 @@ export default function WeatherCard({ state }: { state: WeatherState }) {
             label="أقصى رياح"
             value={`${fmt(weather.windSpeedKmh)} كم/س`}
           />
+          {(weather.precipitationMm ?? 0) > 0 && (
+            <Detail
+              icon="rainy-outline"
+              label="أمطار اليوم"
+              value={`${fmt(weather.precipitationMm)} مم`}
+            />
+          )}
         </View>
 
         <View style={styles.recommendationBox}>
           <View style={styles.recommendationContent}>
-            <Text style={styles.recommendationTitle}>توصيات الزراعة</Text>
-            <Text style={styles.recommendationText}>{MOCK_RECOMMENDATION}</Text>
+            <View style={styles.recommendationTitleRow}>
+              <View style={styles.soonBadge}>
+                <Text style={styles.soonText}>قريبًا</Text>
+              </View>
+              <Text style={styles.recommendationTitle}>توصيات الزراعة</Text>
+            </View>
+            <Text style={styles.recommendationText}>{RECOMMENDATIONS_PLACEHOLDER}</Text>
           </View>
-          <Ionicons name="leaf-outline" size={20} color="#FFFFFF" />
+          <Ionicons name="leaf-outline" size={20} color="rgba(255,255,255,0.6)" />
         </View>
 
         {weather.status === 'outdated' && (
           <View style={styles.noteBox}>
             <Text style={styles.noteText}>
-              {`تعذر تحديث طقس اليوم. آخر تحديث: ${weather.weatherDate}`}
+              {`تعذر تحديث طقس اليوم. آخر تحديث: ${formatDate(weather.weatherDate)}`}
             </Text>
             <Pressable onPress={() => reload()} hitSlop={8}>
               <Text style={styles.noteLink}>إعادة المحاولة</Text>
@@ -285,7 +306,7 @@ const styles = StyleSheet.create({
   locationRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     marginBottom: 14,
   },
 
@@ -293,15 +314,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-
-  refreshButton: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 
   location: {
@@ -342,7 +354,9 @@ const styles = StyleSheet.create({
 
   detailsRow: {
     flexDirection: 'row-reverse',
-    gap: 28,
+    flexWrap: 'wrap',
+    columnGap: 24,
+    rowGap: 12,
   },
 
   detailItem: {
@@ -376,9 +390,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     marginTop: 16,
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.25)',
+    borderColor: 'rgba(255,255,255,0.18)',
     borderRadius: 14,
     padding: 12,
   },
@@ -388,15 +402,33 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
 
+  recommendationTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+
   recommendationTitle: {
     fontSize: 12,
+    color: 'rgba(255,255,255,0.7)',
+  },
+
+  soonBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+  },
+
+  soonText: {
+    fontSize: 11,
     color: 'rgba(255,255,255,0.85)',
-    marginBottom: 4,
   },
 
   recommendationText: {
     fontSize: 13,
-    color: '#FFFFFF',
+    color: 'rgba(255,255,255,0.7)',
     textAlign: 'right',
   },
 
