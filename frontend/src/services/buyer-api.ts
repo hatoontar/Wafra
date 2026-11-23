@@ -1,7 +1,7 @@
 import type { FarmProduceListing } from '@/components/buyer/farm-listing-card';
 import type { ProduceListing } from '@/components/buyer/product-card';
 import { API_BASE_URL } from '@/constants/api';
-import { authHeader, getStoredUser } from '@/services/auth-api';
+import { getCachedUser, getCurrentUser, getToken } from '@/services/authApi';
 import {
   BUYER_NOTIFICATIONS,
   BUYER_ORDER_REQUESTS,
@@ -34,20 +34,29 @@ function mockNetworkDelay<T>(value: T): Promise<T> {
 
 /**
  * The real logged-in buyer's email and auth header, read from the session
- * stored by /login (see services/auth-api.ts). Throws explicitly — instead
- * of silently acting as a placeholder buyer — when there is no buyer
- * session, so a function never sends data under the wrong identity.
+ * authApi.ts keeps (SecureStore token + in-memory cached user). Throws
+ * explicitly — instead of silently acting as a placeholder buyer — when
+ * there is no buyer session, so a function never sends data under the
+ * wrong identity.
  *
  * In normal use this should never actually throw: buyer/_layout.tsx already
  * keeps anyone without a buyer session out of every screen that calls these
  * functions.
  */
 async function requireBuyerSession(): Promise<{ email: string; headers: Record<string, string> }> {
-  const user = await getStoredUser();
-  if (!user || user.role !== 'buyer') {
+  let user = getCachedUser();
+  if (!user) {
+    try {
+      user = await getCurrentUser();
+    } catch {
+      throw new Error('لا توجد جلسة مشتري صالحة. يرجى تسجيل الدخول.');
+    }
+  }
+  if (user.role !== 'buyer') {
     throw new Error('لا توجد جلسة مشتري صالحة. يرجى تسجيل الدخول.');
   }
-  return { email: user.email, headers: await authHeader() };
+  const token = await getToken();
+  return { email: user.email, headers: token ? { Authorization: `Bearer ${token}` } : {} };
 }
 
 /** The shape `/produce/` and `/farms/<id>/produce/` return for one item. */

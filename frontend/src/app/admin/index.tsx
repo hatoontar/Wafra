@@ -8,7 +8,7 @@ import { UploadDatasetModal } from '@/components/admin/upload-dataset-modal';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { GradientHeader } from '@/components/gradient-header';
 import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
-import { clearSession } from '@/services/auth-api';
+import { logout } from '@/services/authApi';
 
 /** The Admin Home Page (Figure 94 in the SRS): three option cards, no tabs. */
 export default function AdminHomeScreen() {
@@ -18,7 +18,7 @@ export default function AdminHomeScreen() {
 
   const handleConfirmLogout = async () => {
     setLogoutDialogVisible(false);
-    await clearSession();
+    await logout();
     router.replace('/login');
   };
 

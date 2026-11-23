@@ -7,12 +7,45 @@
  */
 
 import { API_BASE_URL } from '@/constants/api';
-import { AuthError, authHeader, getStoredUser, throwIfAuthError } from '@/services/auth-api';
+import { ApiError, getCachedUser, getCurrentUser, getToken } from '@/services/authApi';
 
 /** The logged-in admin's email, for the admin_email column on writes. */
 async function currentAdminEmail(): Promise<string> {
-  const user = await getStoredUser();
-  return user?.email ?? '';
+  const cached = getCachedUser();
+  if (cached?.role === 'admin') return cached.email;
+  try {
+    const user = await getCurrentUser();
+    return user.role === 'admin' ? user.email : '';
+  } catch {
+    return '';
+  }
+}
+
+/** `Authorization: Bearer <token>` header, built from authApi.ts's SecureStore token. */
+async function authHeader(): Promise<Record<string, string>> {
+  const token = await getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+/**
+ * Throws ApiError (the same class authApi.ts throws) if `response` is
+ * 401/403, so a session/permission failure surfaces clearly instead of
+ * being swallowed by the mock fallback below.
+ */
+async function throwIfAuthError(response: Response): Promise<void> {
+  if (response.status !== 401 && response.status !== 403) return;
+  const code = response.status === 401 ? 'UNAUTHORIZED' : 'FORBIDDEN';
+  let message =
+    response.status === 401
+      ? 'انتهت الجلسة، يرجى تسجيل الدخول مرة أخرى'
+      : 'لا تملك صلاحية تنفيذ هذا الإجراء';
+  try {
+    const data = await response.clone().json();
+    message = data?.detail ?? message;
+  } catch {
+    // Body wasn't JSON — keep the default message.
+  }
+  throw new ApiError(code, response.status, message);
 }
 
 // Mock list for now — used only if the real /crops/ request fails.
@@ -32,7 +65,7 @@ export async function fetchCrops(): Promise<string[]> {
     if (!response.ok) throw new Error(`Failed to fetch crops: ${response.status}`);
     return response.json();
   } catch (err) {
-    if (err instanceof AuthError) throw err;
+    if (err instanceof ApiError) throw err;
     return mockNetworkDelay(MOCK_CROP_OPTIONS);
   }
 }
@@ -57,7 +90,7 @@ export async function uploadDataset(file: PickedDatasetFile): Promise<{ success:
     if (!response.ok) throw new Error(`Failed to upload dataset: ${response.status}`);
     return response.json();
   } catch (err) {
-    if (err instanceof AuthError) throw err;
+    if (err instanceof ApiError) throw err;
     console.log('[mock] uploading dataset:', file);
     return mockNetworkDelay({ success: true });
   }
@@ -82,7 +115,7 @@ export async function saveCropCareInstructions(
     if (!response.ok) throw new Error(`Failed to save crop care instructions: ${response.status}`);
     return response.json();
   } catch (err) {
-    if (err instanceof AuthError) throw err;
+    if (err instanceof ApiError) throw err;
     console.log('[mock] saving crop care instructions:', input);
     return mockNetworkDelay({ success: true });
   }

@@ -2,18 +2,17 @@ import { Stack, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { clearSession, fetchCurrentUser, getStoredUser } from '@/services/auth-api';
+import { getCurrentUser, logout } from '@/services/authApi';
 
 // The admin side has no bottom tab bar (see Figure 94) — just a plain stack,
 // so each screen pushes on top of the last with the standard back gesture.
 //
 // Guarded: anyone who isn't logged in as an admin is sent back to /login
-// before any admin screen renders. The check has two parts — the cached
-// role (fast, local, avoids a pointless network call for an obviously
-// wrong session) and then GET /api/auth/me (real, server-side: catches a
-// token that's expired, or been invalidated by a password change, even
-// though the stale local copy still says role "admin"). Either failing
-// clears the local session so the stale copy can't pass the check again.
+// before any admin screen renders. This always re-checks with the server
+// (GET /api/auth/me) rather than trusting a cached value, since the token
+// may have expired or been invalidated by a password change since it was
+// issued, and getCachedUser() would still be empty right after a cold
+// app start even with a valid token in SecureStore.
 export default function AdminLayout() {
   const router = useRouter();
   const [allowed, setAllowed] = useState(false);
@@ -21,30 +20,23 @@ export default function AdminLayout() {
   useEffect(() => {
     let active = true;
 
-    async function verify() {
-      const cached = await getStoredUser();
-      if (cached?.role !== 'admin') {
-        if (active) router.replace('/login');
-        return;
-      }
-
-      try {
-        const freshUser = await fetchCurrentUser();
+    getCurrentUser()
+      .then((user) => {
         if (!active) return;
-        if (freshUser.role === 'admin') {
+        if (user.role === 'admin') {
           setAllowed(true);
         } else {
-          await clearSession();
+          // Valid session, just the wrong role — leave it alone, only
+          // send them away from the admin section.
           router.replace('/login');
         }
-      } catch {
+      })
+      .catch(() => {
         if (!active) return;
-        await clearSession();
-        router.replace('/login');
-      }
-    }
+        // No session, or the server rejected the token (expired/invalid).
+        logout().finally(() => router.replace('/login'));
+      });
 
-    verify();
     return () => {
       active = false;
     };

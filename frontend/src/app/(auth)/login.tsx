@@ -46,8 +46,14 @@ const handleLogin = async () => {
 
   setLoading(true);
   try {
-    await login(email.trim(), password);
-    router.replace('/fhome');
+    const user = await login(email.trim(), password);
+    if (user.role === 'admin') {
+      router.replace('/admin');
+    } else if (user.role === 'buyer') {
+      router.replace('/buyer');
+    } else {
+      router.replace('/fhome');
+    }
   } catch (err) {
     if (err instanceof ApiError && err.code === 'INVALID_CREDENTIALS') {
       // The server does not say which of the two was wrong, on purpose.
