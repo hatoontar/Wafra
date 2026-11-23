@@ -218,9 +218,11 @@ export async function submitFarmRating(input: {
         buyer_email: email,
       }),
     });
+    await throwIfAuthError(response);
     if (!response.ok) throw new Error(`Failed to submit rating: ${response.status}`);
     return response.json();
-  } catch {
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
     console.log('[mock] submitting rating:', input);
     return mockNetworkDelay({ success: true });
   }
@@ -262,10 +264,12 @@ export async function fetchBuyerOrderRequests(): Promise<BuyerOrderRequest[]> {
   const { email, headers } = await requireBuyerSession();
   try {
     const response = await fetch(`${API_BASE_URL}/orders/?buyer_email=${encodeURIComponent(email)}`, { headers });
+    await throwIfAuthError(response);
     if (!response.ok) throw new Error(`Failed to fetch order requests: ${response.status}`);
     const data: OrderDto[] = await response.json();
     return data.map(toBuyerOrderRequest);
-  } catch {
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
     return mockNetworkDelay(BUYER_ORDER_REQUESTS);
   }
 }
@@ -299,9 +303,11 @@ export async function fetchBuyerProfile(): Promise<BuyerProfile> {
   const { email, headers } = await requireBuyerSession();
   try {
     const response = await fetch(`${API_BASE_URL}/buyers/me/?buyer_email=${encodeURIComponent(email)}`, { headers });
+    await throwIfAuthError(response);
     if (!response.ok) throw new Error(`Failed to fetch buyer profile: ${response.status}`);
     return response.json();
-  } catch {
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
     return mockNetworkDelay(BUYER_PROFILE);
   }
 }
@@ -323,9 +329,11 @@ export async function updateBuyerProfile(
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify({ ...input, buyer_email: email }),
     });
+    await throwIfAuthError(response);
     if (!response.ok) throw new Error(`Failed to update buyer profile: ${response.status}`);
     return response.json();
-  } catch {
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
     console.log('[mock] updating buyer profile:', input);
     return mockNetworkDelay({ success: true });
   }
@@ -339,9 +347,11 @@ export async function deleteBuyerAccount(): Promise<{ success: boolean }> {
       method: 'DELETE',
       headers,
     });
+    await throwIfAuthError(response);
     if (!response.ok) throw new Error(`Failed to delete buyer account: ${response.status}`);
     return response.json();
-  } catch {
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
     console.log('[mock] deleting buyer account');
     return mockNetworkDelay({ success: true });
   }
@@ -373,9 +383,11 @@ export async function createOrderRequest(
         buyer_email: email,
       }),
     });
+    await throwIfAuthError(response);
     if (!response.ok) throw new Error(`Failed to create order request: ${response.status}`);
     return response.json();
-  } catch {
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
     console.log('[mock] creating order request:', input);
     return mockNetworkDelay({ success: true });
   }
@@ -411,9 +423,11 @@ export async function fetchBuyerNotifications(): Promise<BuyerNotification[]> {
   const { email, headers } = await requireBuyerSession();
   try {
     const response = await fetch(`${API_BASE_URL}/notifications/?buyer_email=${encodeURIComponent(email)}`, { headers });
+    await throwIfAuthError(response);
     if (!response.ok) throw new Error(`Failed to fetch notifications: ${response.status}`);
     return response.json();
-  } catch {
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
     return mockNetworkDelay(BUYER_NOTIFICATIONS);
   }
 }
@@ -451,9 +465,11 @@ export async function markAllNotificationsRead(): Promise<{ success: boolean }> 
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify({ buyer_email: email }),
     });
+    await throwIfAuthError(response);
     if (!response.ok) throw new Error(`Failed to mark notifications read: ${response.status}`);
     return response.json();
-  } catch {
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
     console.log('[mock] marking all notifications read');
     return mockNetworkDelay({ success: true });
   }
@@ -467,9 +483,11 @@ export async function deleteNotification(notificationId: string): Promise<{ succ
       method: 'DELETE',
       headers,
     });
+    await throwIfAuthError(response);
     if (!response.ok) throw new Error(`Failed to delete notification: ${response.status}`);
     return response.json();
-  } catch {
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
     console.log('[mock] deleting notification:', notificationId);
     return mockNetworkDelay({ success: true });
   }
