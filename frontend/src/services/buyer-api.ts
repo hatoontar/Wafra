@@ -146,11 +146,20 @@ export async function fetchFarmListingsForProduce(
   }
 }
 
+// The backend's Farmer.region values are saved in short form (e.g.
+// "الرياض"), not the UI's long official region name (e.g. "منطقة الرياض"),
+// and the backend filters by exact match — so strip the prefix before
+// sending it as the query value. The UI label itself is untouched.
+function toRegionQueryValue(label: string): string {
+  return label.replace(/^(المنطقة|منطقة)\s+/, '');
+}
+
 /** Gets the farm profiles for one region, for the Farms tab (Figure 84). */
 export async function fetchFarmsByRegion(regionId: string): Promise<FarmProfile[]> {
   const regionLabel = FARM_REGIONS.find((region) => region.id === regionId)?.label ?? regionId;
+  const regionQueryValue = toRegionQueryValue(regionLabel);
   try {
-    const response = await fetch(`${API_BASE_URL}/farms/?region=${encodeURIComponent(regionLabel)}`);
+    const response = await fetch(`${API_BASE_URL}/farms/?region=${encodeURIComponent(regionQueryValue)}`);
     if (!response.ok) throw new Error(`Failed to fetch farms: ${response.status}`);
     const data: Array<{
       farm_id: string;

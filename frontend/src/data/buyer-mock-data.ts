@@ -161,9 +161,9 @@ export function getFarmListingsForProduce(
  */
 export type FarmRegion = { id: string; label: string };
 
-// Labels must match the backend's region names exactly (same strings used
-// at registration and in /api/farms/?region=), since the filter there is
-// an exact match.
+// Labels shown in the UI use the long official region name. The short form
+// actually sent to the backend's /api/farms/?region= filter is derived from
+// these labels in buyer-api.ts (toRegionQueryValue).
 export const FARM_REGIONS: FarmRegion[] = [
   { id: 'eastern', label: 'المنطقة الشرقية' },
   { id: 'baha', label: 'منطقة الباحة' },
