@@ -113,6 +113,7 @@ export type UpdateFarmerProfileData = {
   city?: string;
   region?: string;
   address?: string;
+  visibility?: 'Public' | 'Private';
 };
 
 export async function getFarmerProfile() {
