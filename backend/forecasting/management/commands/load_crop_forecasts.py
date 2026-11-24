@@ -10,34 +10,13 @@ from django.utils import timezone
 
 from forecasting.forecast_links import link_forecast_to_produce
 from forecasting.models import DemandForecast, DataSet
-from .load_crop_requests import CROP_DATASETS
-
+from forecasting.crop_catalog import CROP_DATASETS, CROP_CODES
 
 # Stable crop codes used to generate ForecastIDs.
 # Format: crop code + two-digit forecast year.
 # Example: TOM26 = Tomato forecast for 2026.
 
-CROP_CODES = {
-    "باذنجان": "EGGPL",
-    "بصل احمر": "REDON",
-    "بصل اخضر": "GRNON",
-    "بطاطس": "POT",
-    "بطيخ": "WATERM",
-    "تمر": "DATE",
-    "تين": "FIG",
-    "ثوم": "GARLIC",
-    "جزر": "CARROT",
-    "خيار": "CUC",
-    "ذرة": "CORN",
-    "رمان": "POMEG",
-    "شمام": "MELON",
-    "شمندر": "BEET",
-    "طماطم": "TOM",
-    "قمح": "WHEAT",
-    "كوسه": "ZUC",
-    "ليمون اخضر": "LIME",
-    "ورقيات": "LEAF",
-}
+
 
 
 class Command(BaseCommand):

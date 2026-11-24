@@ -8,31 +8,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from forecasting.models import Admin, DataSet, DataRecord
+from forecasting.crop_catalog import CROP_DATASETS
 
 
-# Each grouped crop has its own dataset.
-# Keep these IDs consistent with the crop forecasting scripts.
-CROP_DATASETS = {
-    "باذنجان": "CD001",
-    "بصل احمر": "CD002",
-    "بصل اخضر": "CD003",
-    "بطاطس": "CD004",
-    "بطيخ": "CD005",
-    "تمر": "CD006",
-    "تين": "CD007",
-    "ثوم": "CD008",
-    "جزر": "CD009",
-    "خيار": "CD010",
-    "ذرة": "CD011",
-    "رمان": "CD012",
-    "شمام": "CD013",
-    "شمندر": "CD014",
-    "طماطم": "CD015",
-    "قمح": "CD016",
-    "كوسه": "CD017",
-    "ليمون اخضر": "CD018",
-    "ورقيات": "CD019",
-}
 
 
 class Command(BaseCommand):
