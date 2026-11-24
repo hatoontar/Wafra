@@ -6,10 +6,11 @@ from decimal import Decimal
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import Max
 from django.utils import timezone
 
 from forecasting.forecast_links import link_forecast_to_produce
-from forecasting.models import DemandForecast, DataSet
+from forecasting.models import DemandForecast, DataSet, DataRecord
 from forecasting.crop_catalog import CROP_DATASETS, CROP_CODES
 
 # Stable crop codes used to generate ForecastIDs.
@@ -22,14 +23,67 @@ from forecasting.crop_catalog import CROP_DATASETS, CROP_CODES
 class Command(BaseCommand):
     help = "Load annual crop request forecasts into the database"
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "csv_path",
+            nargs="?",
+            type=str,
+            default=None,
+            help="Path to the annual crop forecast CSV file.",
+        )
+
     def handle(self, *args, **options):
 
         # 1. Locate the final forecasting results
-        csv_path = (
-            Path(__file__).resolve().parents[2]
-            / "future_crop_requests_2026"
-            / "future_crop_requests_2026.csv"
-        )
+                
+        if options["csv_path"]:
+            csv_path = Path(options["csv_path"])
+        else:
+            # Determine the common historical cutoff for all crop datasets.
+            cutoff_years = set()
+
+            for dataset_id in CROP_DATASETS.values():
+                dataset = DataSet.objects.filter(
+                    dataset_id=dataset_id,
+                    type="Demand",
+                    frequency="Yearly",
+                ).first()
+
+                if dataset is None:
+                    raise CommandError(
+                        f"Missing annual historical dataset: {dataset_id}"
+                    )
+
+                latest_record_date = DataRecord.objects.filter(
+                    dataset_id=dataset_id
+                ).aggregate(
+                    latest_date=Max("record_date")
+                )["latest_date"]
+
+                if latest_record_date is None:
+                    raise CommandError(
+                        f"No historical records for {dataset_id}."
+                    )
+
+                if dataset.end_date != latest_record_date:
+                    raise CommandError(
+                        f"Historical cutoff mismatch for {dataset_id}."
+                    )
+
+                cutoff_years.add(timezone.localtime(latest_record_date).year)
+
+            if len(cutoff_years) != 1:
+                raise CommandError(
+                    "All crop datasets must share the same historical cutoff year."
+                )
+
+            default_forecast_year = next(iter(cutoff_years)) + 1
+
+            csv_path = (
+                Path(__file__).resolve().parents[2]
+                / f"future_crop_requests_{default_forecast_year}"
+                / f"future_crop_requests_{default_forecast_year}.csv"
+            )
 
         if not csv_path.exists():
             raise CommandError(
@@ -82,18 +136,34 @@ class Command(BaseCommand):
             )
 
         # 4. Prepare and validate the forecasts
+
+        # All crops must share the same annual forecast year.
+        forecast_years = pd.to_numeric(
+            df["ForecastYear"],
+            errors="coerce",
+        )
+
+        if (
+            forecast_years.isna().any()
+            or not forecast_years.between(2000, 2099).all()
+            or (forecast_years % 1 != 0).any()
+            or forecast_years.nunique() != 1
+        ):
+            raise CommandError(
+                "All crops must have the same valid forecast year."
+            )
+
+        forecast_year = int(forecast_years.iloc[0])
+
         prepared = []
 
         for _, row in df.iterrows():
 
             crop = row["Crop"]
 
-            if (
-                row["ForecastYear"] != 2026
-                or row["PredictionHorizon"] != 365
-            ):
+            if row["PredictionHorizon"] != 365:
                 raise CommandError(
-                    f"Unexpected forecast year or horizon for {crop}."
+                    f"Unexpected forecast horizon for {crop}."
                 )
 
             prediction = Decimal(
@@ -134,7 +204,7 @@ class Command(BaseCommand):
                 )
 
             forecast_date = pd.Timestamp(
-                year=int(row["ForecastYear"]),
+                year=forecast_year,
                 month=1,
                 day=1,
             ).to_pydatetime()
@@ -197,13 +267,47 @@ class Command(BaseCommand):
                 dataset_id = CROP_DATASETS[crop]
 
                 # Verify the historical dataset exists.
-                if not DataSet.objects.filter(
+                dataset = DataSet.objects.filter(
                     dataset_id=dataset_id,
                     type="Demand",
                     frequency="Yearly",
-                ).exists():
+                ).first()
+
+                if dataset is None:
                     raise CommandError(
                         f"Missing annual historical dataset: {dataset_id}"
+                    )
+
+                # Identify the latest actual historical record.
+                latest_record_date = DataRecord.objects.filter(
+                    dataset_id=dataset_id
+                ).aggregate(
+                    latest_date=Max("record_date")
+                )["latest_date"]
+
+                if latest_record_date is None:
+                    raise CommandError(
+                        f"No historical records for {dataset_id}."
+                    )
+
+                # Verify that dataset metadata matches historical records.
+                if dataset.end_date != latest_record_date:
+                    raise CommandError(
+                        f"Historical cutoff mismatch for {dataset_id}."
+                    )
+
+                historical_cutoff_year = timezone.localtime(
+                    latest_record_date
+                ).year
+
+                expected_forecast_year = historical_cutoff_year + 1
+
+                # Forecast exactly one year after the historical cutoff.
+                if forecast_year != expected_forecast_year:
+                    raise CommandError(
+                        f"Invalid forecast year for {crop}: "
+                        f"expected {expected_forecast_year}, "
+                        f"received {forecast_year}."
                     )
 
                 forecast, created = (

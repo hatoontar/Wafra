@@ -1,10 +1,10 @@
 """
-Final 2026 Forecasting Code for Dataset 2 (Crop Requests)
+Final Annual Forecasting Code for Dataset 2 (Crop Requests)
 ========================================================
 
 Purpose
 -------
-This script generates one final 2026 forecast for each crop in
+This script generates one final annual forecast for each crop in
 crop_requests_grouped.csv.
 
 It uses:
@@ -14,7 +14,7 @@ It uses:
        The selected model's crop-specific expanding-window RMSE.
 
 The selected model is fitted again using ALL available observations through
-2025. This is the final model fit for forecasting 2026; it is not a repeat
+the latest historical year. This is the final model fit for the next year; it is not a repeat
 of the expanding-window evaluation.
 
 Input files (created by the evaluation script):
@@ -27,12 +27,12 @@ Input dataset:
     columns: crop, year, requests
 
 Output:
-    backend/forecasting/future_crop_requests_2026/
-        future_crop_requests_2026.csv
+    backend/forecasting/future_crop_requests_{year}/
+        future_crop_requests_{year}.csv
         future_crop_requests_clipping_log.csv
 
 Professor's crop-forecast requirements implemented:
-    - Forecast year: 2026 (one year ahead from 2025).
+    - Forecast year: one year after the latest historical year.
     - Crop-specific RMSE from the selected model's expanding-window test errors.
     - Prediction interval: forecast +/- 1.28 * crop-specific RMSE.
     - Lower bound clipped at zero.
@@ -40,7 +40,7 @@ Professor's crop-forecast requirements implemented:
     - PredictionHorizon = 365.
     - Values are requests, NOT tons or kilograms.
     - Tuned ARIMA's final order is selected using historical validation only,
-      then refitted using all observations through 2025.
+      then refitted using all observations through the latest historical year.
     - Negative forecasts are clipped to zero and logged.
 
 This script does not connect to or modify the database. It does not create
@@ -75,11 +75,11 @@ SELECTED_MODEL_PATH = EVALUATION_DIR / "selected_model_by_crop.csv"
 SELECTED_RMSE_PATH = EVALUATION_DIR / "selected_model_rmse_by_crop.csv"
 
 # Final forecasts are saved separately from evaluation results.
-OUTPUT_DIR = HERE / "future_crop_requests_2026"
-CHARTS_DIR = OUTPUT_DIR / "charts"
+OUTPUT_DIR = None
+CHARTS_DIR = None
 
-FORECAST_YEAR = 2026
-LAST_HISTORICAL_YEAR = 2025
+FORECAST_YEAR = None
+LAST_HISTORICAL_YEAR = None
 
 MIN_TRAIN_YEARS = 4
 N_LAGS = 3
@@ -158,6 +158,10 @@ def load_crop_data():
             + duplicated.sort_values(["crop", "year"]).to_string(index=False)
         )
 
+    if df.empty:
+        raise ValueError("The historical dataset is empty.")
+
+    latest_year = int(df["year"].max())
     crop_series = {}
 
     for crop in sorted(df["crop"].unique()):
@@ -171,11 +175,11 @@ def load_crop_data():
                 f"Non-consecutive years for crop {crop!r}: {years}"
             )
 
-        if years[-1] != LAST_HISTORICAL_YEAR:
+        if years[-1] != latest_year:
             raise ValueError(
                 f"{crop!r} has data through {years[-1]}, not "
-                f"{LAST_HISTORICAL_YEAR}. A 2026 forecast must be one year "
-                "ahead; check the missing 2025 record before forecasting."
+                f"{latest_year}. A {latest_year + 1} forecast must be one year "
+                f"ahead; check the missing {latest_year} record before forecasting."
             )
 
         if len(crop_data) < MIN_TRAIN_YEARS:
@@ -475,7 +479,7 @@ def tune_final_arima_order(history, crop, clipping_rows):
     Select Tuned ARIMA's final order using the last two historical years
     as chronological one-step-ahead validation observations.
 
-    The 2026 forecast year is not used during order selection.
+    The future forecast year is not used during order selection.
     Each candidate is fitted on the earlier history, predicts the next
     historical year, then incorporates that year's actual value before
     predicting the final historical validation year.
@@ -566,15 +570,15 @@ def generate_crop_forecast(
     rmse_info,
     clipping_rows
 ):
-    """Fit the selected model on all history and forecast 2026."""
+    """Fit the selected model on all history and forecast the next year."""
 
     history = series.to_numpy(dtype=float)
     history_years = series.index.to_numpy(dtype=int)
 
     if int(history_years[-1]) != LAST_HISTORICAL_YEAR:
         raise ValueError(
-            f"{crop!r} does not have a 2025 observation. "
-            "A one-year-ahead 2026 forecast cannot be generated."
+            f"{crop!r} does not have a {LAST_HISTORICAL_YEAR} observation. "
+            f"A one-year-ahead {FORECAST_YEAR} forecast cannot be generated."
         )
 
     selected_order = ""
@@ -614,7 +618,7 @@ def generate_crop_forecast(
 
             selected_order = str(order)
 
-            # Refit the chosen order using ALL observations through 2025.
+            # Refit the chosen order using ALL observations through the latest historical year.
             raw_prediction = arima_forecast(
                 history,
                 order=order
@@ -629,7 +633,7 @@ def generate_crop_forecast(
             crop=crop,
             forecast_year=FORECAST_YEAR,
             model_name=selected_model,
-            stage="final_2026_forecast",
+            stage=f"final_{FORECAST_YEAR}_forecast",
             arima_order=selected_order,
         )
 
@@ -679,7 +683,7 @@ def generate_crop_forecast(
 # ============================================================
 
 def create_forecast_charts(crop_series, forecasts_df):
-    """Save one UI-style bar chart comparing 2026 forecasts for all crops."""
+    """Save one UI-style bar chart comparing annual forecasts for all crops."""
 
     import matplotlib
     matplotlib.use("Agg")
@@ -738,7 +742,7 @@ def create_forecast_charts(crop_series, forecasts_df):
     )
 
     ax.set_title(
-        "2026 Forecasted Crop Requests",
+        f"{FORECAST_YEAR} Forecasted Crop Requests",
         fontsize=15,
         fontweight="bold",
         color="#182230",
@@ -774,6 +778,13 @@ def create_forecast_charts(crop_series, forecasts_df):
 # ============================================================
 
 def main():
+    global LAST_HISTORICAL_YEAR, FORECAST_YEAR, OUTPUT_DIR, CHARTS_DIR
+
+    crop_series = load_crop_data()
+    LAST_HISTORICAL_YEAR = max(int(series.index[-1]) for series in crop_series.values())
+    FORECAST_YEAR = LAST_HISTORICAL_YEAR + 1
+    OUTPUT_DIR = HERE / f"future_crop_requests_{FORECAST_YEAR}"
+    CHARTS_DIR = OUTPUT_DIR / "charts"
 
     OUTPUT_DIR.mkdir(
         parents=True,
@@ -781,7 +792,7 @@ def main():
     )
 
     print("=" * 78)
-    print("DATASET 2 - FINAL 2026 CROP REQUEST FORECASTS")
+    print(f"DATASET 2 - FINAL {FORECAST_YEAR} CROP REQUEST FORECASTS")
     print("=" * 78)
     print(f"Input dataset: {DATA_PATH}")
     print(f"Evaluation results: {EVALUATION_DIR}")
@@ -792,7 +803,6 @@ def main():
     print(f"Prediction horizon: {PREDICTION_HORIZON} days")
     print("=" * 78)
 
-    crop_series = load_crop_data()
     crop_names = list(crop_series.keys())
 
     selected_models = load_model_selection(crop_names)
@@ -824,7 +834,7 @@ def main():
         forecast_rows.append(result)
 
         print(
-            f"2026 predicted requests: "
+            f"{FORECAST_YEAR} predicted requests: "
             f"{result['PredictedRequests']:.2f}"
         )
         print(
@@ -854,7 +864,7 @@ def main():
         ]
     )
 
-    forecasts_path = OUTPUT_DIR / "future_crop_requests_2026.csv"
+    forecasts_path = OUTPUT_DIR / f"future_crop_requests_{FORECAST_YEAR}.csv"
     clipping_path = OUTPUT_DIR / "future_crop_requests_clipping_log.csv"
 
     forecasts_df.to_csv(
@@ -872,7 +882,7 @@ def main():
     create_forecast_charts(crop_series, forecasts_df)
 
     print("\n" + "=" * 78)
-    print("FINAL 2026 FORECASTS")
+    print(f"FINAL {FORECAST_YEAR} FORECASTS")
     print("=" * 78)
 
     display_columns = [
@@ -895,7 +905,7 @@ def main():
     print(f"- {forecasts_path}")
     print(f"- {clipping_path}")
     print(f"- Forecast bar chart (all crops): {CHARTS_DIR / 'future_forecast_all_crops.png'}")
-    print("\nFINAL 2026 CROP FORECASTING COMPLETED")
+    print(f"\nFINAL {FORECAST_YEAR} CROP FORECASTING COMPLETED")
     print("=" * 78)
 
 
