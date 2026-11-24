@@ -293,10 +293,31 @@ def category_forecasts(request):
             "unit": "tons",
         })
 
+    # Calculate the average price of available market listings (SAR/kg)
+    average_price = None
+
+    if category != "Feed":
+        produce_categories = (
+            ["Vegetables", "Leafy Greens"]
+            if category == "Vegetables"
+            else [category]
+        )
+
+        average_price = Produce.objects.filter(
+            category__in=produce_categories,
+            availability="Ready",
+            price__gt=0,
+        ).aggregate(average_price=Avg("price"))["average_price"]
+
+        if average_price is not None:
+            average_price = round(float(average_price), 2)
+
     return JsonResponse({
         "category": category,
         "historical_cutoff": cutoff.strftime("%Y-%m"),
         "forecast_duration_months": months,
         "unit": "tons",
         "forecasts": results,
+        "average_price": average_price,
+        "price_unit": "ريال / كجم",
     })
