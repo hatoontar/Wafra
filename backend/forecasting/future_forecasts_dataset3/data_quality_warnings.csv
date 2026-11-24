@@ -1,0 +1,5 @@
+﻿category,category_en,month,quantity,category_median,ratio_to_median,warning
+الاعلاف,Feed,2022-09,5182.0,43173.0,0.12002872165473792,far below the median: possible incomplete month
+فاكهه,Fruits,2022-09,720.0,2394.5,0.3006890791396951,far below the median: possible incomplete month
+التمور,Dates,2022-09,1866.2,10572.8,0.1765095338983051,far below the median: possible incomplete month
+الخضراوات,Vegetables,2022-09,10198.61,54630.6,0.18668310434079072,far below the median: possible incomplete month
