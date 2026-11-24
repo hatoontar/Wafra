@@ -1,7 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import {
+    Keyboard,
+    KeyboardAvoidingView,
     Modal,
+    Platform,
     Pressable,
     StyleSheet,
     Text,
@@ -46,8 +49,10 @@ export default function EditProduceModal({
   // Pre-fill the form whenever a different produce item is opened
   useEffect(() => {
     if (produce) {
-      setPrice(String(produce.pricePerKg));
-      setQuantity(String(produce.quantityKg));
+      // A saved 0 means "not set": leave the field empty (the hint shows) so the
+      // farmer does not have to delete the 0 first.
+      setPrice(produce.pricePerKg > 0 ? String(produce.pricePerKg) : '');
+      setQuantity(produce.quantityKg > 0 ? String(produce.quantityKg) : '');
       setAvailability(produce.available ? 'جاهز' : 'غير جاهز');
     }
   }, [produce]);
@@ -71,7 +76,10 @@ export default function EditProduceModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade">
-      <View style={styles.overlay}>
+      <KeyboardAvoidingView
+        style={styles.overlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <View style={styles.card}>
           {/* Header */}
           <View style={styles.header}>
@@ -85,7 +93,9 @@ export default function EditProduceModal({
             </Pressable>
           </View>
 
-          <View style={styles.body}>
+          {/* Tapping the empty part of the form closes the keyboard (the number
+              keyboard on iPhone has no Done key). */}
+          <Pressable style={styles.body} onPress={Keyboard.dismiss}>
             {/* Price */}
             <Text style={styles.label}>السعر</Text>
             <TextInput
@@ -147,9 +157,9 @@ export default function EditProduceModal({
                 <Text style={styles.cancelButtonText}>إلغاء</Text>
               </Pressable>
             </View>
-          </View>
+          </Pressable>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

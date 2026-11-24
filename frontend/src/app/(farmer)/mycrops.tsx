@@ -35,6 +35,8 @@ export default function MyCropsScreen() {
   const [editingProduce, setEditingProduce] = useState<Produce | null>(null);
   const [cropCareFor, setCropCareFor] = useState<Produce | null>(null);
   const [deletingProduce, setDeletingProduce] = useState<Produce | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   useEffect(() => {
   const loadProduce = async () => {
     try {
@@ -74,34 +76,25 @@ export default function MyCropsScreen() {
 
   // with this:
 const handleDelete = (item: Produce) => {
+  setDeleteError('');
   setDeletingProduce(item);
 };
 
 const handleConfirmDelete = async () => {
-  if (!deletingProduce) return;
+  if (!deletingProduce || deleteBusy) return;
 
+  setDeleteBusy(true);
+  setDeleteError('');
   try {
-    const email = getCachedUser()?.email ?? null;
-
-    if (!email) {
-      Alert.alert('Error', 'No logged-in account was found');
-      return;
-    }
-
     await deleteFarmerProduce(deletingProduce.id);
 
-    setProduce((prev) =>
-      prev.filter((p) => p.id !== deletingProduce.id)
-    );
-
+    setProduce((prev) => prev.filter((p) => p.id !== deletingProduce.id));
     setDeletingProduce(null);
-
-    Alert.alert('Success', 'Crop deleted successfully');
   } catch (error) {
-    Alert.alert(
-      'Error',
-      error instanceof Error ? error.message : 'Failed to delete crop'
-    );
+    // Show the problem inside the popup (an alert on top of a popup can fail on iPhone).
+    setDeleteError(error instanceof Error ? error.message : 'تعذر حذف المحصول');
+  } finally {
+    setDeleteBusy(false);
   }
 };
 const handleEdit = (item: Produce) => {
@@ -149,7 +142,6 @@ const handleSubmitEditProduce = async (
     setProduce(mappedProduce);
     setEditingProduce(null);
 
-    Alert.alert('Success', 'Crop updated successfully');
   } catch (error) {
     Alert.alert(
       'Error',
@@ -167,57 +159,46 @@ const handleCropCare = (item: Produce) => {
     setIsAddModalVisible(true);
   };
 
-  const handleSubmitNewProduce = async (data: NewProduceInput) => {
-  try {
-    const email = getCachedUser()?.email ?? null;
+  // Returns an error message for the popup to show, or nothing when the crop was
+  // added (then the popup closes by itself and the new crop appears in the list).
+  const handleSubmitNewProduce = async (
+    data: NewProduceInput
+  ): Promise<string | undefined> => {
+    if (!data.category) return 'تصنيف المحصول غير صحيح';
 
-    if (!email) {
-      Alert.alert('Error', 'No logged-in account was found');
-      return;
+    try {
+      await addFarmerProduce({
+        produce_name: data.cropName,
+        price: Number(data.price) || 0,
+        quantity: parseInt(data.quantity, 10) || 0,
+        availability: data.available ? 'Ready' : 'Not Ready',
+        category: data.category as
+          | 'Vegetables'
+          | 'Fruits'
+          | 'Dates'
+          | 'Leafy Greens'
+          | 'Grains and Legumes',
+      });
+
+      const response = await getFarmerProduce();
+
+      const mappedProduce: Produce[] = response.produces.map((item) => ({
+        id: item.produce_id,
+        name: item.produce_name,
+        pricePerKg: item.price,
+        quantityKg: item.quantity,
+        available: item.availability === 'Ready',
+        iconColor: '#16A34A',
+        iconBg: '#E8FBF0',
+      }));
+
+      setProduce(mappedProduce);
+      setIsAddModalVisible(false);
+      return undefined;
+    } catch (error) {
+      return error instanceof Error ? error.message : 'تعذر إضافة المحصول';
     }
-
-    if (!data.category) {
-      Alert.alert('Error', 'Invalid crop category');
-      return;
-    }
-
-    await addFarmerProduce({
-      produce_name: data.cropName,
-      price: Number(data.price) || 0,
-      quantity: parseInt(data.quantity, 10) || 0,
-      availability: data.available ? 'Ready' : 'Not Ready',
-      category: data.category as
-        | 'Vegetables'
-        | 'Fruits'
-        | 'Dates'
-        | 'Leafy Greens'
-        | 'Grains and Legumes'
-        | 'Fodder',
-    });
-
-    const response = await getFarmerProduce();
-
-    const mappedProduce: Produce[] = response.produces.map((item) => ({
-      id: item.produce_id,
-      name: item.produce_name,
-      pricePerKg: item.price,
-      quantityKg: item.quantity,
-      available: item.availability === 'Ready',
-      iconColor: '#16A34A',
-      iconBg: '#E8FBF0',
-    }));
-
-    setProduce(mappedProduce);
-    setIsAddModalVisible(false);
-
-    Alert.alert('Success', 'Crop added successfully');
-  } catch (error) {
-    Alert.alert(
-      'Error',
-      error instanceof Error ? error.message : 'Failed to add crop'
-    );
-  }
-};
+  };
 
 
   return (
@@ -317,6 +298,8 @@ const handleCropCare = (item: Produce) => {
         itemName={deletingProduce?.name ?? ''}
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeletingProduce(null)}
+        deleting={deleteBusy}
+        errorMessage={deleteError}
         />
     </>
   );
