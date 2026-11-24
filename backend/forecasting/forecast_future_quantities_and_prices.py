@@ -86,6 +86,11 @@ from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
 from xgboost import XGBRegressor
 
+if __package__:
+    from .category_catalog import CATEGORY_CATALOG
+else:
+    from category_catalog import CATEGORY_CATALOG
+
 
 # ============================================================
 # 1. SETTINGS
@@ -133,19 +138,19 @@ XGB_PARAMS = {
 # matched to the file with the same alias rule as the evaluation script.
 SELECTED = {
     "Feed": {
-        "aliases": ["feed", "اعلاف", "الأعلاف", "الاعلاف"],
+        "aliases": CATEGORY_CATALOG["Feed"]["aliases"],
         "model": "Holt", "strategy": "expanding",
     },
     "Fruits": {
-        "aliases": ["fruits", "فاكهة", "فاكهه", "فواكه"],
+        "aliases": CATEGORY_CATALOG["Fruits"]["aliases"],
         "model": "XGBoost", "strategy": "expanding",
     },
     "Dates": {
-        "aliases": ["dates", "تمور", "التمور"],
+        "aliases": CATEGORY_CATALOG["Dates"]["aliases"],
         "model": "ARIMA(1,1,1)", "strategy": "expanding",
     },
     "Vegetables": {
-        "aliases": ["vegetables", "خضروات", "الخضروات", "الخضراوات"],
+        "aliases": CATEGORY_CATALOG["Vegetables"]["aliases"],
         "model": "Tuned ARIMA", "strategy": "expanding",
     },
 }

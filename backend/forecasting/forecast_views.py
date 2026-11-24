@@ -4,7 +4,9 @@ from accounts.views import ApiError, account_from_request, endpoint
 from django.db.models import Avg, Max
 from .models import DataSet, DataRecord, DemandForecast, Produce, For
 from .crop_catalog import CROP_NAMES
-
+from .category_catalog import CATEGORY_CODES, CATEGORY_DATASETS
+from django.utils import timezone
+from datetime import date
 
 # Crop forecast settings
 TOP_CROPS_LIMIT = 4
@@ -159,3 +161,142 @@ def market_crop_forecasts(request):
     forecasts = get_eligible_crop_forecasts(forecast_year)
 
     return crop_forecast_response(forecasts, forecast_year)
+
+# GET /api/forecasting/categories
+@endpoint("GET", scope="forecasting")
+def category_forecasts(request):
+    require_farmer(request)
+
+    category = request.GET.get("category", "").strip()
+    months = request.GET.get("months", "3")
+
+    # Validate the selected category
+    if category not in CATEGORY_CODES:
+        raise ApiError(
+            400,
+            "INVALID_CATEGORY",
+            "فئة المحصول غير صالحة",
+        )
+
+    # Validate the selected forecast duration
+    if months not in ("1", "2", "3"):
+        raise ApiError(
+            400,
+            "INVALID_DURATION",
+            "مدة التوقع يجب أن تكون من شهر إلى ثلاثة أشهر",
+        )
+
+    months = int(months)
+    dataset_id = CATEGORY_DATASETS[category]
+    category_code = CATEGORY_CODES[category]
+
+    # Retrieve the historical category dataset
+    dataset = DataSet.objects.filter(
+        dataset_id=dataset_id,
+        type="Demand",
+        frequency="Monthly",
+    ).first()
+
+    if dataset is None or dataset.end_date is None:
+        raise ApiError(
+            404,
+            "DATASET_NOT_FOUND",
+            "لا تتوفر بيانات تاريخية لهذه الفئة",
+        )
+
+    # Identify the latest historical observation
+    latest_record = DataRecord.objects.filter(
+        dataset_id=dataset_id,
+    ).aggregate(
+        latest_date=Max("record_date")
+    )["latest_date"]
+
+    if latest_record is None:
+        raise ApiError(
+            404,
+            "DATASET_NOT_FOUND",
+            "لا تتوفر بيانات تاريخية لهذه الفئة",
+        )
+
+    cutoff = timezone.localtime(latest_record).date()
+    dataset_end = timezone.localtime(dataset.end_date).date()
+
+    if (cutoff.year, cutoff.month) != (
+        dataset_end.year, dataset_end.month
+    ):
+        raise ApiError(
+            409,
+            "DATASET_CUTOFF_MISMATCH",
+            "البيانات التاريخية غير متطابقة",
+        )
+
+    # Determine the months immediately after the historical cutoff
+    expected_forecasts = []
+
+    for step in range(1, months + 1):
+        month_index = cutoff.year * 12 + cutoff.month - 1 + step
+
+        forecast_month = date(
+            month_index // 12,
+            month_index % 12 + 1,
+            1,
+        )
+
+        forecast_id = (
+            category_code + forecast_month.strftime("%y%m")
+        )
+
+        expected_forecasts.append(
+            (forecast_id, forecast_month, step * 30)
+        )
+
+    # Retrieve the corresponding forecasts from the database
+    forecast_ids = [
+        item[0] for item in expected_forecasts
+    ]
+
+    forecasts = {
+        forecast.forecast_id: forecast
+        for forecast in DemandForecast.objects.filter(
+            forecast_id__in=forecast_ids,
+        )
+    }
+
+    results = []
+
+    for forecast_id, forecast_month, horizon in expected_forecasts:
+        forecast = forecasts.get(forecast_id)
+
+        if (
+            forecast is None
+            or forecast.prediction_horizon != horizon
+            or timezone.localtime(forecast.forecast_date).date()
+            != forecast_month
+        ):
+            raise ApiError(
+                404,
+                "FORECAST_NOT_AVAILABLE",
+                "لا تتوفر توقعات الطلب للفترة المحددة",
+            )
+
+        # Convert stored kilograms to tons for frontend display
+        results.append({
+            "forecast_id": forecast.forecast_id,
+            "forecast_month": forecast_month.strftime("%Y-%m"),
+            "expected_demand_tons": (
+                float(forecast.expected_demand_kg) / 1000
+            ),
+            "lower_bound": forecast.lower_bound / 1000,
+            "upper_bound": forecast.upper_bound / 1000,
+            "confidence_level": float(forecast.confidence_level),
+            "prediction_horizon": forecast.prediction_horizon,
+            "unit": "tons",
+        })
+
+    return JsonResponse({
+        "category": category,
+        "historical_cutoff": cutoff.strftime("%Y-%m"),
+        "forecast_duration_months": months,
+        "unit": "tons",
+        "forecasts": results,
+    })
