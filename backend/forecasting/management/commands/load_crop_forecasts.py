@@ -8,6 +8,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from forecasting.forecast_links import link_forecast_to_produce
 from forecasting.models import DemandForecast, DataSet
 from .load_crop_requests import CROP_DATASETS
 
@@ -252,6 +253,8 @@ class Command(BaseCommand):
                     )
 
                     updated_count += 1
+
+                link_forecast_to_produce(forecast)
 
                 self.stdout.write(
                     f"Loaded {crop}: {forecast_id} - "

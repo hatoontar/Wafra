@@ -8,6 +8,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from forecasting.forecast_links import link_forecast_to_produce
 from forecasting.models import DemandForecast
 
 
@@ -96,6 +97,8 @@ class Command(BaseCommand):
                     DemandForecast.objects.filter(
                         forecast_id=forecast_id
                     ).update(generated_at=timezone.now())
+
+                link_forecast_to_produce(forecast)
 
         self.stdout.write(
             self.style.SUCCESS(

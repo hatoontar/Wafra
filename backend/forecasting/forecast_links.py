@@ -1,7 +1,6 @@
 import re
 
-from .models import DemandForecast, For
-
+from .models import DemandForecast, For, Produce
 
 # Produce categories mapped to category forecast codes
 CATEGORY_CODES = {
@@ -98,5 +97,33 @@ def link_produce_to_forecasts(produce):
 
         if created:
             created_count += 1
+
+    return created_count
+
+def link_forecast_to_produce(forecast):
+    """Link a forecast to all matching existing produce items."""
+    forecast_id = forecast.forecast_id
+    created_count = 0
+
+    for produce in Produce.objects.all():
+        category_code = CATEGORY_CODES.get(produce.category)
+        crop_code = CROP_CODES.get(produce.produce_name.strip())
+
+        category_match = category_code and re.fullmatch(
+            rf"{category_code}\d{{4}}", forecast_id
+        )
+
+        crop_match = crop_code and re.fullmatch(
+            rf"{crop_code}\d{{2}}", forecast_id
+        )
+
+        if category_match or crop_match:
+            _, created = For.objects.get_or_create(
+                produce_id=produce.produce_id,
+                forecast_id=forecast_id,
+            )
+
+            if created:
+                created_count += 1
 
     return created_count
