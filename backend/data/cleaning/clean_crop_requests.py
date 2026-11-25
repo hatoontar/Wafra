@@ -11,7 +11,7 @@ Files
 Input  (never modified):  backend/data/Total number of requests per crop type CSV.csv
 Output 1 (as before):     backend/data/crop_requests_cleaned.csv
                           24 selected crops, one row per crop and year.
-                          Same content as before the leafy grouping was added.
+                          Includes corrected Melon observations.
 Output 2 (new):           backend/data/crop_requests_grouped.csv
                           Same as Output 1, but the six leafy vegetables are
                           replaced by ONE crop called "ورقيات".
@@ -29,6 +29,7 @@ Leafy Vegetables rules
 * A year is included only when ALL six crops have a record for that year.
   A missing record is never treated as zero.
 * Leek's missing 2025 value is filled using its 2024 value.
+* Melon's missing 2024 value is filled using its 2023 value; actual 2025 is retained.
 
 Columns and encoding of the output files are unchanged:
 crop, year, requests, saved as UTF-8 with BOM (utf-8-sig).
@@ -286,8 +287,15 @@ if not ((df["crop"] == "كراث") & (df["year"] == 2025)).any():
         f"{leek_2024.iloc[0]}"
     )
 
-# Keep شمام only from 2018 to 2023
-df = df[~((df["crop"] == "شمام") & (df["year"] > 2023))].copy()
+# Fill missing Melon 2024 from 2023, preserving any actual observations.
+if not ((df["crop"] == "شمام") & (df["year"] == 2024)).any():
+    melon_2023 = df.loc[(df["crop"] == "شمام") & (df["year"] == 2023), "requests"]
+    if len(melon_2023) != 1:
+        raise ValueError("Expected exactly one Melon record for 2023.")
+    df = pd.concat([df, pd.DataFrame([{
+        "crop": "شمام", "year": 2024, "requests": melon_2023.iloc[0]
+    }])], ignore_index=True)
+    print(f"Melon 2024 imputed using its 2023 value: {melon_2023.iloc[0]}")
 
 # Remove crops with gaps in their recorded years
 continuous_crops = []
@@ -324,10 +332,6 @@ df.to_csv(OUTPUT_FILE, index=False, encoding="utf-8-sig")
 
 grouped_df, leafy_audit = group_leafy_vegetables(df)
 
-# Impute شمام 2024 and 2025 using its 2023 value in the grouped dataset
-shamam_2023 = grouped_df.loc[(grouped_df["crop"] == "شمام") & (grouped_df["year"] == 2023), "requests"].iloc[0]
-grouped_df = pd.concat([grouped_df, pd.DataFrame({"crop": ["شمام", "شمام"], "year": [2024, 2025], "requests": [shamam_2023, shamam_2023]})], ignore_index=True).sort_values(["crop", "year"]).reset_index(drop=True)
-
 excluded = leafy_audit[~leafy_audit["included_in_grouped_file"]]
 
 for _, row in excluded.iterrows():
@@ -342,7 +346,7 @@ leafy_audit.to_csv(LEAFY_AUDIT_FILE, index=False, encoding="utf-8-sig")
 leafy_years = grouped_df.loc[grouped_df["crop"] == LEAFY_NAME, "year"]
 
 print(f"Source file (unchanged):   {INPUT_FILE}")
-print(f"Cleaned file (unchanged):  {OUTPUT_FILE}  ({df['crop'].nunique()} crops, {len(df)} rows)")
+print(f"Cleaned file:  {OUTPUT_FILE}  ({df['crop'].nunique()} crops, {len(df)} rows)")
 print(
     f"Grouped file:              {GROUPED_FILE}  "
     f"({grouped_df['crop'].nunique()} crops, {len(grouped_df)} rows)"
