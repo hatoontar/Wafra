@@ -1,0 +1,17 @@
+﻿evaluation_strategy,category,forecast_date,selected_order,fallback_used,interpretation
+fixed_window,الاعلاف,2024-02-01,"(1, 0, 0)",False,Standard ARIMA order.
+fixed_window,الاعلاف,2024-03-01,"(1, 0, 0)",False,Standard ARIMA order.
+fixed_window,الاعلاف,2024-04-01,"(1, 0, 0)",False,Standard ARIMA order.
+fixed_window,الاعلاف,2024-05-01,"(1, 0, 0)",False,Standard ARIMA order.
+fixed_window,التمور,2024-02-01,"(0, 0, 0)",False,"Mean/constant-type model (default constant, no differencing): NOT Naive."
+fixed_window,التمور,2024-03-01,"(0, 0, 0)",False,"Mean/constant-type model (default constant, no differencing): NOT Naive."
+fixed_window,التمور,2024-04-01,"(0, 0, 0)",False,"Mean/constant-type model (default constant, no differencing): NOT Naive."
+fixed_window,التمور,2024-05-01,"(0, 0, 0)",False,"Mean/constant-type model (default constant, no differencing): NOT Naive."
+fixed_window,الخضراوات,2024-02-01,"(1, 0, 0)",False,Standard ARIMA order.
+fixed_window,الخضراوات,2024-03-01,"(1, 0, 0)",False,Standard ARIMA order.
+fixed_window,الخضراوات,2024-04-01,"(1, 0, 0)",False,Standard ARIMA order.
+fixed_window,الخضراوات,2024-05-01,"(1, 0, 0)",False,Standard ARIMA order.
+fixed_window,فاكهه,2024-02-01,"(0, 1, 1)",False,Standard ARIMA order.
+fixed_window,فاكهه,2024-03-01,"(0, 1, 1)",False,Standard ARIMA order.
+fixed_window,فاكهه,2024-04-01,"(0, 1, 1)",False,Standard ARIMA order.
+fixed_window,فاكهه,2024-05-01,"(0, 1, 1)",False,Standard ARIMA order.

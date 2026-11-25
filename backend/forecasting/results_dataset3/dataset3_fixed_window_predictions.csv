@@ -1,0 +1,81 @@
+﻿evaluation_strategy,category,date,model,actual,predicted,naive_fallback_used,is_imputed
+fixed_window,الاعلاف,2024-02-01,Naive,47063.0,53083.0,False,False
+fixed_window,الاعلاف,2024-03-01,Naive,46476.0,53083.0,False,False
+fixed_window,الاعلاف,2024-04-01,Naive,28256.0,53083.0,False,False
+fixed_window,الاعلاف,2024-05-01,Naive,7646.0,53083.0,False,False
+fixed_window,الاعلاف,2024-02-01,"ARIMA(1,1,1)",47063.0,53500.57659310448,False,False
+fixed_window,الاعلاف,2024-03-01,"ARIMA(1,1,1)",46476.0,53917.7973788184,False,False
+fixed_window,الاعلاف,2024-04-01,"ARIMA(1,1,1)",28256.0,54334.662660317044,False,False
+fixed_window,الاعلاف,2024-05-01,"ARIMA(1,1,1)",7646.0,54751.17274051735,False,False
+fixed_window,الاعلاف,2024-02-01,Holt,47063.0,48096.94721733806,False,False
+fixed_window,الاعلاف,2024-03-01,Holt,46476.0,48916.15839431462,False,False
+fixed_window,الاعلاف,2024-04-01,Holt,28256.0,49735.369571291165,False,False
+fixed_window,الاعلاف,2024-05-01,Holt,7646.0,50554.58074826772,False,False
+fixed_window,الاعلاف,2024-02-01,XGBoost,47063.0,44495.7265625,False,False
+fixed_window,الاعلاف,2024-03-01,XGBoost,46476.0,26706.41796875,False,False
+fixed_window,الاعلاف,2024-04-01,XGBoost,28256.0,27066.109375,False,False
+fixed_window,الاعلاف,2024-05-01,XGBoost,7646.0,38261.50390625,False,False
+fixed_window,الاعلاف,2024-02-01,Tuned ARIMA,47063.0,41585.56574769701,False,False
+fixed_window,الاعلاف,2024-03-01,Tuned ARIMA,46476.0,40468.723952527704,False,False
+fixed_window,الاعلاف,2024-04-01,Tuned ARIMA,28256.0,40360.23578307484,False,False
+fixed_window,الاعلاف,2024-05-01,Tuned ARIMA,7646.0,40349.6974212745,False,False
+fixed_window,التمور,2024-02-01,Naive,10501.6,11495.6,False,False
+fixed_window,التمور,2024-03-01,Naive,10893.6,11495.6,False,False
+fixed_window,التمور,2024-04-01,Naive,7345.3,11495.6,False,False
+fixed_window,التمور,2024-05-01,Naive,1799.2,11495.6,False,False
+fixed_window,التمور,2024-02-01,"ARIMA(1,1,1)",10501.6,9097.972846987961,False,False
+fixed_window,التمور,2024-03-01,"ARIMA(1,1,1)",10893.6,8920.83020682703,False,False
+fixed_window,التمور,2024-04-01,"ARIMA(1,1,1)",7345.3,8836.90000311218,False,False
+fixed_window,التمور,2024-05-01,"ARIMA(1,1,1)",1799.2,8797.133862733914,False,False
+fixed_window,التمور,2024-02-01,Holt,10501.6,11970.978041828925,False,False
+fixed_window,التمور,2024-03-01,Holt,10893.6,12149.471335058392,False,False
+fixed_window,التمور,2024-04-01,Holt,7345.3,12327.964628287857,False,False
+fixed_window,التمور,2024-05-01,Holt,1799.2,12506.457921517323,False,False
+fixed_window,التمور,2024-02-01,XGBoost,10501.6,11615.359375,False,False
+fixed_window,التمور,2024-03-01,XGBoost,10893.6,10659.8251953125,False,False
+fixed_window,التمور,2024-04-01,XGBoost,7345.3,10355.78515625,False,False
+fixed_window,التمور,2024-05-01,XGBoost,1799.2,10053.3486328125,False,False
+fixed_window,التمور,2024-02-01,Tuned ARIMA,10501.6,9666.080909090906,False,False
+fixed_window,التمور,2024-03-01,Tuned ARIMA,10893.6,9666.080909090906,False,False
+fixed_window,التمور,2024-04-01,Tuned ARIMA,7345.3,9666.080909090906,False,False
+fixed_window,التمور,2024-05-01,Tuned ARIMA,1799.2,9666.080909090906,False,False
+fixed_window,الخضراوات,2024-02-01,Naive,53899.61,65615.6,False,False
+fixed_window,الخضراوات,2024-03-01,Naive,48332.7,65615.6,False,False
+fixed_window,الخضراوات,2024-04-01,Naive,32579.0,65615.6,False,False
+fixed_window,الخضراوات,2024-05-01,Naive,10168.8,65615.6,False,False
+fixed_window,الخضراوات,2024-02-01,"ARIMA(1,1,1)",53899.61,65616.67956561317,False,False
+fixed_window,الخضراوات,2024-03-01,"ARIMA(1,1,1)",48332.7,65617.75912232709,False,False
+fixed_window,الخضراوات,2024-04-01,"ARIMA(1,1,1)",32579.0,65618.83867014182,False,False
+fixed_window,الخضراوات,2024-05-01,"ARIMA(1,1,1)",10168.8,65619.91820905743,False,False
+fixed_window,الخضراوات,2024-02-01,Holt,53899.61,59296.76768425385,False,False
+fixed_window,الخضراوات,2024-03-01,Holt,48332.7,60088.43432939753,False,False
+fixed_window,الخضراوات,2024-04-01,Holt,32579.0,60880.10097454122,False,False
+fixed_window,الخضراوات,2024-05-01,Holt,10168.8,61671.76761968491,False,False
+fixed_window,الخضراوات,2024-02-01,XGBoost,53899.61,56041.91796875,False,False
+fixed_window,الخضراوات,2024-03-01,XGBoost,48332.7,55352.16015625,False,False
+fixed_window,الخضراوات,2024-04-01,XGBoost,32579.0,60674.15625,False,False
+fixed_window,الخضراوات,2024-05-01,XGBoost,10168.8,62630.05078125,False,False
+fixed_window,الخضراوات,2024-02-01,Tuned ARIMA,53899.61,48433.98497019828,False,False
+fixed_window,الخضراوات,2024-03-01,Tuned ARIMA,48332.7,53396.27616124562,False,False
+fixed_window,الخضراوات,2024-04-01,Tuned ARIMA,32579.0,51963.096927393926,False,False
+fixed_window,الخضراوات,2024-05-01,Tuned ARIMA,10168.8,52377.01917364369,False,False
+fixed_window,فاكهه,2024-02-01,Naive,3317.68,4700.88,False,False
+fixed_window,فاكهه,2024-03-01,Naive,2832.1,4700.88,False,False
+fixed_window,فاكهه,2024-04-01,Naive,1708.5,4700.88,False,False
+fixed_window,فاكهه,2024-05-01,Naive,544.0,4700.88,False,False
+fixed_window,فاكهه,2024-02-01,"ARIMA(1,1,1)",3317.68,4702.499390032125,False,False
+fixed_window,فاكهه,2024-03-01,"ARIMA(1,1,1)",2832.1,4700.880008142435,False,False
+fixed_window,فاكهه,2024-04-01,"ARIMA(1,1,1)",1708.5,4702.499381889731,False,False
+fixed_window,فاكهه,2024-05-01,"ARIMA(1,1,1)",544.0,4700.880016284788,False,False
+fixed_window,فاكهه,2024-02-01,Holt,3317.68,3910.5067654798786,False,False
+fixed_window,فاكهه,2024-03-01,Holt,2832.1,3981.4446840524947,False,False
+fixed_window,فاكهه,2024-04-01,Holt,1708.5,4052.382602625111,False,False
+fixed_window,فاكهه,2024-05-01,Holt,544.0,4123.320521197727,False,False
+fixed_window,فاكهه,2024-02-01,XGBoost,3317.68,2625.785400390625,False,False
+fixed_window,فاكهه,2024-03-01,XGBoost,2832.1,2360.489013671875,False,False
+fixed_window,فاكهه,2024-04-01,XGBoost,1708.5,1707.5010986328125,False,False
+fixed_window,فاكهه,2024-05-01,XGBoost,544.0,2449.608154296875,False,False
+fixed_window,فاكهه,2024-02-01,Tuned ARIMA,3317.68,4441.100324212033,False,False
+fixed_window,فاكهه,2024-03-01,Tuned ARIMA,2832.1,4441.100324212033,False,False
+fixed_window,فاكهه,2024-04-01,Tuned ARIMA,1708.5,4441.100324212033,False,False
+fixed_window,فاكهه,2024-05-01,Tuned ARIMA,544.0,4441.100324212033,False,False
