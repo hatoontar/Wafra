@@ -392,8 +392,8 @@ def arima_multi(y, x, horizon, order=(1, 1, 1), future_flags=None):
     return mean, interval[:, 0], interval[:, 1]
 
 
-def arima_one_step(y, x, order):
-    """One-step ARIMA forecast for the Tuned ARIMA validation (is_rutab carried forward)."""
+def arima_one_step(y, x, order, validation_flag):
+    """One-step ARIMA forecast using the observed historical validation-month is_rutab."""
 
     exog_fit = exog_future = None
 
@@ -402,7 +402,7 @@ def arima_one_step(y, x, order):
         exog_fit = x.to_frame("is_rutab").astype(float)
 
         exog_future = pd.DataFrame(
-            {"is_rutab": [float(x.iloc[-1])]}, index=future_index(y, 1)
+            {"is_rutab": [float(validation_flag)]}, index=future_index(y, 1)
         )
 
     fit = ARIMA(y, exog=exog_fit, order=order).fit()
@@ -431,7 +431,7 @@ def select_arima_order(y, x):
 
             for i in range(INITIAL_VALIDATION_SIZE, len(y)):
 
-                prediction = arima_one_step(y.iloc[:i], x.iloc[:i], order)
+                prediction = arima_one_step(y.iloc[:i], x.iloc[:i], order, int(x.iloc[i]))
 
                 if not np.isfinite(prediction):
                     raise ValueError("Invalid forecast value.")
