@@ -7,6 +7,7 @@ from .crop_catalog import CROP_NAMES
 from .category_catalog import CATEGORY_CODES, CATEGORY_DATASETS
 from django.utils import timezone
 from datetime import date
+import numpy as np
 
 # Crop forecast settings
 TOP_CROPS_LIMIT = 4
@@ -293,6 +294,26 @@ def category_forecasts(request):
             "unit": "tons",
         })
 
+    # Classify average forecast demand against historical category quartiles.
+    # Historical DataRecord values and displayed forecasts are both in tons.
+    historical_values = list(
+        DataRecord.objects.filter(
+            dataset_id=dataset_id,
+        ).values_list("value", flat=True)
+    )
+
+    q1, q3 = np.percentile(historical_values, [25, 75], method="linear")
+    average_demand = sum(
+        item["expected_demand_tons"] for item in results
+    ) / len(results)
+
+    if average_demand < q1:
+        demand_level, demand_level_ar = "Low", "منخفض"
+    elif average_demand > q3:
+        demand_level, demand_level_ar = "High", "مرتفع"
+    else:
+        demand_level, demand_level_ar = "Medium", "متوسط"
+
     # Calculate the average price of available market listings (SAR/kg)
     average_price = None
 
@@ -318,6 +339,8 @@ def category_forecasts(request):
         "forecast_duration_months": months,
         "unit": "tons",
         "forecasts": results,
+        "demand_level": demand_level,
+        "demand_level_ar": demand_level_ar,
         "average_price": average_price,
         "price_unit": "ريال / كجم",
     })
