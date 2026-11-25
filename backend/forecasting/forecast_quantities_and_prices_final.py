@@ -47,6 +47,11 @@ from statsmodels.tsa.holtwinters import ExponentialSmoothing
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 from xgboost import XGBRegressor
 
+if __package__:
+    from .category_catalog import CATEGORY_CATALOG
+else:
+    from category_catalog import CATEGORY_CATALOG
+
 warnings.filterwarnings("ignore")
 
 
@@ -1358,18 +1363,10 @@ def create_dataset3_plots(
 # chosen from the expanding-window metrics (highest accuracy = lowest MAPE);
 # it is no longer hard-coded.
 SELECTED_CATEGORY_CONFIG = {
-    "Feed": {
-        "aliases": ["feed", "اعلاف", "الأعلاف", "الاعلاف"],
-    },
-    "Fruits": {
-        "aliases": ["fruits", "فاكهة", "فاكهه", "فواكه"],
-    },
-    "Dates": {
-        "aliases": ["dates", "تمور", "التمور"],
-    },
-    "Vegetables": {
-        "aliases": ["vegetables", "خضروات", "الخضروات", "الخضراوات"],
-    },
+    name: {
+        "aliases": CATEGORY_CATALOG[name]["aliases"],
+    }
+    for name in ("Feed", "Fruits", "Dates", "Vegetables")
 }
 
 CHART_CATEGORY_LABELS = {"Dates": "Dates (including Rutab)"}

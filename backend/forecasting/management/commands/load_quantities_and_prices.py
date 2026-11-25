@@ -1,4 +1,3 @@
-
 import csv
 from pathlib import Path
 from collections import defaultdict
@@ -10,37 +9,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from forecasting.models import DataSet, DataRecord
-
-
-# Dataset IDs agreed for the four categories
-CATEGORY_DATASETS = {
-    "Feed": "DS001",
-    "Dates": "DS002",
-    "Vegetables": "DS003",
-    "Fruits": "DS004",
-}
-
-# Recognize the category names used in the CSV
-CATEGORY_ALIASES = {
-    "feed": "Feed",
-    "اعلاف": "Feed",
-    "الأعلاف": "Feed",
-    "الاعلاف": "Feed",
-
-    "dates": "Dates",
-    "تمور": "Dates",
-    "التمور": "Dates",
-
-    "vegetables": "Vegetables",
-    "خضروات": "Vegetables",
-    "الخضروات": "Vegetables",
-    "الخضراوات": "Vegetables",
-
-    "fruits": "Fruits",
-    "فاكهة": "Fruits",
-    "فاكهه": "Fruits",
-    "فواكه": "Fruits",
-}
+from forecasting.category_catalog import CATEGORY_DATASETS, CATEGORY_ALIASES
 
 
 class Command(BaseCommand):
@@ -111,23 +80,41 @@ class Command(BaseCommand):
         except (ValueError, KeyError) as error:
             raise CommandError(f"Invalid CSV data: {error}")
 
-        # Verify the expected four categories and 15 months per category
-        for category in CATEGORY_DATASETS:
-            category_months = [
-                key for key in monthly_data if key[0] == category
-            ]
+        # Verify complete and consistent monthly data for all four categories
+        category_periods = {}
 
-            if len(category_months) != 15:
+        for category in CATEGORY_DATASETS:
+            category_months = sorted(
+                year * 12 + month - 1
+                for cat, year, month in monthly_data
+                if cat == category
+            )
+
+            if not category_months:
                 raise CommandError(
-                    f"{category} has {len(category_months)} monthly records; "
-                    "expected 15. No database changes were made."
+                    f"No historical records found for {category}."
                 )
 
-        if len(monthly_data) != 60:
-            raise CommandError(
-                f"Expected 60 monthly records, found {len(monthly_data)}. "
-                "No database changes were made."
+            expected_months = list(
+                range(category_months[0], category_months[-1] + 1)
             )
+
+            if category_months != expected_months:
+                raise CommandError(
+                    f"Missing monthly observations for {category}."
+                )
+
+            category_periods[category] = (
+                category_months[0],
+                category_months[-1],
+            )
+
+        if len(set(category_periods.values())) != 1:
+            raise CommandError(
+                "All four categories must cover the same historical period."
+            )
+
+        total_records = len(monthly_data)
 
         # Prepare the records in a stable order
         ordered_data = sorted(
@@ -157,7 +144,7 @@ class Command(BaseCommand):
                         "type": "Demand",
                         "start_date": min(category_dates),
                         "end_date": max(category_dates),
-                        "record_count": 15,
+                        "record_count": len(category_dates),
                         "valid": True,
                         "forecast_id": None,
                         "admin_email": admin_email,
@@ -170,7 +157,7 @@ class Command(BaseCommand):
                 dataset_id__in=list(CATEGORY_DATASETS.values())
             ).delete()
 
-            # Insert the 60 monthly records
+            # Insert the monthly historical records
             records = []
 
             for index, ((category, year, month), quantity) in enumerate(
@@ -191,6 +178,6 @@ class Command(BaseCommand):
             self.style.SUCCESS(
                 "Dataset 3 loaded successfully!\n"
                 "4 Dataset records created/updated.\n"
-                "60 monthly DataRecord records inserted."
+                f"{total_records} monthly DataRecord records inserted."
             )
         )

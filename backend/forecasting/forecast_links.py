@@ -1,56 +1,8 @@
 import re
 
 from .models import DemandForecast, For, Produce
+from .crop_catalog import CATEGORY_CODES, PRODUCE_CROP_CODES as CROP_CODES
 
-# Produce categories mapped to category forecast codes
-CATEGORY_CODES = {
-    "Vegetables": "VG",
-    "Fruits": "FR",
-    "Dates": "DT",
-    "Leafy Greens": "VG",
-}
-
-
-# Produce names mapped to crop forecast codes
-CROP_CODES = {
-    # Vegetables
-    "طماطم": "TOM",
-    "خيار": "CUC",
-    "باذنجان": "EGGPL",
-    "بطاطس": "POT",
-    "جزر": "CARROT",
-    "ثوم": "GARLIC",
-    "شمندر": "BEET",
-    "بصل أحمر": "REDON",
-    "كوسة": "ZUC",
-    "بصل أخضر": "GRNON",
-
-    # Fruits
-    "تين": "FIG",
-    "رمان": "POMEG",
-    "شمام": "MELON",
-    "ليمون أخضر": "LIME",
-    "بطيخ": "WATERM",
-
-    # Dates
-    "سكري": "DATE",
-    "خلاص": "DATE",
-    "عجوة": "DATE",
-    "صقعي": "DATE",
-    "مجدول": "DATE",
-
-    # Leafy Greens
-    "خس": "LEAF",
-    "نعناع": "LEAF",
-    "كراث": "LEAF",
-    "ملوخية": "LEAF",
-    "بقدونس": "LEAF",
-    "جرجير": "LEAF",
-
-    # Grains and Legumes
-    "ذرة": "CORN",
-    "قمح": "WHEAT",
-}
 
 
 def get_matching_forecasts(produce):

@@ -86,6 +86,11 @@ from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
 from xgboost import XGBRegressor
 
+if __package__:
+    from .category_catalog import CATEGORY_CATALOG
+else:
+    from category_catalog import CATEGORY_CATALOG
+
 
 # ============================================================
 # 1. SETTINGS
@@ -133,19 +138,19 @@ XGB_PARAMS = {
 # matched to the file with the same alias rule as the evaluation script.
 SELECTED = {
     "Feed": {
-        "aliases": ["feed", "اعلاف", "الأعلاف", "الاعلاف"],
+        "aliases": CATEGORY_CATALOG["Feed"]["aliases"],
         "model": "Holt", "strategy": "expanding",
     },
     "Fruits": {
-        "aliases": ["fruits", "فاكهة", "فاكهه", "فواكه"],
+        "aliases": CATEGORY_CATALOG["Fruits"]["aliases"],
         "model": "XGBoost", "strategy": "expanding",
     },
     "Dates": {
-        "aliases": ["dates", "تمور", "التمور"],
+        "aliases": CATEGORY_CATALOG["Dates"]["aliases"],
         "model": "ARIMA(1,1,1)", "strategy": "expanding",
     },
     "Vegetables": {
-        "aliases": ["vegetables", "خضروات", "الخضروات", "الخضراوات"],
+        "aliases": CATEGORY_CATALOG["Vegetables"]["aliases"],
         "model": "Tuned ARIMA", "strategy": "expanding",
     },
 }
@@ -387,8 +392,8 @@ def arima_multi(y, x, horizon, order=(1, 1, 1), future_flags=None):
     return mean, interval[:, 0], interval[:, 1]
 
 
-def arima_one_step(y, x, order):
-    """One-step ARIMA forecast for the Tuned ARIMA validation (is_rutab carried forward)."""
+def arima_one_step(y, x, order, validation_flag):
+    """One-step ARIMA forecast using the observed historical validation-month is_rutab."""
 
     exog_fit = exog_future = None
 
@@ -397,7 +402,7 @@ def arima_one_step(y, x, order):
         exog_fit = x.to_frame("is_rutab").astype(float)
 
         exog_future = pd.DataFrame(
-            {"is_rutab": [float(x.iloc[-1])]}, index=future_index(y, 1)
+            {"is_rutab": [float(validation_flag)]}, index=future_index(y, 1)
         )
 
     fit = ARIMA(y, exog=exog_fit, order=order).fit()
@@ -426,7 +431,7 @@ def select_arima_order(y, x):
 
             for i in range(INITIAL_VALIDATION_SIZE, len(y)):
 
-                prediction = arima_one_step(y.iloc[:i], x.iloc[:i], order)
+                prediction = arima_one_step(y.iloc[:i], x.iloc[:i], order, int(x.iloc[i]))
 
                 if not np.isfinite(prediction):
                     raise ValueError("Invalid forecast value.")

@@ -1,6 +1,8 @@
 # Central crop catalog for Wafra.
 # Single source of truth for forecasting and produce options.
 
+from .category_catalog import CATEGORY_CODES as FORECAST_CATEGORY_CODES
+
 # Format: (grouped crop name, dataset ID, forecast code)
 CROP_CATALOG = (
     ("باذنجان", "CD001", "EGGPL"),
@@ -128,8 +130,8 @@ PRODUCE_CATEGORIES = {
 # Feed is forecast-only and cannot be registered as produce.
 
 CATEGORY_CODES = {
-    "Vegetables": "VG",
-    "Fruits": "FR",
-    "Dates": "DT",
-    "Leafy Greens": "VG",
+    "Vegetables": FORECAST_CATEGORY_CODES["Vegetables"],
+    "Fruits": FORECAST_CATEGORY_CODES["Fruits"],
+    "Dates": FORECAST_CATEGORY_CODES["Dates"],
+    "Leafy Greens": FORECAST_CATEGORY_CODES["Vegetables"],
 }
