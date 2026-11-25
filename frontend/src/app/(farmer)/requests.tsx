@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
@@ -11,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { hasAgreement } from '../../services/mockAgreements';
+import FarmerHeader from '../../components/farmer/FarmerHeader';
 
 // ---- MOCK DATA (swap for real API data once backend is ready) ----
 type RequestStatus = 'pending' | 'accepted' | 'rejected';
@@ -171,10 +171,7 @@ export default function RequestsScreen() {
       contentContainerStyle={styles.listContent}
       ListHeaderComponent={
         <>
-          <LinearGradient colors={['#22C55E', '#0F4C24']} style={styles.header}>
-            <Text style={styles.headerTitle}>الطلبات</Text>
-            <Text style={styles.headerSubtitle}>إدارة طلبات المشترين</Text>
-          </LinearGradient>
+          <FarmerHeader title="الطلبات" subtitle="إدارة طلبات المشترين" />
 
           <View style={styles.tabsContainer}>
             <Pressable
@@ -328,28 +325,6 @@ const styles = StyleSheet.create({
 
   listContent: {
     paddingBottom: 30,
-  },
-
-  header: {
-    paddingTop: 60,
-    paddingHorizontal: 20,
-    paddingBottom: 30,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-  },
-
-  headerTitle: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    textAlign: 'right',
-    marginBottom: 4,
-  },
-
-  headerSubtitle: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.85)',
-    textAlign: 'right',
   },
 
   tabsContainer: {

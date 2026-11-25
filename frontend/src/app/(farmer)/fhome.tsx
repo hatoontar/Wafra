@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -11,9 +10,9 @@ import {
   Text,
   View,
 } from 'react-native';
+import FarmerHeader from '../../components/farmer/FarmerHeader';
 import WeatherCard from '../../components/farmer/WeatherCard';
 import { getCachedUser, getCurrentUser, logout } from '../../services/authApi';
-import { getUnreadCount } from '../../services/mockNotifications';
 import { useWeather } from '../../services/weatherApi';
 
 // Only the first name is shown in the greeting.
@@ -44,16 +43,8 @@ export default function FarmerHomeScreen() {
     const user = getCachedUser();
     return user ? firstNameOf(user.name) : '';
   });
-  const [notificationCount, setNotificationCount] = useState(getUnreadCount());
   // Real weather for the farmer's saved location (GET /api/weather).
   const weatherState = useWeather();
-
-  // Refresh the bell badge every time the home screen comes back into view.
-  useFocusEffect(
-    useCallback(() => {
-      setNotificationCount(getUnreadCount());
-    }, [])
-  );
 
   // An expired session sends the farmer back to the login screen.
   // Coming back to this screen (for example from Account after a location change)
@@ -98,29 +89,7 @@ export default function FarmerHomeScreen() {
         }
       >
         {/* Header */}
-              <LinearGradient
-          colors={['#1F7A3D', '#0F4C24']}
-          style={styles.header}
-        >
-          <View style={styles.headerRow}>
-            <Pressable
-              style={styles.bellWrapper}
-              onPress={() => router.push('/notifications')}
-            >
-              <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
-              {notificationCount > 0 && (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{notificationCount}</Text>
-                </View>
-              )}
-            </Pressable>
-
-            <View style={styles.greetingBlock}>
-              <Text style={styles.greeting}>🌿 مرحباً، {farmerName}</Text>
-              <Text style={styles.greetingSubtitle}>مساعدك الزراعي</Text>
-            </View>
-          </View>
-        </LinearGradient>
+        <FarmerHeader title={`🌿 مرحباً، ${farmerName}`} subtitle="مساعدك الزراعي" />
 
         <View style={styles.body}>
           {/* Stats */}
@@ -260,66 +229,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F4F7F5',
-  },
-
-  header: {
-    paddingTop: 60,
-    paddingHorizontal: 20,
-    paddingBottom: 30,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-  },
-
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-
-  greetingBlock: {
-    alignItems: 'flex-end',
-  },
-
-  bellWrapper: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  badge: {
-    position: 'absolute',
-    top: -2,
-    right: -2,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#E53E3E',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-  },
-
-  badgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-
-  greeting: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    textAlign: 'right',
-    marginBottom: 4,
-  },
-
-  greetingSubtitle: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.85)',
-    textAlign: 'right',
   },
 
   body: {
