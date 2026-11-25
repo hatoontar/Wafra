@@ -10,7 +10,7 @@ from forecasting.location_validation import (
     LOCATION_UNAVAILABLE,
     LOCATION_VALID,
 )
-from forecasting.models import Farmer, Produce
+from forecasting.models import Farmer, OrderRequest, Produce
 
 from .tests import BUYER, FARMER, ApiTestCase
 
@@ -58,14 +58,14 @@ class FarmerApiTestCase(ApiTestCase):
 
 class AccessTests(FarmerApiTestCase):
     def test_login_is_required(self):
-        for path in ('/api/farmer/profile', '/api/farmer/produce'):
+        for path in ('/api/farmer/profile', '/api/farmer/produce', '/api/farmer/stats'):
             response = self.call('GET', path)
             self.assertEqual(response.status_code, 401)
             self.assertEqual(self.error_code(response), 'UNAUTHORIZED')
 
     def test_buyers_are_refused(self):
         buyer_token = self.register(BUYER)
-        for path in ('/api/farmer/profile', '/api/farmer/produce'):
+        for path in ('/api/farmer/profile', '/api/farmer/produce', '/api/farmer/stats'):
             response = self.call('GET', path, token=buyer_token)
             self.assertEqual(response.status_code, 403)
             self.assertEqual(self.error_code(response), 'FARMERS_ONLY')
@@ -174,9 +174,10 @@ class ProduceTests(FarmerApiTestCase):
         self.assertEqual(other, [])
 
     def test_every_official_category_is_accepted_and_old_ones_are_not(self):
-        for category in ('Vegetables', 'Fruits', 'Dates', 'Leafy Greens', 'Grains and Legumes', 'Fodder'):
+        for category in ('Vegetables', 'Fruits', 'Dates', 'Leafy Greens', 'Grains and Legumes'):
             self.assertEqual(self.add_crop(category=category).status_code, 201, category)
-        for category in ('Herbs', 'Legumes', '', None, 5):
+        # Fodder was removed from the crop list, so it is refused like the old categories.
+        for category in ('Herbs', 'Legumes', 'Fodder', '', None, 5):
             response = self.add_crop(category=category)
             self.assertEqual(response.status_code, 400, category)
 
@@ -231,3 +232,45 @@ class ProduceTests(FarmerApiTestCase):
         response = self.call('DELETE', f'/api/farmer/produce?produce_id={produce_id}', token=self.token)
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Produce.objects.filter(produce_id=produce_id).exists())
+
+
+class StatsTests(FarmerApiTestCase):
+    def add_request(self, farmer_email, request_id, status='Pending'):
+        OrderRequest.objects.create(
+            request_id=request_id,
+            quantity=100,
+            status=status,
+            total_price=450,
+            buyer_email='buyer@test.com',
+            farmer_email=farmer_email,
+            produce_id='P000000001',
+        )
+
+    def test_a_new_farmer_has_zeros_and_no_rating(self):
+        data = self.call('GET', '/api/farmer/stats', token=self.token).json()
+        self.assertEqual(data, {
+            'average_rating': None,
+            'rating_count': 0,
+            'produce_count': 0,
+            'request_count': 0,
+        })
+
+    def test_counts_only_the_logged_in_farmers_data(self):
+        self.add_crop()
+        self.add_crop(produce_name='خيار')
+        self.add_crop(token=self.token_b)
+        self.add_request(FARMER['email'], 'R000000001', 'Pending')
+        self.add_request(FARMER['email'], 'R000000002', 'Rejected')
+        self.add_request(FARMER_B['email'], 'R000000003', 'Accepted')
+
+        mine = self.call('GET', '/api/farmer/stats', token=self.token).json()
+        self.assertEqual(mine['produce_count'], 2)
+        self.assertEqual(mine['request_count'], 2)
+
+        theirs = self.call('GET', '/api/farmer/stats', token=self.token_b).json()
+        self.assertEqual(theirs['produce_count'], 1)
+        self.assertEqual(theirs['request_count'], 1)
+
+    def test_other_methods_are_refused(self):
+        response = self.call('POST', '/api/farmer/stats', {}, self.token)
+        self.assertEqual(response.status_code, 405)

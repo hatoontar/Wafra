@@ -1,14 +1,39 @@
-import { SafeAreaView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import CropForecastCard from '../../components/farmer/CropForecastCard';
+import FarmerHeader from '../../components/farmer/FarmerHeader';
 
 export default function PredictionsScreen() {
   return (
-    <SafeAreaView style={styles.container}>
-      <Text style={styles.text}>التنبؤات</Text>
-    </SafeAreaView>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      <FarmerHeader title="التنبؤات" subtitle="توقعات الطلب في السوق" />
+
+      <View style={styles.body}>
+        <CropForecastCard
+          title="توقع الطلب في السوق"
+          kind="market"
+          emptyText="لا تتوفر توقعات السوق حاليًا."
+        />
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  text: { fontSize: 20, fontWeight: '600' },
+  container: {
+    flex: 1,
+    backgroundColor: '#F4F7F5',
+  },
+
+  content: {
+    paddingBottom: 130, // keeps content clear of the floating tab bar
+  },
+
+  body: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+  },
 });

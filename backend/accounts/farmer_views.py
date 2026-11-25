@@ -12,6 +12,7 @@ import math
 import uuid
 
 from django.db import IntegrityError, transaction
+from django.db.models import Avg
 from django.http import JsonResponse
 from forecasting.forecast_links import link_produce_to_forecasts
 
@@ -20,7 +21,7 @@ from forecasting.location_validation import (
     LOCATION_UNAVAILABLE,
     check_location,
 )
-from forecasting.models import Buyer, Farmer, For, Produce, Views
+from forecasting.models import Buyer, Farmer, For, OrderRequest, Produce, Rating, Views
 from forecasting.weather_responses import LOCATIONS_UNAVAILABLE
 
 from .validators import is_valid_saudi_phone, normalize_phone, phone_variants
@@ -280,3 +281,23 @@ def delete_produce(request, farmer):
         For.objects.filter(produce_id=produce.produce_id).delete()
         produce.delete()
     return JsonResponse({'message': 'تم حذف المحصول', 'produce_id': produce.produce_id})
+
+
+# ---------- /api/farmer/stats ----------
+
+@endpoint('GET', scope='farmer', limit=FARMER_RATE_LIMIT)
+def farmer_stats(request):
+    """The three numbers on the home screen: rating, crops and requests."""
+    farmer = current_farmer(request)
+
+    ratings = Rating.objects.filter(farmer_email=farmer.email)
+    average = ratings.aggregate(average=Avg('score'))['average']
+
+    return JsonResponse({
+        # None until at least one buyer has rated this farmer.
+        'average_rating': round(float(average), 1) if average is not None else None,
+        'rating_count': ratings.count(),
+        'produce_count': Produce.objects.filter(farmer_email=farmer.email).count(),
+        # Every request a buyer sent to this farmer (pending, accepted and rejected).
+        'request_count': OrderRequest.objects.filter(farmer_email=farmer.email).count(),
+    })

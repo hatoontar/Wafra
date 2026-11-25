@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import CropForecastCard from '../../components/farmer/CropForecastCard';
 import FarmerHeader from '../../components/farmer/FarmerHeader';
 import WeatherCard from '../../components/farmer/WeatherCard';
 import { getCachedUser, getCurrentUser, logout } from '../../services/authApi';
@@ -24,15 +25,6 @@ const stats = {
   produceCount: 12,
   requestCount: 47,
 };
-
-const forecastData = [
-  { label: 'طماطم', value: 7, color: '#F5A623' },
-  { label: 'بطاطس', value: 14, color: '#22C55E' },
-  { label: 'بصل', value: 3, color: '#C0392B' },
-  { label: 'خيار', value: 11, color: '#15803D' },
-];
-const chartMax = 25;
-const yAxisTicks = [25, 14, 7, 0];
 
 // ---------------------------------------------------------------
 
@@ -119,46 +111,12 @@ export default function FarmerHomeScreen() {
             />
           </View>
 
-          {/* Forecast chart */}
-          <View style={styles.card}>
-            <View style={styles.cardHeaderRow}>
-              <View style={styles.cardIconBadge}>
-                <Ionicons name="leaf-outline" size={16} color="#00A65A" />
-              </View>
-              <Text style={styles.cardTitle}>توقعات الطلب على محاصيلك</Text>
-            </View>
-
-            <View style={styles.chartArea}>
-              <View style={styles.yAxis}>
-                {yAxisTicks.map((tick) => (
-                  <Text key={tick} style={styles.yAxisLabel}>
-                    {tick}
-                  </Text>
-                ))}
-              </View>
-
-              <View style={styles.barsArea}>
-                {forecastData.map((item) => (
-                  <View key={item.label} style={styles.barColumn}>
-                    <View style={styles.barTrack}>
-                      <View
-                        style={[
-                          styles.bar,
-                          {
-                            height: `${(item.value / chartMax) * 100}%`,
-                            backgroundColor: item.color,
-                          },
-                        ]}
-                      />
-                    </View>
-                    <Text style={styles.barLabel}>{item.label}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-
-            <Text style={styles.chartXAxisTitle}>المحصول</Text>
-          </View>
+          {/* Demand forecast for the farmer's own crops: GET /api/forecasting/my-crops */}
+          <CropForecastCard
+            title="توقعات الطلب على محاصيلك"
+            kind="my"
+            emptyText="لا توجد توقعات لمحاصيلك حاليًا. أضف محاصيلك لتظهر توقعات الطلب عليها."
+          />
 
           {/* Weather: real data from GET /api/weather */}
           <WeatherCard state={weatherState} />
@@ -281,90 +239,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: '#1F2937',
-  },
-
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: '#EDF1EF',
-  },
-
-  cardHeaderRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 16,
-  },
-
-  cardIconBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: '#E8FBF0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#1F2937',
-  },
-
-  chartArea: {
-    flexDirection: 'row',
-    height: 140,
-  },
-
-  yAxis: {
-    justifyContent: 'space-between',
-    paddingBottom: 20,
-    marginLeft: 8,
-  },
-
-  yAxisLabel: {
-    fontSize: 11,
-    color: '#94A3B8',
-  },
-
-  barsArea: {
-    flex: 1,
-    flexDirection: 'row-reverse',
-    alignItems: 'flex-end',
-    justifyContent: 'space-around',
-  },
-
-  barColumn: {
-    alignItems: 'center',
-    width: 40,
-  },
-
-  barTrack: {
-    height: 110,
-    width: 22,
-    justifyContent: 'flex-end',
-  },
-
-  bar: {
-    width: '100%',
-    borderTopLeftRadius: 6,
-    borderTopRightRadius: 6,
-  },
-
-  barLabel: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 6,
-  },
-
-  chartXAxisTitle: {
-    fontSize: 12,
-    color: '#94A3B8',
-    textAlign: 'center',
-    marginTop: 8,
   },
 
 });
