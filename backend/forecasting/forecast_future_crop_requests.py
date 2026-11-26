@@ -18,9 +18,8 @@ the latest historical year. This is the final model fit for the next year; it is
 of the expanding-window evaluation.
 
 Input files (created by the evaluation script):
-    backend/forecasting/model_comparison_dataset2_grouped/
-        selected_model_by_crop.csv
-        selected_model_rmse_by_crop.csv
+    backend/forecasting/model_comparison_dataset2_grouped/selected_model_by_crop.csv
+    backend/forecasting/application_evaluation_dataset2/selected_model_rmse_by_crop.csv
 
 Input dataset:
     backend/data/crop_requests_grouped.csv
@@ -72,7 +71,7 @@ DATA_PATH = HERE.parent / "data" / "crop_requests_grouped.csv"
 EVALUATION_DIR = HERE / "model_comparison_dataset2_grouped"
 
 SELECTED_MODEL_PATH = EVALUATION_DIR / "selected_model_by_crop.csv"
-SELECTED_RMSE_PATH = EVALUATION_DIR / "selected_model_rmse_by_crop.csv"
+SELECTED_RMSE_PATH = HERE / "application_evaluation_dataset2" / "selected_model_rmse_by_crop.csv"
 
 # Final forecasts are saved separately from evaluation results.
 OUTPUT_DIR = None
@@ -105,15 +104,16 @@ TUNED_MIN_HISTORY = 6
 # 2. LOAD AND VALIDATE INPUTS
 # ============================================================
 
-def load_crop_data():
+def load_crop_data(input_file=DATA_PATH):
+    input_file = Path(input_file)
     """Load the grouped crop dataset and validate its historical years."""
 
-    if not DATA_PATH.exists():
+    if not input_file.exists():
         raise FileNotFoundError(
-            f"Dataset not found: {DATA_PATH}"
+            f"Dataset not found: {input_file}"
         )
 
-    df = pd.read_csv(DATA_PATH, encoding="utf-8-sig")
+    df = pd.read_csv(input_file, encoding="utf-8-sig")
 
     required_columns = ["crop", "year", "requests"]
 
@@ -194,17 +194,18 @@ def load_crop_data():
     return crop_series
 
 
-def load_model_selection(crop_names):
+def load_model_selection(crop_names, selection_file=SELECTED_MODEL_PATH):
+    selection_file = Path(selection_file)
     """Load the selected model for each crop."""
 
-    if not SELECTED_MODEL_PATH.exists():
+    if not selection_file.exists():
         raise FileNotFoundError(
-            f"Selected-model file not found: {SELECTED_MODEL_PATH}\n"
+            f"Selected-model file not found: {selection_file}\n"
             "Run forecast_models_crop_requests.py first."
         )
 
     selection = pd.read_csv(
-        SELECTED_MODEL_PATH,
+        selection_file,
         encoding="utf-8-sig"
     )
 
@@ -213,7 +214,7 @@ def load_model_selection(crop_names):
     for column in required_columns:
         if column not in selection.columns:
             raise ValueError(
-                f"{SELECTED_MODEL_PATH.name} is missing column {column!r}."
+                f"{selection_file.name} is missing column {column!r}."
             )
 
     if selection["Crop"].duplicated().any():
@@ -254,17 +255,18 @@ def load_model_selection(crop_names):
     return selected
 
 
-def load_selected_rmse(crop_names, selected_models):
+def load_selected_rmse(crop_names, selected_models, rmse_file=SELECTED_RMSE_PATH):
+    rmse_file = Path(rmse_file)
     """Load the selected model's crop-specific expanding-window RMSE."""
 
-    if not SELECTED_RMSE_PATH.exists():
+    if not rmse_file.exists():
         raise FileNotFoundError(
-            f"Selected-model RMSE file not found: {SELECTED_RMSE_PATH}\n"
+            f"Selected-model RMSE file not found: {rmse_file}\n"
             "Run forecast_models_crop_requests.py first."
         )
 
     rmse_df = pd.read_csv(
-        SELECTED_RMSE_PATH,
+        rmse_file,
         encoding="utf-8-sig"
     )
 
@@ -278,7 +280,7 @@ def load_selected_rmse(crop_names, selected_models):
     for column in required_columns:
         if column not in rmse_df.columns:
             raise ValueError(
-                f"{SELECTED_RMSE_PATH.name} is missing column {column!r}."
+                f"{rmse_file.name} is missing column {column!r}."
             )
 
     if rmse_df["Crop"].duplicated().any():
@@ -777,13 +779,14 @@ def create_forecast_charts(crop_series, forecasts_df):
 # 7. MAIN
 # ============================================================
 
-def main():
+def main(input_file=DATA_PATH, selection_file=SELECTED_MODEL_PATH,
+         rmse_file=SELECTED_RMSE_PATH, output_dir=None):
     global LAST_HISTORICAL_YEAR, FORECAST_YEAR, OUTPUT_DIR, CHARTS_DIR
 
-    crop_series = load_crop_data()
+    crop_series = load_crop_data(input_file)
     LAST_HISTORICAL_YEAR = max(int(series.index[-1]) for series in crop_series.values())
     FORECAST_YEAR = LAST_HISTORICAL_YEAR + 1
-    OUTPUT_DIR = HERE / f"future_crop_requests_{FORECAST_YEAR}"
+    OUTPUT_DIR = Path(output_dir) if output_dir is not None else HERE / f"future_crop_requests_{FORECAST_YEAR}"
     CHARTS_DIR = OUTPUT_DIR / "charts"
 
     OUTPUT_DIR.mkdir(
@@ -794,8 +797,8 @@ def main():
     print("=" * 78)
     print(f"DATASET 2 - FINAL {FORECAST_YEAR} CROP REQUEST FORECASTS")
     print("=" * 78)
-    print(f"Input dataset: {DATA_PATH}")
-    print(f"Evaluation results: {EVALUATION_DIR}")
+    print(f"Input dataset: {input_file}")
+    print(f"Evaluation RMSE: {rmse_file}")
     print(f"Output folder: {OUTPUT_DIR}")
     print(f"Forecast year: {FORECAST_YEAR}")
     print(f"Confidence level: {CONFIDENCE_LEVEL:.0%}")
@@ -805,10 +808,10 @@ def main():
 
     crop_names = list(crop_series.keys())
 
-    selected_models = load_model_selection(crop_names)
+    selected_models = load_model_selection(crop_names, selection_file)
     selected_rmse = load_selected_rmse(
         crop_names,
-        selected_models
+        selected_models, rmse_file
     )
 
     forecast_rows = []
@@ -907,6 +910,9 @@ def main():
     print(f"- Forecast bar chart (all crops): {CHARTS_DIR / 'future_forecast_all_crops.png'}")
     print(f"\nFINAL {FORECAST_YEAR} CROP FORECASTING COMPLETED")
     print("=" * 78)
+
+
+    return forecasts_df
 
 
 if __name__ == "__main__":
