@@ -331,26 +331,3 @@ class Notification(models.Model):
 
     class Meta:
         db_table = 'NOTIFICATION'
-
-
-class AgriculturalSalesDataset3(models.Model):
-    region = models.CharField(max_length=100)
-    year = models.IntegerField()
-    month = models.IntegerField()
-    product = models.CharField(max_length=100)
-    product_package = models.CharField(max_length=100)
-    quantity = models.FloatField()
-    price = models.FloatField()
-
-    class Meta:
-        db_table = 'AGRICULTURALSALES_DATASET3'
-        unique_together = (
-            "region",
-            "year",
-            "month",
-            "product",
-            "product_package",
-        )
-
-    def __str__(self):
-        return f"{self.region} - {self.product} - {self.year}/{self.month:02d}"
