@@ -1,68 +1,183 @@
 import csv
+from pathlib import Path
+from collections import defaultdict
+from datetime import datetime
+from decimal import Decimal
 
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
-from forecasting.models import AgriculturalSalesDataset3
+from forecasting.models import DataSet, DataRecord
+from forecasting.category_catalog import CATEGORY_DATASETS, CATEGORY_ALIASES
 
 
 class Command(BaseCommand):
-    help = "Load the cleaned Dataset 3 CSV into the database"
+    help = "Load category-level monthly Dataset 3 demand into the database"
 
     def add_arguments(self, parser):
-        parser.add_argument("csv_path", type=str, help="Path to the CSV file")
         parser.add_argument(
-            "--clear",
-            action="store_true",
-            help="Delete all existing Dataset 3 rows before loading",
+            "--admin-email",
+            required=True,
+            help="Confirmed Admin email to associate with the datasets",
+        )
+
+        parser.add_argument(
+            "--csv-path",
+            type=str,
+            default=str(
+                Path(settings.BASE_DIR)
+                / "data"
+                / "quantities_and_prices_cleaned_for_forecasting.csv"
+            ),
+            help="Path to the cleaned Dataset 3 CSV",
         )
 
     def handle(self, *args, **options):
-        csv_path = options["csv_path"]
 
-        if options["clear"]:
-            deleted, _ = AgriculturalSalesDataset3.objects.all().delete()
-            self.stdout.write(
-                self.style.WARNING(f"Deleted {deleted} existing rows")
-            )
+        csv_path = Path(options["csv_path"])
+        admin_email = options["admin_email"].strip()
+
+        if not csv_path.exists():
+            raise CommandError(f"CSV file not found: {csv_path}")
+
+        if not admin_email:
+            raise CommandError("Admin email cannot be empty.")
+
+        # Aggregate quantity by category and month
+        monthly_data = defaultdict(float)
 
         try:
-            f = open(csv_path, encoding="utf-8-sig")
-        except FileNotFoundError:
-            raise CommandError(f"File not found: {csv_path}")
+            with open(csv_path, "r", encoding="utf-8-sig", newline="") as file:
+                reader = csv.DictReader(file)
 
-        reader = csv.DictReader(f)
-        rows = []
+                required_columns = {"year", "month", "category", "quantity"}
+                missing = required_columns - set(reader.fieldnames or [])
 
-        for row in reader:
-            try:
-                rows.append(
-                    AgriculturalSalesDataset3(
-                        region=row["المنطقة"].strip(),
-                        year=int(row["السنوات"]),
-                        month=int(row["الأشهر"]),
-                        product=row["المنتجات"].strip(),
-                        product_package=row["حزم المنتج"].strip(),
-                        quantity=float(row["حجم المنتجات"]),
-                        price=float(row["السعر بالريال"]),
+                if missing:
+                    raise CommandError(
+                        f"Missing CSV columns: {sorted(missing)}"
+                    )
+
+                for row in reader:
+                    category_name = row["category"].strip().lower()
+                    category = CATEGORY_ALIASES.get(category_name)
+
+                    if category is None:
+                        raise CommandError(
+                            f"Unrecognized category: {row['category']}"
+                        )
+
+                    year = int(row["year"])
+                    month = int(row["month"])
+                    quantity = float(row["quantity"])
+
+                    if not 1 <= month <= 12:
+                        raise CommandError(f"Invalid month: {month}")
+
+                    monthly_data[(category, year, month)] += quantity
+
+        except (ValueError, KeyError) as error:
+            raise CommandError(f"Invalid CSV data: {error}")
+
+        # Verify complete and consistent monthly data for all four categories
+        category_periods = {}
+
+        for category in CATEGORY_DATASETS:
+            category_months = sorted(
+                year * 12 + month - 1
+                for cat, year, month in monthly_data
+                if cat == category
+            )
+
+            if not category_months:
+                raise CommandError(
+                    f"No historical records found for {category}."
+                )
+
+            expected_months = list(
+                range(category_months[0], category_months[-1] + 1)
+            )
+
+            if category_months != expected_months:
+                raise CommandError(
+                    f"Missing monthly observations for {category}."
+                )
+
+            category_periods[category] = (
+                category_months[0],
+                category_months[-1],
+            )
+
+        if len(set(category_periods.values())) != 1:
+            raise CommandError(
+                "All four categories must cover the same historical period."
+            )
+
+        total_records = len(monthly_data)
+
+        # Prepare the records in a stable order
+        ordered_data = sorted(
+            monthly_data.items(),
+            key=lambda item: (
+                list(CATEGORY_DATASETS).index(item[0][0]),
+                item[0][1],
+                item[0][2],
+            ),
+        )
+
+        with transaction.atomic():
+
+            # Create or update the four Dataset records
+            for category, dataset_id in CATEGORY_DATASETS.items():
+
+                category_dates = [
+                    datetime(year, month, 1)
+                    for (cat, year, month) in monthly_data
+                    if cat == category
+                ]
+
+                DataSet.objects.update_or_create(
+                    dataset_id=dataset_id,
+                    defaults={
+                        "frequency": "Monthly",
+                        "type": "Demand",
+                        "start_date": min(category_dates),
+                        "end_date": max(category_dates),
+                        "record_count": len(category_dates),
+                        "valid": True,
+                        "forecast_id": None,
+                        "admin_email": admin_email,
+                    },
+                )
+
+            # Remove previous records belonging to these four datasets
+            # so that rerunning the command does not duplicate them.
+            DataRecord.objects.filter(
+                dataset_id__in=list(CATEGORY_DATASETS.values())
+            ).delete()
+
+            # Insert the monthly historical records
+            records = []
+
+            for index, ((category, year, month), quantity) in enumerate(
+                ordered_data, start=1
+            ):
+                records.append(
+                    DataRecord(
+                        record_id=f"DR{index:04d}",
+                        value=quantity,
+                        record_date=datetime(year, month, 1),
+                        dataset_id=CATEGORY_DATASETS[category],
                     )
                 )
-            except (ValueError, KeyError) as e:
-                self.stdout.write(
-                    self.style.WARNING(f"Skipped row {row}: {e}")
-                )
 
-        f.close()
-
-        AgriculturalSalesDataset3.objects.bulk_create(
-            rows,
-            batch_size=100,
-            ignore_conflicts=True,
-        )
+            DataRecord.objects.bulk_create(records, batch_size=100)
 
         self.stdout.write(
             self.style.SUCCESS(
-                f"Done. Loaded {len(rows)} rows into Dataset 3. "
-                f"Total rows in table: "
-                f"{AgriculturalSalesDataset3.objects.count()}"
+                "Dataset 3 loaded successfully!\n"
+                "4 Dataset records created/updated.\n"
+                f"{total_records} monthly DataRecord records inserted."
             )
         )

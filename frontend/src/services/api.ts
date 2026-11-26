@@ -93,6 +93,20 @@ export async function deleteFarmerProduce(produceId: string) {
   );
 }
 
+// ---- crop options: GET /api/crops ----
+// The list of crops a farmer may add, with each crop's category. It comes from the
+// server, so the app and the forecasting always use the same list and order.
+
+export type CropOption = {
+  produce_name: string; // Arabic crop name
+  category: string; // English category, sent back when adding the crop
+};
+
+export async function getCropOptions() {
+  const data = await apiRequest<{ crops: CropOption[] }>('/crops');
+  return data.crops;
+}
+
 // ---- profile: /api/farmer/profile ----
 
 export type ApiFarmerProfile = {
@@ -113,6 +127,7 @@ export type UpdateFarmerProfileData = {
   city?: string;
   region?: string;
   address?: string;
+  visibility?: 'Public' | 'Private';
 };
 
 export async function getFarmerProfile() {

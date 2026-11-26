@@ -13,6 +13,7 @@ import uuid
 
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
+from forecasting.forecast_links import link_produce_to_forecasts
 
 from forecasting.location_validation import (
     LOCATION_INVALID,
@@ -224,7 +225,9 @@ def list_produce(farmer):
 def add_produce(request, farmer):
     body = read_json(request)
 
-    produce = Produce.objects.create(
+    with transaction.atomic():
+    
+     produce = Produce.objects.create(
         produce_id='P' + uuid.uuid4().hex[:9],
         produce_name=text_value(body, 'produce_name', 100),
         price=number_value(body, 'price', float),
@@ -234,6 +237,8 @@ def add_produce(request, farmer):
         farmer_email=farmer.email,
         recommendation_id='',
     )
+
+    link_produce_to_forecasts(produce)
     return JsonResponse(
         {'message': 'تمت إضافة المحصول', 'produce_id': produce.produce_id}, status=201
     )

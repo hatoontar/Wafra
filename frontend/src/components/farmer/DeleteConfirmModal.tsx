@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import {
+    ActivityIndicator,
     Modal,
     Pressable,
     StyleSheet,
@@ -12,6 +13,8 @@ type DeleteConfirmModalProps = {
   itemName: string;
   onConfirm: () => void;
   onCancel: () => void;
+  deleting?: boolean; // waiting for the server
+  errorMessage?: string; // shown when the delete failed
 };
 
 export default function DeleteConfirmModal({
@@ -19,6 +22,8 @@ export default function DeleteConfirmModal({
   itemName,
   onConfirm,
   onCancel,
+  deleting = false,
+  errorMessage = '',
 }: DeleteConfirmModalProps) {
   return (
     <Modal visible={visible} transparent animationType="fade">
@@ -28,7 +33,7 @@ export default function DeleteConfirmModal({
           <View style={styles.header}>
             <Ionicons name="trash-outline" size={20} color="#FFFFFF" />
             <Text style={styles.headerTitle}>حذف المحصول</Text>
-            <Pressable onPress={onCancel}>
+            <Pressable onPress={onCancel} disabled={deleting}>
               <Ionicons name="close" size={22} color="#FFFFFF" />
             </Pressable>
           </View>
@@ -40,12 +45,25 @@ export default function DeleteConfirmModal({
             </Text>
             <Text style={styles.itemName}>{itemName}</Text>
 
+            {errorMessage !== '' && <Text style={styles.errorText}>{errorMessage}</Text>}
+
             <View style={styles.buttonsRow}>
-              <Pressable style={styles.deleteButton} onPress={onConfirm}>
-                <Text style={styles.deleteButtonText}>حذف</Text>
+              <Pressable
+                style={[styles.deleteButton, deleting && styles.deleteButtonBusy]}
+                onPress={onConfirm}
+                disabled={deleting}
+              >
+                {deleting ? (
+                  <View style={styles.busyRow}>
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <Text style={styles.deleteButtonText}>جاري الحذف...</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.deleteButtonText}>حذف</Text>
+                )}
               </Pressable>
 
-              <Pressable style={styles.cancelButton} onPress={onCancel}>
+              <Pressable style={styles.cancelButton} onPress={onCancel} disabled={deleting}>
                 <Text style={styles.cancelButtonText}>إلغاء</Text>
               </Pressable>
             </View>
@@ -57,6 +75,23 @@ export default function DeleteConfirmModal({
 }
 
 const styles = StyleSheet.create({
+  errorText: {
+    color: '#E53E3E',
+    fontSize: 13,
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+
+  deleteButtonBusy: {
+    opacity: 0.7,
+  },
+
+  busyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',

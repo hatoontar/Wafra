@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+    Alert,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -10,22 +11,84 @@ import {
     Text,
     View,
 } from 'react-native';
-import DeleteAccountModal from '../../components/farmer/DeleteAccountModal';
+import DeleteAccountModal from '../components/farmer/DeleteAccountModal';
+import {
+  deleteFarmerAccount,
+  getFarmerProfile,
+  updateFarmerProfile,
+} from '../services/api';
+import { ApiError, logout } from '../services/authApi';
 
 export default function SettingsScreen() {
   const router = useRouter();
   const [showInfoToBuyers, setShowInfoToBuyers] = useState(true);
+  // The switch stays disabled until the saved value is known, so it never shows a
+  // guess, and while a change is being saved.
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [deleteVisible, setDeleteVisible] = useState(false);
+  const deleting = useRef(false);
 
-  const handleToggleVisibility = (value: boolean) => {
-    // TODO: save the privacy setting through the API once backend is ready
-    setShowInfoToBuyers(value);
+  const messageOf = (error: unknown) =>
+    error instanceof ApiError ? error.message : 'حدث خطأ، حاول مرة أخرى';
+
+  // An expired session sends the farmer back to the login screen.
+  const backToLogin = () => {
+    logout().finally(() => router.replace('/login'));
   };
 
-    const handleConfirmDelete = () => {
-    // TODO: call delete-account API once backend is ready
-    setDeleteVisible(false);
-    router.replace('/login');
+  useEffect(() => {
+    getFarmerProfile()
+      .then((profile) => {
+        setShowInfoToBuyers(profile.visibility === 'Public');
+        setLoaded(true);
+      })
+      .catch((error) => {
+        if (error instanceof ApiError && error.code === 'UNAUTHORIZED') {
+          backToLogin();
+        } else {
+          Alert.alert('تعذر تحميل الإعدادات', messageOf(error));
+        }
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleToggleVisibility = async (value: boolean) => {
+    const previous = showInfoToBuyers;
+    setShowInfoToBuyers(value); // show the change at once, undo it if saving fails
+    setSaving(true);
+    try {
+      await updateFarmerProfile({ visibility: value ? 'Public' : 'Private' });
+    } catch (error) {
+      setShowInfoToBuyers(previous);
+      if (error instanceof ApiError && error.code === 'UNAUTHORIZED') {
+        backToLogin();
+      } else {
+        Alert.alert('تعذر حفظ الإعداد', messageOf(error));
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (deleting.current) return;
+    deleting.current = true;
+    try {
+      await deleteFarmerAccount();
+      setDeleteVisible(false);
+      await logout(); // the account is gone, forget the token
+      router.replace('/login');
+    } catch (error) {
+      setDeleteVisible(false);
+      if (error instanceof ApiError && error.code === 'UNAUTHORIZED') {
+        backToLogin();
+      } else {
+        Alert.alert('تعذر حذف الحساب', messageOf(error));
+      }
+    } finally {
+      deleting.current = false;
+    }
   };
 
   return (
@@ -75,6 +138,7 @@ export default function SettingsScreen() {
           <Switch
             value={showInfoToBuyers}
             onValueChange={handleToggleVisibility}
+            disabled={!loaded || saving}
             trackColor={{ false: '#D1D5DB', true: '#00C853' }}
             thumbColor="#FFFFFF"
             ios_backgroundColor="#D1D5DB"

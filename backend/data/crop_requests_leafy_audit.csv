@@ -1,0 +1,9 @@
+﻿year,Lettuce,Arugula,Molokhia,Parsley,Mint,Leek,n_crops_present,missing_crops,leafy_requests,included_in_grouped_file,reason
+2018,4,2,5,4,4,2,6,,21,True,all six crops present
+2019,10,7,4,10,5,4,6,,40,True,all six crops present
+2020,7,10,5,14,16,6,6,,58,True,all six crops present
+2021,8,16,10,13,14,10,6,,71,True,all six crops present
+2022,4,12,7,13,12,6,6,,54,True,all six crops present
+2023,3,9,7,14,9,4,6,,46,True,all six crops present
+2024,5,5,2,8,13,3,6,,36,True,all six crops present
+2025,2,4,4,7,9,3,6,,29,True,all six crops present

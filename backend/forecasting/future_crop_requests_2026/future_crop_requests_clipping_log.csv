@@ -1,0 +1,4 @@
+﻿crop,forecast_year,validation_year,model,stage,arima_order,original_prediction,corrected_prediction
+بطيخ,2026,2025,Tuned ARIMA candidate,final_order_validation,"(0, 1, 1)",-0.4285706359932455,0.0
+بطيخ,2026,2025,Tuned ARIMA candidate,final_order_validation,"(1, 1, 0)",-1.4208160229645732,0.0
+بطيخ,2026,2025,Tuned ARIMA candidate,final_order_validation,"(1, 1, 1)",-1.211829849337267,0.0
