@@ -53,12 +53,7 @@ Dates and is_rutab (same rules as forecast_quantities_and_prices_final.py)
 Output folder (new):
     future_forecasts_dataset3/
         future_forecasts.csv           one row per category and forecast month
-        evaluation_replication.csv     the Sep-Nov 2023 evaluation of the SELECTED
-                                       models re-run with the same functions
-                                       (expanding = one step at a time with the
-                                       actual added, fixed = 3-step from Aug 2023),
-                                       compared with results_dataset3/*.csv
-                                       when those files exist
+        Evaluation is run separately by evaluate_selected_category_models.py.
         data_quality_warnings.csv      months that look incomplete (see below)
         forecast_failures.csv          a model that fails is NOT replaced by Naive
         charts/                        history + forecasts for each category
@@ -68,7 +63,7 @@ table design is approved.
 
 Install:  pip install pandas numpy statsmodels xgboost matplotlib
 Run (from the backend folder):
-    python forecasting/generate_future_forecasts.py
+    python forecasting/forecast_future_quantities_and_prices.py
 """
 
 import itertools
@@ -105,8 +100,9 @@ DATA_CANDIDATES = [
 
 OUTPUT_DIR = HERE / "future_forecasts_dataset3"
 CHARTS_DIR = OUTPUT_DIR / "charts"
-EVALUATION_RESULTS_DIR = HERE / "results_dataset3"   # your evaluation outputs (read only)
-ROLLING_RMSE_FILE = EVALUATION_RESULTS_DIR / "dataset3_rolling_origin_horizon_metrics.csv"
+EVALUATION_RESULTS_DIR = HERE / "results_dataset3"   # original research (read only)
+APPLICATION_EVALUATION_DIR = HERE / "application_evaluation_dataset3"
+ROLLING_RMSE_FILE = APPLICATION_EVALUATION_DIR / "dataset3_rolling_origin_horizon_metrics.csv"
 
 HORIZON_MONTHS = 3         # how many months to generate after the last data month
 VALIDATED_HORIZON = 3      # the evaluation tested at most 3 months ahead
@@ -172,10 +168,10 @@ def find_data_path():
     )
 
 
-def load_monthly():
+def load_monthly(input_file=None):
     """One national total per category per month, plus the is_rutab flag."""
 
-    path = find_data_path()
+    path = find_data_path() if input_file is None else Path(input_file)
 
     print(f"Input file: {path}")
 
@@ -183,7 +179,7 @@ def load_monthly():
 
     df.columns = df.columns.astype(str).str.strip()
 
-    english = ["year", "month", "category", "quantity", "is_rutab"]
+    english = ["year", "month", "category", "quantity", "is_rutab", "is_imputed"]
 
     if not all(c in df.columns for c in english):
         raise ValueError(
@@ -192,10 +188,10 @@ def load_monthly():
 
     df = df[english].copy()
 
-    for col in ["year", "month", "quantity", "is_rutab"]:
+    for col in ["year", "month", "quantity", "is_rutab", "is_imputed"]:
         df[col] = pd.to_numeric(df[col], errors="coerce")
 
-    if df[["year", "month", "quantity", "is_rutab"]].isna().any().any():
+    if df[english[0:2] + ["quantity", "is_rutab", "is_imputed"]].isna().any().any():
         raise ValueError("Missing or invalid numeric values found.")
 
     if not df["month"].between(1, 12).all():
@@ -203,6 +199,9 @@ def load_monthly():
 
     if not df["is_rutab"].isin([0, 1]).all():
         raise ValueError("is_rutab must contain only 0 or 1.")
+
+    if not df["is_imputed"].isin([0, 1]).all():
+        raise ValueError("is_imputed must contain only 0 or 1.")
 
     if (df["quantity"] < 0).any():
         raise ValueError("The data contains negative quantities.")
@@ -215,7 +214,8 @@ def load_monthly():
 
     monthly = (
         df.groupby(["date", "category"], as_index=False)
-        .agg(demand=("quantity", "sum"), is_rutab=("is_rutab", "max"))
+        .agg(demand=("quantity", "sum"), is_rutab=("is_rutab", "max"),
+             is_imputed=("is_imputed", "max"))
     )
 
     return monthly
@@ -283,8 +283,8 @@ def get_series(monthly, label):
             + ". Missing months are not filled with zero or guessed."
         )
 
-    if (cat["demand"] <= 0).any():
-        raise ValueError(f"'{label}' has months with zero quantity; check the data.")
+    if (cat["demand"] < 0).any():
+        raise ValueError(f"'{label}' has negative quantities.")
 
     y = cat["demand"].astype(float).asfreq("MS")
     x = cat["is_rutab"].astype(int).asfreq("MS")
@@ -580,15 +580,16 @@ def apply_non_negativity(raw, lower=None, upper=None):
 # ============================================================
 
 
-def load_selected_model_rmse():
+def load_selected_model_rmse(rmse_file=None):
     """Load the selected models' horizon-specific rolling-origin RMSE values."""
 
-    if not ROLLING_RMSE_FILE.exists():
+    rmse_file = ROLLING_RMSE_FILE if rmse_file is None else Path(rmse_file)
+    if not rmse_file.exists():
         raise FileNotFoundError(
-            f"Rolling-origin RMSE file not found: {ROLLING_RMSE_FILE}"
+            f"Rolling-origin RMSE file not found: {rmse_file}"
         )
 
-    metrics = pd.read_csv(ROLLING_RMSE_FILE, encoding="utf-8-sig")
+    metrics = pd.read_csv(rmse_file, encoding="utf-8-sig")
     required = {"category", "model", "horizon_months", "RMSE_tons"}
     if not required.issubset(metrics.columns):
         raise ValueError(
@@ -619,11 +620,22 @@ def selected_model_interval_rmse(metrics, label, model_name, horizon):
     return max(rmse_1 * np.sqrt(horizon), rmse_h)
 
 
-def make_rows(name, label, info, y_all, y_fit, x_fit, origin, generated_at, rolling_metrics):
+def make_rows(name, label, info, y_all, y_fit, x_fit, origin, generated_at, rolling_metrics, imputed_fit):
 
-    raw, _, _ = forecast_with_model(
-        info["model"], y_fit, x_fit, HORIZON_MONTHS
-    )
+    if info["model"] == "Tuned ARIMA":
+        # Reuse the tested application validation logic, without running evaluation again.
+        if __package__:
+            from .evaluate_selected_category_models import select_order
+        else:
+            from evaluate_selected_category_models import select_order
+        history = pd.DataFrame({"actual": y_fit, "is_rutab": x_fit,
+                                "is_imputed": imputed_fit})
+        raw, _, _ = arima_multi(y_fit, x_fit, HORIZON_MONTHS,
+                                order=select_order(history))
+    else:
+        raw, _, _ = forecast_with_model(
+            info["model"], y_fit, x_fit, HORIZON_MONTHS
+        )
 
     if not np.all(np.isfinite(raw)):
         raise ValueError("The model returned a non-finite forecast.")
@@ -792,7 +804,7 @@ def compare_with_evaluation_results(check):
 # 7. CHARTS
 # ============================================================
 
-def make_chart(name, info, y, forecast_rows):
+def make_chart(name, info, y, forecast_rows, charts_dir=CHARTS_DIR):
     """Future forecast only (no history), styled like the app's market-forecast card."""
 
     import matplotlib
@@ -848,7 +860,7 @@ def make_chart(name, info, y, forecast_rows):
 
     plt.tight_layout()
 
-    fig.savefig(CHARTS_DIR / f"future_forecast_{name}.png", dpi=150)
+    fig.savefig(Path(charts_dir) / f"future_forecast_{name}.png", dpi=150)
 
     plt.close(fig)
 
@@ -857,29 +869,32 @@ def make_chart(name, info, y, forecast_rows):
 # 8. RUN
 # ============================================================
 
-def main():
+def main(input_file=None, rmse_file=None, output_dir=None):
+
+    output_dir = OUTPUT_DIR if output_dir is None else Path(output_dir)
+    charts_dir = output_dir / "charts"
 
     if NON_NEGATIVE_MODE not in ("flag_only", "clip"):
         raise ValueError("NON_NEGATIVE_MODE must be 'flag_only' or 'clip'.")
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    CHARTS_DIR.mkdir(parents=True, exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    charts_dir.mkdir(parents=True, exist_ok=True)
 
     print("WAFRA - DATASET 3 FUTURE MONTHLY FORECASTS")
     print("=" * 70)
-    print(f"Output folder: {OUTPUT_DIR}")
+    print(f"Output folder: {output_dir}")
     print(f"Horizon: {HORIZON_MONTHS} months | tested horizon: {VALIDATED_HORIZON} months")
     print(f"Non-negativity mode: {NON_NEGATIVE_MODE} | future is_rutab: same month previous year")
     print("=" * 70)
 
-    monthly = load_monthly()
-    rolling_metrics = load_selected_model_rmse()
+    monthly = load_monthly(input_file)
+    rolling_metrics = load_selected_model_rmse(rmse_file)
 
     labels = resolve_categories(monthly["category"].unique())
 
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
-    all_rows, check_frames, failures, summary, quality = [], [], [], [], []
+    all_rows, failures, summary, quality = [], [], [], []
 
     for name, info in SELECTED.items():
 
@@ -908,7 +923,8 @@ def main():
                   f"({w['ratio_to_median']:.0%} of the median)")
 
         try:
-            rows = make_rows(name, label, info, y, y_fit, x_fit, origin, generated_at, rolling_metrics)
+            imputed_fit = monthly.loc[monthly["category"] == label].set_index("date")["is_imputed"].reindex(y_fit.index)
+            rows = make_rows(name, label, info, y, y_fit, x_fit, origin, generated_at, rolling_metrics, imputed_fit)
         except Exception as exc:
 
             failures.append({
@@ -940,21 +956,11 @@ def main():
         })
 
         try:
-            check_frames.append(replicate_evaluation(name, label, info, y, x))
-        except Exception as exc:
-            print(f"Evaluation replication skipped: {exc}")
-
-        try:
-            make_chart(name, info, y, rows)
+            make_chart(name, info, y, rows, charts_dir)
         except Exception as exc:
             print(f"Chart skipped: {exc}")
 
     forecasts = pd.DataFrame(all_rows)
-
-    check = (
-        compare_with_evaluation_results(pd.concat(check_frames, ignore_index=True))
-        if check_frames else pd.DataFrame()
-    )
 
     failed = pd.DataFrame(
         failures, columns=["category", "category_en", "model", "reason"]
@@ -966,33 +972,22 @@ def main():
                  "category_median", "ratio_to_median", "warning"],
     )
 
-    forecasts.to_csv(OUTPUT_DIR / "future_forecasts.csv", index=False, encoding="utf-8-sig")
-    check.to_csv(OUTPUT_DIR / "evaluation_replication.csv", index=False, encoding="utf-8-sig")
-    quality_df.to_csv(OUTPUT_DIR / "data_quality_warnings.csv", index=False, encoding="utf-8-sig")
-    failed.to_csv(OUTPUT_DIR / "forecast_failures.csv", index=False, encoding="utf-8-sig")
+    quality_df.to_csv(output_dir / "data_quality_warnings.csv", index=False, encoding="utf-8-sig")
+    failed.to_csv(output_dir / "forecast_failures.csv", index=False, encoding="utf-8-sig")
+    if failures:
+        raise RuntimeError("Category forecast generation failed; see forecast_failures.csv.")
+    forecasts.to_csv(output_dir / "future_forecasts.csv", index=False, encoding="utf-8-sig")
 
     print("\n" + "=" * 70)
     print("SUMMARY")
     print("=" * 70)
     print(pd.DataFrame(summary).to_string(index=False))
 
-    if not check.empty:
-
-        print("\nEvaluation replication (Sep-Nov 2023, selected models):")
-
-        print(check[["category_en", "model", "strategy", "month", "replicated_forecast",
-                     "actual", "abs_error", "matches_evaluation"]].round(1).to_string(index=False))
-
-        maes = check.groupby("category_en")["abs_error"].mean().round(1)
-
-        print("\nMAE of the replication per category:", maes.to_dict())
-
     if not quality_df.empty:
         print(f"\n{len(quality_df)} month(s) look incomplete: see data_quality_warnings.csv")
 
     print("\nFiles saved:")
     print("- future_forecasts.csv")
-    print("- evaluation_replication.csv")
     print("- data_quality_warnings.csv")
     print("- forecast_failures.csv")
     print("- charts/")

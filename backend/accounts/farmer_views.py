@@ -17,6 +17,7 @@ from django.db.models import Avg
 from django.http import JsonResponse
 from django.utils import timezone
 from forecasting.forecast_links import link_produce_to_forecasts
+from forecasting.harvest_recommendations import recommendation_id_for_produce_category
 
 from forecasting.location_validation import (
     LOCATION_INVALID,
@@ -227,6 +228,7 @@ def list_produce(farmer):
 
 def add_produce(request, farmer):
     body = read_json(request)
+    category = choice_value(body, 'category', CATEGORIES)
 
     with transaction.atomic():
     
@@ -236,9 +238,9 @@ def add_produce(request, farmer):
         price=number_value(body, 'price', float),
         quantity=number_value(body, 'quantity', int),
         availability=choice_value(body, 'availability', AVAILABILITY),
-        category=choice_value(body, 'category', CATEGORIES),
+        category=category,
         farmer_email=farmer.email,
-        recommendation_id='',
+        recommendation_id=recommendation_id_for_produce_category(category),
     )
 
     link_produce_to_forecasts(produce)
