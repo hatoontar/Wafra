@@ -6,7 +6,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
-import { uploadDataset, type PickedDatasetFile } from '@/services/admin-api';
+import { uploadDataset, type DatasetType, type PickedDatasetFile } from '@/services/admin-api';
 import { isValidDatasetCsv } from '@/utils/csv-validation';
 
 type FileError = { title: string; message: string };
@@ -14,6 +14,11 @@ type FileError = { title: string; message: string };
 // Dark green for the active button, gray when no file is picked yet.
 const UPLOAD_BUTTON_GREEN = WafraColors.primaryDark;
 const UPLOAD_BUTTON_DISABLED_GRAY = '#B9BDB9';
+
+const DATASET_TYPE_OPTIONS: { value: DatasetType; label: string }[] = [
+  { value: 'category', label: 'الكميات والأسعار' },
+  { value: 'crop', label: 'طلبات المحاصيل' },
+];
 
 type UploadDatasetModalProps = {
   visible: boolean;
@@ -23,12 +28,14 @@ type UploadDatasetModalProps = {
 /** The "رفع مجموعة البيانات" bottom sheet (Figure 95), opened from the Admin Home Page. */
 export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps) {
   const insets = useSafeAreaInsets();
+  const [datasetType, setDatasetType] = useState<DatasetType | null>(null);
   const [selectedFile, setSelectedFile] = useState<PickedDatasetFile | null>(null);
   const [uploading, setUploading] = useState(false);
   const [fileError, setFileError] = useState<FileError | null>(null);
   const [uploadSucceeded, setUploadSucceeded] = useState(false);
 
   const handleClose = () => {
+    setDatasetType(null);
     setSelectedFile(null);
     setFileError(null);
     setUploadSucceeded(false);
@@ -50,7 +57,7 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
   };
 
   const handleUpload = async () => {
-    if (!selectedFile) return;
+    if (!selectedFile || !datasetType) return;
 
     if (!selectedFile.name.toLowerCase().endsWith('.csv')) {
       setFileError({ title: 'تعذر رفع الملف', message: 'يرجى التأكد من اختيار الملف بصيغة CSV' });
@@ -59,20 +66,27 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
 
     setUploading(true);
     try {
-      // Quick check before sending it — the backend checks again too.
       const content = await new File(selectedFile.uri).text();
       if (!isValidDatasetCsv(content)) {
-        setFileError({
-          title: 'البيانات غير صالحة',
-          message: 'يرجى التأكد من وجود أعمدة الوقت والطلب، وأن عدد القيم المسموحة ضمن الحد المسموح',
-        });
+        setFileError({ title: 'تعذر رفع الملف', message: 'الملف فارغ أو لا يمكن قراءته' });
         return;
       }
 
-      const result = await uploadDataset(selectedFile);
+      // The forecasting pipeline on the backend does the real validation
+      // and can take close to a minute and a half (crop-requests dataset),
+      // so this stays in the "uploading" state until it actually answers —
+      // no artificial request timeout is set for it (see admin-api.ts).
+      const result = await uploadDataset(selectedFile, datasetType);
       if (result.success) {
         setUploadSucceeded(true);
+      } else {
+        setFileError({ title: 'فشلت معالجة البيانات', message: result.message });
       }
+    } catch {
+      setFileError({
+        title: 'تعذر رفع الملف',
+        message: 'حدث خطأ أثناء الاتصال بالخادم، يرجى المحاولة مرة أخرى',
+      });
     } finally {
       setUploading(false);
     }
@@ -93,6 +107,23 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
               </Pressable>
             </View>
 
+            <View style={styles.typeRow}>
+              {DATASET_TYPE_OPTIONS.map((option) => {
+                const selected = datasetType === option.value;
+                return (
+                  <Pressable
+                    key={option.value}
+                    style={[styles.typeChip, selected && styles.typeChipSelected]}
+                    disabled={uploading}
+                    onPress={() => setDatasetType(option.value)}>
+                    <Text style={[styles.typeChipLabel, selected && styles.typeChipLabelSelected]}>
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
             <Pressable style={styles.dropzone} onPress={handlePickFile}>
               <Ionicons name="arrow-up-outline" size={28} color={WafraColors.primary} />
               <Text style={styles.dropzoneTitle} numberOfLines={1}>
@@ -104,11 +135,14 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
             <Pressable
               style={[
                 styles.uploadButton,
-                { backgroundColor: selectedFile ? UPLOAD_BUTTON_GREEN : UPLOAD_BUTTON_DISABLED_GRAY },
+                {
+                  backgroundColor:
+                    selectedFile && datasetType ? UPLOAD_BUTTON_GREEN : UPLOAD_BUTTON_DISABLED_GRAY,
+                },
               ]}
-              disabled={!selectedFile || uploading}
+              disabled={!selectedFile || !datasetType || uploading}
               onPress={handleUpload}>
-              <Text style={styles.uploadButtonText}>{uploading ? 'جاري الرفع...' : 'رفع الملف'}</Text>
+              <Text style={styles.uploadButtonText}>{uploading ? 'جاري المعالجة...' : 'رفع الملف'}</Text>
             </Pressable>
           </View>
         </View>
@@ -186,6 +220,31 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3F4F6',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  typeRow: {
+    flexDirection: 'row-reverse',
+    gap: WafraSpacing.sm,
+  },
+  typeChip: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: WafraSpacing.sm,
+    borderRadius: WafraRadius.pill,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: WafraColors.border,
+  },
+  typeChipSelected: {
+    backgroundColor: WafraColors.primary,
+    borderColor: WafraColors.primary,
+  },
+  typeChipLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: WafraColors.text,
+  },
+  typeChipLabelSelected: {
+    color: WafraColors.textOnPrimary,
   },
   dropzone: {
     borderWidth: 1.5,

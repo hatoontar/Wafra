@@ -71,25 +71,45 @@ export type PickedDatasetFile = {
   name: string;
 };
 
-/** Uploads a CSV dataset, from the "رفع الملف" button (Figure 95). */
-export async function uploadDataset(file: PickedDatasetFile): Promise<{ success: boolean }> {
-  try {
-    const formData = new FormData();
-    formData.append('file', { uri: file.uri, name: file.name, type: 'text/csv' } as unknown as Blob);
-    formData.append('admin_email', await currentAdminEmail());
-    const response = await fetch(`${API_BASE_URL}/datasets/upload/`, {
-      method: 'POST',
-      headers: await authHeader(),
-      body: formData,
-    });
-    await throwIfAuthError(response);
-    if (!response.ok) throw new Error(`Failed to upload dataset: ${response.status}`);
-    return response.json();
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
-    console.log('[mock] uploading dataset:', file);
-    return mockNetworkDelay({ success: true });
+export type DatasetType = 'category' | 'crop';
+
+export type UploadDatasetResult =
+  | { success: true; dataset_type: DatasetType; message: string }
+  | { success: false; dataset_type: DatasetType; stage: string; message: string };
+
+/**
+ * Uploads a CSV dataset, from the "رفع الملف" button (Figure 95). Runs the
+ * matching forecasting pipeline on the backend, which can take close to a
+ * minute and a half for the crop-requests dataset — no timeout is set here
+ * so the request is allowed to run that long.
+ *
+ * Unlike other admin-api.ts functions, this one has no mock fallback: a
+ * failed or unreachable upload must be reported as a failure, not shown as
+ * a false success.
+ */
+export async function uploadDataset(
+  file: PickedDatasetFile,
+  datasetType: DatasetType,
+): Promise<UploadDatasetResult> {
+  const formData = new FormData();
+  formData.append('file', { uri: file.uri, name: file.name, type: 'text/csv' } as unknown as Blob);
+  formData.append('admin_email', await currentAdminEmail());
+  formData.append('dataset_type', datasetType);
+  const response = await fetch(`${API_BASE_URL}/datasets/upload/`, {
+    method: 'POST',
+    headers: await authHeader(),
+    body: formData,
+  });
+  await throwIfAuthError(response);
+
+  // A failed pipeline run still answers with a real JSON body
+  // (success/dataset_type/stage/message) on a non-2xx status, which the
+  // modal needs to show — only throw if the body isn't that shape.
+  const data = await response.json().catch(() => null);
+  if (data === null || typeof data.success !== 'boolean') {
+    throw new Error(`Failed to upload dataset: ${response.status}`);
   }
+  return data;
 }
 
 export type CropCareInstructionsInput = {
