@@ -80,16 +80,65 @@ type ProduceDto = {
   price: number;
   quantity: number;
   unit: string;
+  // Not sent by the backend today (Produce has no image column), but if it
+  // ever is, this takes priority over the name lookup below.
+  image?: string;
 };
 
-// No image column in the DB, so use a stock photo by category.
-const CATEGORY_IMAGE: Record<string, string> = {
-  Fruits: 'https://commons.wikimedia.org/wiki/Special:FilePath/Red_Apple.jpg?width=300',
-  Vegetables: 'https://commons.wikimedia.org/wiki/Special:FilePath/Tomato_je.jpg?width=300',
-  Herbs: 'https://commons.wikimedia.org/wiki/Special:FilePath/Spinach_leaves.jpg?width=300',
-  Dates: 'https://commons.wikimedia.org/wiki/Special:FilePath/Khajoor.jpg?width=300',
-  Legumes: 'https://commons.wikimedia.org/wiki/Special:FilePath/Cucumbers.jpg?width=300',
+function wikimediaImage(file: string) {
+  return `https://commons.wikimedia.org/wiki/Special:FilePath/${file}?width=300`;
+}
+
+// No image column in the DB, so a stock photo is picked by the produce's
+// exact name — this must stay specific per crop, since picking by category
+// alone showed the wrong item's photo (e.g. an apple photo for "رمان", a
+// tomato photo for "قمح"). Keys are every crop name in the admin's approved
+// catalog (forecasting/views.py CROP_CATALOG), plus the extra names used by
+// PRODUCE_LISTINGS mock data below.
+const PRODUCE_IMAGE_BY_NAME: Record<string, string | number> = {
+  // Vegetables
+  'طماطم': wikimediaImage('Tomato_je.jpg'),
+  'خيار': wikimediaImage('Cucumbers.jpg'),
+  'باذنجان': wikimediaImage('Aubergines.jpg'),
+  'بطاطس': wikimediaImage('Patates.jpg'),
+  'جزر': wikimediaImage('Carrots.jpg'),
+  'ثوم': wikimediaImage('Garlic.jpg'),
+  'بصل أحمر': wikimediaImage('Onion_on_White.JPG'),
+  'كوسة': wikimediaImage('Zucchini.jpg'),
+  'بصل أخضر': wikimediaImage('Spring_onions.jpg'),
+  'بصل': wikimediaImage('Onion_on_White.JPG'),
+  // Fruits
+  'رمان': wikimediaImage('Pomegranate_fruit.jpg'),
+  'شمام': wikimediaImage('Cantaloupe.jpg'),
+  'ليمون أخضر': wikimediaImage('Limes.jpg'),
+  'بطيخ': wikimediaImage('Watermelon_cross_BNC.jpg'),
+  'تفاح': wikimediaImage('Red_Apple.jpg'),
+  'برتقال': wikimediaImage('Orange-Fruit-Pieces.jpg'),
+  'موز': wikimediaImage('Bananas_white_background.jpg'),
+  'عنب': wikimediaImage('Grapes05.jpg'),
+  // Dates — سكري has its own real photo; the rest still share a generic one.
+  'سكري': require('@/assets/images/produce/dates-sukkari.png'),
+  'خلاص': require('@/assets/images/produce/dates-khalas.png'),
+  'عجوة': require('@/assets/images/produce/dates-ajwa.png'),
+  'صقعي': require('@/assets/images/produce/dates-sagai.png'),
+  'مجدول': require('@/assets/images/produce/dates-majdool.png'),
+  'تمر سكري': require('@/assets/images/produce/dates-sukkari.png'),
+  // Leafy greens / herbs
+  'خس': wikimediaImage('Iceberg_lettuce.jpg'),
+  'نعناع': wikimediaImage('Mentha_spicata1.jpg'),
+  'كراث': wikimediaImage('Poireaux.jpg'),
+  'ملوخية': wikimediaImage('Corchorus_olitorius.jpg'),
+  'بقدونس': wikimediaImage('Parsley.jpg'),
+  'جرجير': wikimediaImage('Arugula.jpg'),
+  'سبانخ': wikimediaImage('Spinach_leaves.jpg'),
+  // Grains and legumes
+  'ذرة': wikimediaImage('Corn_on_the_cob.jpg'),
+  'قمح': wikimediaImage('Wheat_close-up.JPG'),
 };
+
+// Shown when a produce name has no entry above — a plain neutral circle
+// (see product-card.tsx's image background), never another product's photo.
+const NEUTRAL_PRODUCE_IMAGE = '';
 
 function toProduceListing(dto: ProduceDto): ProduceListing {
   return {
@@ -98,7 +147,7 @@ function toProduceListing(dto: ProduceDto): ProduceListing {
     category: dto.category.toLowerCase(),
     averagePrice: dto.price,
     unit: dto.unit,
-    image: CATEGORY_IMAGE[dto.category] ?? CATEGORY_IMAGE.Vegetables,
+    image: dto.image || PRODUCE_IMAGE_BY_NAME[dto.name] || NEUTRAL_PRODUCE_IMAGE,
   };
 }
 
