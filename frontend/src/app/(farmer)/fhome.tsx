@@ -13,20 +13,12 @@ import {
 import CropForecastCard from '../../components/farmer/CropForecastCard';
 import FarmerHeader from '../../components/farmer/FarmerHeader';
 import WeatherCard from '../../components/farmer/WeatherCard';
+import { FarmerStats, getFarmerStats } from '../../services/api';
 import { getCachedUser, getCurrentUser, logout } from '../../services/authApi';
 import { useWeather } from '../../services/weatherApi';
 
 // Only the first name is shown in the greeting.
 const firstNameOf = (fullName: string) => fullName.trim().split(/\s+/)[0];
-
-// ---- MOCK DATA (swap for real API calls once backend is ready) ----
-const stats = {
-  averageRating: 4.8,
-  produceCount: 12,
-  requestCount: 47,
-};
-
-// ---------------------------------------------------------------
 
 export default function FarmerHomeScreen() {
   const router = useRouter();
@@ -35,6 +27,8 @@ export default function FarmerHomeScreen() {
     const user = getCachedUser();
     return user ? firstNameOf(user.name) : '';
   });
+  // The three farm numbers (GET /api/farmer/stats). Shown as "—" until they arrive.
+  const [stats, setStats] = useState<FarmerStats | null>(null);
   // Real weather for the farmer's saved location (GET /api/weather).
   const weatherState = useWeather();
 
@@ -46,6 +40,16 @@ export default function FarmerHomeScreen() {
     useCallback(() => {
       reloadIfStale();
     }, [reloadIfStale])
+  );
+
+  // Reload the numbers every time Home comes back into view (a crop may have been
+  // added or removed on another screen). A failure keeps what is already shown.
+  useFocusEffect(
+    useCallback(() => {
+      getFarmerStats()
+        .then(setStats)
+        .catch(() => {});
+    }, [])
   );
 
   useEffect(() => {
@@ -93,21 +97,21 @@ export default function FarmerHomeScreen() {
               iconColor="#F5A623"
               iconBg="#FFF7E6"
               label="متوسط التقييم"
-              value={`${stats.averageRating} ⭐`}
+              value={stats?.average_rating != null ? `${stats.average_rating.toFixed(1)} ⭐` : '—'}
             />
             <StatCard
               icon="cube"
               iconColor="#8B5CF6"
               iconBg="#F3EEFF"
               label="عدد المنتجات"
-              value={`${stats.produceCount} منتج`}
+              value={stats ? `${stats.produce_count} منتج` : '—'}
             />
             <StatCard
               icon="document-text"
               iconColor="#3B82F6"
               iconBg="#EAF2FF"
               label="عدد الطلبات"
-              value={`${stats.requestCount} طلب`}
+              value={stats ? `${stats.request_count} طلب` : '—'}
             />
           </View>
 

@@ -1,43 +1,61 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   getNotifications,
-  getUnreadCount,
   markAllRead,
   markRead,
   type AppNotification,
   type NotificationGroup,
-} from '../services/mockNotifications';
+} from '../services/notificationsApi';
 
 const GROUPS: { key: NotificationGroup; label: string }[] = [
   { key: 'today', label: 'اليوم' },
   { key: 'yesterday', label: 'أمس' },
   { key: 'week', label: 'هذا الأسبوع' },
+  { key: 'older', label: 'أقدم' },
 ];
 
 export default function NotificationsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<'all' | 'unread'>('all');
-  const [items, setItems] = useState<AppNotification[]>(getNotifications());
+  const [items, setItems] = useState<AppNotification[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   const unreadCount = items.filter((n) => !n.read).length;
   const visible = activeTab === 'all' ? items : items.filter((n) => !n.read);
 
-  const refresh = () => setItems(getNotifications());
+  const load = useCallback(async () => {
+    try {
+      setItems(await getNotifications());
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const handleMarkAll = () => {
-    markAllRead();
-    refresh();
+  // Reload every time the screen is opened, so new requests show up.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
+
+  const handleMarkAll = async () => {
+    setItems((current) => current.map((n) => ({ ...n, read: true })));
+    await markAllRead(items);
   };
 
-  const handleOpen = (item: AppNotification) => {
-    markRead(item.id);
-    refresh();
+  const handleOpen = async (item: AppNotification) => {
+    setItems((current) => current.map((n) => (n.id === item.id ? { ...n, read: true } : n)));
+    await markRead(item.id);
     router.navigate('/requests');
   };
 
@@ -106,7 +124,23 @@ export default function NotificationsScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {visible.length === 0 && (
+        {loading && (
+          <View style={styles.emptyState}>
+            <ActivityIndicator color="#059669" />
+          </View>
+        )}
+
+        {!loading && failed && (
+          <View style={styles.emptyState}>
+            <Ionicons name="cloud-offline-outline" size={32} color="#94A3B8" />
+            <Text style={styles.emptyStateText}>تعذر تحميل الإشعارات</Text>
+            <Pressable onPress={load} hitSlop={8}>
+              <Text style={styles.markAllText}>إعادة المحاولة</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {!loading && !failed && visible.length === 0 && (
           <View style={styles.emptyState}>
             <Ionicons name="notifications-off-outline" size={32} color="#94A3B8" />
             <Text style={styles.emptyStateText}>
@@ -151,7 +185,6 @@ export default function NotificationsScreen() {
                   <View style={styles.cardTextBlock}>
                     <View style={styles.cardTitleRow}>
                       <Text style={styles.cardTitle}>طلب شراء جديد</Text>
-                      <Text style={styles.cardTime}>{item.timeLabel}</Text>
                       {!item.read && <View style={styles.unreadDot} />}
                     </View>
 
@@ -347,11 +380,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#111827',
     textAlign: 'right',
-  },
-
-  cardTime: {
-    fontSize: 12,
-    color: '#94A3B8',
   },
 
   unreadDot: {

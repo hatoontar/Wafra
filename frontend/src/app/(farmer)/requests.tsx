@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Linking,
   Pressable,
@@ -9,12 +10,11 @@ import {
   Text,
   View,
 } from 'react-native';
+import { decideFarmerRequest, getFarmerRequests, type ApiRequest } from '../../services/api';
 import { hasAgreement } from '../../services/mockAgreements';
 import FarmerHeader from '../../components/farmer/FarmerHeader';
 
-// ---- MOCK DATA (swap for real API data once backend is ready) ----
 type RequestStatus = 'pending' | 'accepted' | 'rejected';
-type AgreementStatus = 'none' | 'created';
 
 type OrderRequest = {
   id: string;
@@ -25,84 +25,54 @@ type OrderRequest = {
   phone: string;
   email: string;
   status: RequestStatus;
-  timeLabel: string;
-  agreementStatus?: AgreementStatus;
 };
 
-const initialRequests: OrderRequest[] = [
-  {
-    id: 'r1',
-    buyerOrg: 'أسواق السلة',
-    produceName: 'طماطم',
-    quantityKg: 500,
-    totalPrice: 2000,
-    phone: '+966 50 123 4567',
-    email: 'procurement@alsallahmarket.com',
-    status: 'pending',
-    timeLabel: 'منذ ساعة',
-  },
-  {
-    id: 'r2',
-    buyerOrg: 'شركة الإمداد الغذائي',
-    produceName: 'خيار',
-    quantityKg: 1000,
-    totalPrice: 5000,
-    phone: '+966 50 234 5678',
-    email: 'supply@foodsupplyco.com',
-    status: 'pending',
-    timeLabel: 'منذ ساعتين',
-  },
-  {
-    id: 'r3',
-    buyerOrg: 'شركة الخير التجارية',
-    produceName: 'طماطم',
-    quantityKg: 300,
-    totalPrice: 1200,
-    phone: '+966 50 567 8901',
-    email: 'supply@alkhairtrade.com',
-    status: 'accepted',
-    timeLabel: 'منذ 3 أيام',
-    agreementStatus: 'none',
-  },
-  {
-    id: 'r4',
-    buyerOrg: 'مؤسسة المحاصيل الحديثة',
-    produceName: 'فلفل رومي أخضر',
-    quantityKg: 200,
-    totalPrice: 1200,
-    phone: '+966 50 678 9012',
-    email: 'purchasing@moderncrops.com',
-    status: 'accepted',
-    timeLabel: 'منذ 5 أيام',
-    agreementStatus: 'created',
-  },
-  {
-    id: 'r5',
-    buyerOrg: 'مطعم المذاق العربي',
-    produceName: 'بصل أبيض',
-    quantityKg: 450,
-    totalPrice: 1800,
-    phone: '+966 50 789 0123',
-    email: 'procurement@almathaqarabi.com',
-    status: 'accepted',
-    timeLabel: 'منذ أسبوع',
-    agreementStatus: 'none',
-  },
-];
-// --------------------------------------------------------------
+const STATUS_FROM_API: Record<ApiRequest['status'], RequestStatus> = {
+  Pending: 'pending',
+  Accepted: 'accepted',
+  Rejected: 'rejected',
+};
+
+function fromApi(item: ApiRequest): OrderRequest {
+  return {
+    id: item.request_id,
+    buyerOrg: item.buyer_name,
+    produceName: item.produce_name,
+    quantityKg: item.quantity,
+    totalPrice: item.total_price,
+    phone: item.buyer_phone,
+    email: item.buyer_email,
+    status: STATUS_FROM_API[item.status] ?? 'pending',
+  };
+}
 
 export default function RequestsScreen() {
   const router = useRouter();
-  const [requests, setRequests] = useState<OrderRequest[]>(initialRequests);
+  const [requests, setRequests] = useState<OrderRequest[]>([]);
   const [activeTab, setActiveTab] = useState<'pending' | 'past'>('pending');
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState('');
 
-  // Re-render when coming back from the agreement screens, so a newly
-  // created agreement switches the button to "عرض التعهد".
-  const [, setRefreshTick] = useState(0);
+  const load = useCallback(async () => {
+    try {
+      const data = await getFarmerRequests();
+      setRequests(data.requests.map(fromApi));
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Reload every time the tab is opened (also after coming back from the
+  // agreement screens, so a newly created agreement switches the button).
   useFocusEffect(
     useCallback(() => {
-      setRefreshTick((tick) => tick + 1);
-    }, [])
+      load();
+    }, [load])
   );
 
   const pendingRequests = requests.filter((r) => r.status === 'pending');
@@ -111,23 +81,27 @@ export default function RequestsScreen() {
   const displayedRequests =
     activeTab === 'pending' ? pendingRequests : pastRequests;
 
-  const handleAccept = (id: string) => {
-    // TODO: call accept-request API once backend is ready
-    setRequests((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? { ...r, status: 'accepted', agreementStatus: 'none' }
-          : r
-      )
-    );
+  const decide = async (id: string, status: 'Accepted' | 'Rejected') => {
+    if (busyId) return;
+    setBusyId(id);
+    setActionError('');
+    try {
+      await decideFarmerRequest(id, status);
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === id ? { ...r, status: status === 'Accepted' ? 'accepted' : 'rejected' } : r
+        )
+      );
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'تعذر تحديث الطلب');
+      load(); // show the real state (for example if it was already decided)
+    } finally {
+      setBusyId(null);
+    }
   };
 
-  const handleReject = (id: string) => {
-    // TODO: call reject-request API once backend is ready
-    setRequests((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: 'rejected' } : r))
-    );
-  };
+  const handleAccept = (id: string) => decide(id, 'Accepted');
+  const handleReject = (id: string) => decide(id, 'Rejected');
 
   const handleCall = (phone: string) => {
     Linking.openURL(`tel:${phone.replace(/\s/g, '')}`);
@@ -208,22 +182,37 @@ export default function RequestsScreen() {
               </Text>
             </Pressable>
           </View>
+          {actionError !== '' && (
+            <Text style={styles.actionError}>{actionError}</Text>
+          )}
         </>
       }
       ListEmptyComponent={
-        <View style={styles.emptyState}>
-          <Ionicons name="document-text-outline" size={32} color="#94A3B8" />
-          <Text style={styles.emptyStateText}>
-            {activeTab === 'pending'
-              ? 'لا توجد طلبات قيد الانتظار'
-              : 'لا توجد طلبات سابقة'}
-          </Text>
-        </View>
+        loading ? (
+          <View style={styles.emptyState}>
+            <ActivityIndicator color="#00B85A" />
+          </View>
+        ) : failed ? (
+          <View style={styles.emptyState}>
+            <Ionicons name="cloud-offline-outline" size={32} color="#94A3B8" />
+            <Text style={styles.emptyStateText}>تعذر تحميل الطلبات</Text>
+            <Pressable onPress={load} hitSlop={8}>
+              <Text style={styles.retryText}>إعادة المحاولة</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.emptyState}>
+            <Ionicons name="document-text-outline" size={32} color="#94A3B8" />
+            <Text style={styles.emptyStateText}>
+              {activeTab === 'pending'
+                ? 'لا توجد طلبات قيد الانتظار'
+                : 'لا توجد طلبات سابقة'}
+            </Text>
+          </View>
+        )
       }
       renderItem={({ item }) => (
         <View style={styles.card}>
-          <Text style={styles.timeLabel}>{item.timeLabel}</Text>
-
           <View style={styles.cardTopRow}>
             <View style={styles.buyerInfo}>
               <Text style={styles.buyerName}>{item.buyerOrg}</Text>
@@ -257,7 +246,8 @@ export default function RequestsScreen() {
           {item.status === 'pending' && (
             <View style={styles.actionsRow}>
               <Pressable
-                style={styles.rejectButton}
+                style={[styles.rejectButton, busyId !== null && styles.buttonDisabled]}
+                disabled={busyId !== null}
                 onPress={() => handleReject(item.id)}
               >
                 <Text style={styles.rejectButtonText}>رفض</Text>
@@ -265,18 +255,25 @@ export default function RequestsScreen() {
               </Pressable>
 
               <Pressable
-                style={styles.acceptButton}
+                style={[styles.acceptButton, busyId !== null && styles.buttonDisabled]}
+                disabled={busyId !== null}
                 onPress={() => handleAccept(item.id)}
               >
-                <Text style={styles.acceptButtonText}>قبول</Text>
-                <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                {busyId === item.id ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Text style={styles.acceptButtonText}>قبول</Text>
+                    <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                  </>
+                )}
               </Pressable>
             </View>
           )}
 
           {item.status === 'accepted' && (
             <View style={styles.bottomRow}>
-              {item.agreementStatus === 'created' || hasAgreement(item.id) ? (
+              {hasAgreement(item.id) ? (
                 <Pressable
                   style={styles.viewAgreementButton}
                   onPress={() => handleViewAgreement(item.id)}
@@ -372,13 +369,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     borderWidth: 1,
     borderColor: '#EDF1EF',
-  },
-
-  timeLabel: {
-    fontSize: 12,
-    color: '#94A3B8',
-    textAlign: 'left',
-    marginBottom: 8,
   },
 
   cardTopRow: {
@@ -549,6 +539,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 50,
     gap: 10,
+  },
+
+  retryText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#047857',
+  },
+
+  actionError: {
+    marginHorizontal: 20,
+    marginBottom: 12,
+    fontSize: 13,
+    color: '#DC2626',
+    textAlign: 'right',
+  },
+
+  buttonDisabled: {
+    opacity: 0.6,
   },
 
   emptyStateText: {

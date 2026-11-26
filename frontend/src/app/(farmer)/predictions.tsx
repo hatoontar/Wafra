@@ -1,4 +1,5 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
+import CategoryForecastCard from '../../components/farmer/CategoryForecastCard';
 import CropForecastCard from '../../components/farmer/CropForecastCard';
 import FarmerHeader from '../../components/farmer/FarmerHeader';
 
@@ -17,6 +18,8 @@ export default function PredictionsScreen() {
           kind="market"
           emptyText="لا تتوفر توقعات السوق حاليًا."
         />
+
+        <CategoryForecastCard />
       </View>
     </ScrollView>
   );

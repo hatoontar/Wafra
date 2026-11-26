@@ -10,7 +10,7 @@ from forecasting.location_validation import (
     LOCATION_UNAVAILABLE,
     LOCATION_VALID,
 )
-from forecasting.models import Farmer, OrderRequest, Produce
+from forecasting.models import Buyer, Farmer, OrderRequest, Produce
 
 from .tests import BUYER, FARMER, ApiTestCase
 
@@ -274,3 +274,108 @@ class StatsTests(FarmerApiTestCase):
     def test_other_methods_are_refused(self):
         response = self.call('POST', '/api/farmer/stats', {}, self.token)
         self.assertEqual(response.status_code, 405)
+
+
+class NotificationTests(FarmerApiTestCase):
+    def add_request(self, farmer_email, request_id, produce_id='P000000001', buyer_email='buyer@test.com'):
+        return OrderRequest.objects.create(
+            request_id=request_id,
+            quantity=100,
+            status='Pending',
+            total_price=450,
+            buyer_email=buyer_email,
+            farmer_email=farmer_email,
+            produce_id=produce_id,
+        )
+
+    def test_a_new_farmer_has_no_notifications(self):
+        data = self.call('GET', '/api/farmer/notifications', token=self.token).json()
+        self.assertEqual(data, {'notifications': []})
+
+    def test_only_my_requests_newest_first_with_buyer_and_crop_names(self):
+        produce_id = self.add_crop().json()['produce_id']
+        Buyer.objects.create(
+            organization_name='أسواق السلة', email='buyer@test.com', hash_password='x',
+            phone_num='0559876543', city='جدة', region='جدة', commercial_reg_no='CR-2002',
+        )
+        self.add_request(FARMER['email'], 'R000000001', produce_id)
+        self.add_request(FARMER['email'], 'R000000002', produce_id)
+        self.add_request(FARMER_B['email'], 'R000000003', produce_id)
+
+        items = self.call('GET', '/api/farmer/notifications', token=self.token).json()['notifications']
+        self.assertEqual([i['id'] for i in items], ['R000000002', 'R000000001'])
+        self.assertEqual(items[0]['buyer_name'], 'أسواق السلة')
+        self.assertEqual(items[0]['produce_name'], CROP['produce_name'])
+        self.assertEqual(items[0]['quantity'], 100)
+        self.assertIn('created_at', items[0])
+
+    def test_old_requests_are_left_out(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        self.add_request(FARMER['email'], 'R000000001')
+        old = self.add_request(FARMER['email'], 'R000000002')
+        OrderRequest.objects.filter(pk=old.pk).update(date_created=timezone.now() - timedelta(days=40))
+
+        items = self.call('GET', '/api/farmer/notifications', token=self.token).json()['notifications']
+        self.assertEqual([i['id'] for i in items], ['R000000001'])
+
+    def test_login_and_get_only(self):
+        self.assertEqual(self.call('GET', '/api/farmer/notifications').status_code, 401)
+        self.assertEqual(self.call('POST', '/api/farmer/notifications', {}, self.token).status_code, 405)
+
+
+class RequestTests(FarmerApiTestCase):
+    def add_request(self, farmer_email, request_id, status='Pending'):
+        return OrderRequest.objects.create(
+            request_id=request_id, quantity=100, status=status, total_price=450,
+            buyer_email='buyer@test.com', farmer_email=farmer_email, produce_id='P000000001',
+        )
+
+    def decide(self, request_id, status, token=None):
+        return self.call('PATCH', '/api/farmer/requests', {'request_id': request_id, 'status': status}, token or self.token)
+
+    def test_login_is_required_and_buyers_are_refused(self):
+        self.assertEqual(self.call('GET', '/api/farmer/requests').status_code, 401)
+        buyer_token = self.register(BUYER)
+        self.assertEqual(self.call('GET', '/api/farmer/requests', token=buyer_token).status_code, 403)
+
+    def test_lists_only_my_requests_with_buyer_details(self):
+        Buyer.objects.create(
+            organization_name='أسواق السلة', email='buyer@test.com', hash_password='x',
+            phone_num='0559876543', city='جدة', region='جدة', commercial_reg_no='CR-2002',
+        )
+        self.add_request(FARMER['email'], 'R000000001')
+        self.add_request(FARMER_B['email'], 'R000000002')
+
+        items = self.call('GET', '/api/farmer/requests', token=self.token).json()['requests']
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]['request_id'], 'R000000001')
+        self.assertEqual(items[0]['buyer_name'], 'أسواق السلة')
+        self.assertEqual(items[0]['buyer_phone'], '0559876543')
+        self.assertEqual(items[0]['status'], 'Pending')
+        self.assertEqual(items[0]['total_price'], 450.0)
+
+    def test_accept_and_reject_a_pending_request(self):
+        self.add_request(FARMER['email'], 'R000000001')
+        self.add_request(FARMER['email'], 'R000000002')
+        self.assertEqual(self.decide('R000000001', 'Accepted').status_code, 200)
+        self.assertEqual(self.decide('R000000002', 'Rejected').status_code, 200)
+        self.assertEqual(OrderRequest.objects.get(pk='R000000001').status, 'Accepted')
+        self.assertEqual(OrderRequest.objects.get(pk='R000000002').status, 'Rejected')
+
+    def test_a_decided_request_cannot_be_changed(self):
+        self.add_request(FARMER['email'], 'R000000001', 'Accepted')
+        response = self.decide('R000000001', 'Rejected')
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(OrderRequest.objects.get(pk='R000000001').status, 'Accepted')
+
+    def test_cannot_decide_another_farmers_request(self):
+        self.add_request(FARMER_B['email'], 'R000000001')
+        self.assertEqual(self.decide('R000000001', 'Accepted').status_code, 404)
+        self.assertEqual(OrderRequest.objects.get(pk='R000000001').status, 'Pending')
+
+    def test_only_accepted_or_rejected_are_allowed(self):
+        self.add_request(FARMER['email'], 'R000000001')
+        self.assertEqual(self.decide('R000000001', 'Pending').status_code, 400)
+        self.assertEqual(self.decide('R000000001', 'whatever').status_code, 400)
+        self.assertEqual(self.decide('missing', 'Accepted').status_code, 404)

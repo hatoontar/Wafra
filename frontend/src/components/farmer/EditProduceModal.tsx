@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import {
+    Image,
     Keyboard,
     KeyboardAvoidingView,
     Modal,
@@ -11,6 +12,7 @@ import {
     TextInput,
     View,
 } from 'react-native';
+import { getCropImage } from '../../utils/cropImages';
 
 const AVAILABILITY_OPTIONS = ['جاهز', 'غير جاهز'];
 
@@ -121,6 +123,16 @@ export default function EditProduceModal({
           {/* Tapping the empty part of the form closes the keyboard (the number
               keyboard on iPhone has no Done key). */}
           <Pressable style={styles.body} onPress={Keyboard.dismiss}>
+            {getCropImage(produce.name) && (
+              <View style={styles.photoBox}>
+                <Image
+                  source={getCropImage(produce.name)!}
+                  style={styles.photo}
+                  resizeMode="contain"
+                />
+              </View>
+            )}
+
             {/* Price */}
             <Text style={styles.label}>{isReady ? 'السعر *' : 'السعر (اختياري)'}</Text>
             <TextInput
@@ -235,6 +247,20 @@ const styles = StyleSheet.create({
 
   body: {
     padding: 20,
+  },
+
+  photoBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F0FBF4',
+    borderRadius: 16,
+    paddingVertical: 10,
+    marginBottom: 16,
+  },
+
+  photo: {
+    width: 130,
+    height: 100,
   },
 
   label: {

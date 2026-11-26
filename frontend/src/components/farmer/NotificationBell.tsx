@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { getUnreadCount } from '../../services/mockNotifications';
+import { getUnreadCount } from '../../services/notificationsApi';
 
 type Props = {
   // Used to place the bell (for example absolutely inside a header).
@@ -13,11 +13,17 @@ type Props = {
 // It refreshes its red badge every time the screen it is on comes back into view.
 export default function NotificationBell({ style }: Props) {
   const router = useRouter();
-  const [count, setCount] = useState(getUnreadCount());
+  const [count, setCount] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
-      setCount(getUnreadCount());
+      let active = true;
+      getUnreadCount()
+        .then((n) => active && setCount(n))
+        .catch(() => active && setCount(0));
+      return () => {
+        active = false;
+      };
     }, [])
   );
 

@@ -14,7 +14,8 @@ type Props = {
   emptyText: string;
 };
 
-const BAR_COLORS = ['#F5A623', '#22C55E', '#C0392B', '#15803D'];
+// By rank: the highest demand is dark green, then light green, then orange, then red.
+const BAR_COLORS = ['#15803D', '#22C55E', '#F5A623', '#C0392B'];
 // Height of the area where the bars are drawn (the axis numbers use the same height).
 const PLOT_HEIGHT = 120;
 const COLUMN_WIDTH = 60;
@@ -23,7 +24,7 @@ const COLUMN_WIDTH = 60;
 const STALE_MS = 30000;
 
 // Round the top of the chart up to a tidy number, with 3 equal steps (like 0, 5, 10, 15).
-function niceScale(max: number) {
+export function niceScale(max: number) {
   if (!(max > 0)) return { top: 3, ticks: [3, 2, 1, 0] };
   const raw = max / 3;
   const magnitude = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -32,7 +33,7 @@ function niceScale(max: number) {
   return { top, ticks: [top, step * 2, step, 0] };
 }
 
-const formatNumber = (n: number) => String(Math.round(n * 10) / 10);
+export const formatNumber = (n: number) => String(Math.round(n * 10) / 10);
 
 export default function CropForecastCard({ title, kind, emptyText }: Props) {
   const [data, setData] = useState<CropForecastResponse | null>(null);
@@ -67,7 +68,16 @@ export default function CropForecastCard({ title, kind, emptyText }: Props) {
   );
 
   const forecasts = data?.forecasts ?? [];
+  // Highest demand first, so a bar's colour follows its rank and not its position.
+  const rankOrder = [...forecasts]
+    .sort((a, b) => b.predicted_requests - a.predicted_requests)
+    .map((item) => item.forecast_id);
   const { top, ticks } = niceScale(Math.max(0, ...forecasts.map((f) => f.predicted_requests)));
+  // Wide enough for the longest axis number, so big numbers never wrap onto two lines.
+  const axisWidth = Math.max(
+    34,
+    Math.max(...ticks.map((tick) => formatNumber(tick).length)) * 7 + 6
+  );
 
   return (
     <View style={styles.card}>
@@ -102,15 +112,20 @@ export default function CropForecastCard({ title, kind, emptyText }: Props) {
         </View>
       ) : (
         <>
-          <Text style={styles.yAxisTitle}>عدد الطلبات المتوقعة</Text>
-
           <View style={styles.chartRow}>
+            <View style={styles.yTitleBox}>
+              <Text style={styles.yTitleText} numberOfLines={1}>
+                عدد الطلبات المتوقعة
+              </Text>
+            </View>
+
             {/* Axis numbers: each sits exactly at its height inside the plot */}
-            <View style={styles.yAxis}>
+            <View style={[styles.yAxis, { width: axisWidth }]}>
               {ticks.map((tick) => (
                 <Text
                   key={tick}
-                  style={[styles.yAxisLabel, { bottom: (tick / top) * PLOT_HEIGHT - 7 }]}
+                  numberOfLines={1}
+                  style={[styles.yAxisLabel, { width: axisWidth, bottom: (tick / top) * PLOT_HEIGHT - 7 }]}
                 >
                   {formatNumber(tick)}
                 </Text>
@@ -127,7 +142,7 @@ export default function CropForecastCard({ title, kind, emptyText }: Props) {
                 ))}
 
                 <View style={styles.barsRow}>
-                  {forecasts.map((item, index) => (
+                  {forecasts.map((item) => (
                     <View key={item.forecast_id} style={styles.barColumn}>
                       <Text style={styles.barValue}>{formatNumber(item.predicted_requests)}</Text>
                       <View
@@ -138,7 +153,10 @@ export default function CropForecastCard({ title, kind, emptyText }: Props) {
                               PLOT_HEIGHT,
                               (item.predicted_requests / top) * PLOT_HEIGHT
                             ),
-                            backgroundColor: BAR_COLORS[index % BAR_COLORS.length],
+                            backgroundColor:
+                              BAR_COLORS[
+                                Math.min(rankOrder.indexOf(item.forecast_id), BAR_COLORS.length - 1)
+                              ],
                           },
                         ]}
                       />
@@ -243,11 +261,25 @@ const styles = StyleSheet.create({
     color: '#00A65A',
   },
 
-  yAxisTitle: {
-    fontSize: 12,
+  // The axis name, written upward beside the axis numbers.
+  yTitleBox: {
+    width: 18,
+    height: PLOT_HEIGHT,
+    marginLeft: -6, // moves the label left, away from the numbers
+    marginRight: 6, // keeps the chart itself where it was
+  },
+
+  yTitleText: {
+    position: 'absolute',
+    left: (18 - PLOT_HEIGHT) / 2,
+    top: (PLOT_HEIGHT - 14) / 2,
+    width: PLOT_HEIGHT,
+    height: 14,
+    lineHeight: 14,
+    textAlign: 'center',
+    fontSize: 11,
     color: '#64748B',
-    alignSelf: 'flex-start',
-    marginBottom: 4,
+    transform: [{ rotate: '-90deg' }],
   },
 
   chartRow: {

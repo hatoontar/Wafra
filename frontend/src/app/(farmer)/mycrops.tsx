@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -17,6 +18,7 @@ import EditProduceModal, { EditProduceInput } from '../../components/farmer/Edit
 
 import { addFarmerProduce, deleteFarmerProduce, getFarmerProduce, updateFarmerProduce, } from '../../services/api';
 import { getCachedUser } from '../../services/authApi';
+import { getCropImage } from '../../utils/cropImages';
 
 type Produce = {
   id: string;
@@ -265,7 +267,15 @@ const handleCropCare = (item: Produce) => {
 
             <View style={styles.cardContentRow}>
               <View style={[styles.imagePlaceholder, { backgroundColor: item.iconBg }]}>
-                <Ionicons name="nutrition-outline" size={40} color={item.iconColor} />
+                {getCropImage(item.name) ? (
+                  <Image
+                    source={getCropImage(item.name)!}
+                    style={styles.cropPhoto}
+                    resizeMode="contain"
+                  />
+                ) : (
+                  <Ionicons name="nutrition-outline" size={40} color={item.iconColor} />
+                )}
               </View>
 
               <View style={styles.textColumn}>
@@ -459,6 +469,11 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  cropPhoto: {
+    width: 78,
+    height: 78,
   },
 
   textColumn: {
