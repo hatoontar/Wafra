@@ -1,48 +1,18 @@
-
-"""
-Cleaning Code for Dataset 2 (Total Number of Requests per Crop Type)
-====================================================================
-
-Run from the project root folder (the folder that contains "backend"):
-    python backend/data/cleaning/clean_crop_requests.py
-
-Files
------
-Input  (never modified):  backend/data/Total number of requests per crop type CSV.csv
-Output 1 (as before):     backend/data/crop_requests_cleaned.csv
-                          24 selected crops, one row per crop and year.
-                          Includes corrected Melon observations.
-Output 2 (new):           backend/data/crop_requests_grouped.csv
-                          Same as Output 1, but the six leafy vegetables are
-                          replaced by ONE crop called "ورقيات".
-                          This is the file the Forecasting Code reads.
-Output 3 (new):           backend/data/crop_requests_leafy_audit.csv
-                          One row per year: which of the six leafy crops have
-                          a record, which are missing, and whether the year is
-                          included in "ورقيات".
-
-Leafy Vegetables rules
-----------------------
-* Crops: Lettuce, Arugula, Molokhia, Parsley, Mint, Leek.
-  Green Onion is NOT part of the group and stays a separate crop.
-* Yearly value = SUM of the six crops (not the average).
-* A year is included only when ALL six crops have a record for that year.
-  A missing record is never treated as zero.
-* Leek's missing 2025 value is filled using its 2024 value.
-* Melon's missing 2024 value is filled using its 2023 value; actual 2025 is retained.
-
-Columns and encoding of the output files are unchanged:
-crop, year, requests, saved as UTF-8 with BOM (utf-8-sig).
+"""Dataset 2 cleaning: validate, forward-fill, then group leafy vegetables.
+Run directly for the default files or call clean_dataset with upload paths.
 """
 
 import pandas as pd
+import numpy as np
 from pathlib import Path
 
 # File paths
-INPUT_FILE = Path("data/Total number of requests per crop type CSV.csv")
-OUTPUT_FILE = Path("data/crop_requests_cleaned.csv")
-GROUPED_FILE = Path("data/crop_requests_grouped.csv")
-LEAFY_AUDIT_FILE = Path("data/crop_requests_leafy_audit.csv")
+DATA_FOLDER = Path(__file__).resolve().parent.parent
+MISSING_THRESHOLD = 0.05
+INPUT_FILE = DATA_FOLDER / "Total number of requests per crop type CSV.csv"
+OUTPUT_FILE = DATA_FOLDER / "crop_requests_cleaned.csv"
+GROUPED_FILE = DATA_FOLDER / "crop_requests_grouped.csv"
+LEAFY_AUDIT_FILE = DATA_FOLDER / "crop_requests_leafy_audit.csv"
 
 # Selected crops
 SELECTED_CROPS = [
@@ -94,13 +64,12 @@ LEAFY_CROPS = {
 GREEN_ONION = "بصل اخضر"  # stays as a separate crop
 
 
-def check_paths():
+def check_paths(input_file, *outputs):
     """The source file must never be overwritten, and no two outputs may clash."""
 
-    outputs = [OUTPUT_FILE, GROUPED_FILE, LEAFY_AUDIT_FILE]
     resolved = [p.resolve() for p in outputs]
 
-    if INPUT_FILE.resolve() in resolved:
+    if input_file.resolve() in resolved:
         raise ValueError("An output file would overwrite the source file.")
 
     if len(set(resolved)) != len(resolved):
@@ -230,129 +199,116 @@ def group_leafy_vegetables(df):
     return grouped, audit
 
 
-check_paths()
 
-# Read the dataset and rename columns
-df = pd.read_csv(INPUT_FILE, encoding="utf-8-sig")
 
-df = df.rename(columns={
-    "السنة": "year",
-    "اسم المحصول": "crop",
-    "عدد الطلبات": "requests",
-})
+def clean_dataset(input_file=INPUT_FILE, output_file=OUTPUT_FILE,
+                  grouped_file=GROUPED_FILE, leafy_audit_file=LEAFY_AUDIT_FILE,
+                  missing_audit_file=None, new_crops_file=None):
+    input_file, output_file, grouped_file, leafy_audit_file = map(
+        Path, (input_file, output_file, grouped_file, leafy_audit_file))
+    missing_audit_file = Path(missing_audit_file or output_file.with_name("crop_requests_missing_audit.csv"))
+    new_crops_file = Path(new_crops_file or output_file.with_name("crop_requests_new_crops.csv"))
+    check_paths(input_file, output_file, grouped_file, leafy_audit_file, missing_audit_file, new_crops_file)
+    # Validate the original source format before preprocessing.
+    df = pd.read_csv(input_file, encoding="utf-8-sig", keep_default_na=False)
+    df.columns = df.columns.str.strip()
+    columns = {"السنة": "year", "اسم المحصول": "crop", "عدد الطلبات": "requests"}
+    if len(df.columns) != len(columns) or set(df.columns) != set(columns):
+        raise ValueError("Invalid crop dataset format: expected the three original source columns.")
+    if df.empty:
+        raise ValueError("The dataset is empty.")
+    df = df.rename(columns=columns)
+    df["crop"] = df["crop"].astype(str).str.strip()
+    if df["crop"].eq("").any():
+        raise ValueError("Missing crop name.")
+    years = pd.to_numeric(df["year"], errors="coerce")
+    if not np.isfinite(years).all() or (years % 1 != 0).any() or not years.between(1, 9998).all():
+        raise ValueError("Years must be valid whole calendar years.")
+    df["year"] = years.astype(int)
+    raw_requests = df["requests"].astype(str).str.strip()
+    requests = pd.to_numeric(raw_requests, errors="coerce")
+    invalid = raw_requests.ne("") & ~np.isfinite(requests)
+    if invalid.any() or (requests < 0).any():
+        raise ValueError("Request counts must be numeric, finite and non-negative, or blank if missing.")
+    df["requests"] = requests
+    end_year = int(df["year"].max())
 
-df = df[["year", "crop", "requests"]].copy()
+    df["crop"] = df["crop"].replace(CROP_MAPPING)
+    new_names = set(df["crop"]) - set(SELECTED_CROPS)
+    df = df.groupby(["crop", "year"], as_index=False)["requests"].agg(
+        lambda values: values.sum(skipna=False))
+    supported = df[df["crop"].isin(SELECTED_CROPS)]
+    absent = sorted(set(SELECTED_CROPS) - set(supported.loc[supported["requests"].notna(), "crop"]))
+    if absent:
+        raise ValueError(f"Supported crops without valid observations: {absent}")
+    series_by_crop = {}
+    expected_count = missing_count = 0
+    for crop, group in supported.groupby("crop"):
+        series = group.set_index("year")["requests"].sort_index()
+        series = series.reindex(range(int(series.first_valid_index()), end_year + 1))
+        series_by_crop[crop] = series
+        expected_count += len(series)
+        missing_count += int(series.isna().sum())
+    fraction = missing_count / expected_count
+    print(f"Missing observations: {missing_count}/{expected_count} ({fraction:.2%})")
+    if fraction >= MISSING_THRESHOLD:
+        raise ValueError("Missing observations reach or exceed the 5% threshold.")
+    cleaned, audit = [], []
+    for crop, series in series_by_crop.items():
+        filled = series.ffill()
+        for year, value in series.items():
+            if pd.notna(value):
+                source_year = year
+            else:
+                audit.append({"crop": crop, "missing_year": year, "source_year": source_year,
+                              "imputed_value": filled.loc[year]})
+        cleaned.append(pd.DataFrame({"crop": crop, "year": filled.index, "requests": filled.values}))
+    cleaned = pd.concat(cleaned, ignore_index=True).sort_values(["crop", "year"]).reset_index(drop=True)
+    if (cleaned["requests"] % 1 == 0).all():
+        cleaned["requests"] = cleaned["requests"].astype(int)
+    grouped, leafy_audit = group_leafy_vegetables(cleaned)
+    if not grouped.groupby("crop")["year"].max().eq(end_year).all():
+        raise ValueError("Grouped crops do not share the common ending year.")
+    # Unsupported crops are cleaned separately and never enter the supported
+    # missing-value threshold or the database loader inputs.
+    extra_rows = []
+    for crop, group in df[df["crop"].isin(new_names)].groupby("crop"):
+        series = group.set_index("year")["requests"].sort_index()
+        first = series.first_valid_index()
+        if first is None:
+            # Preserve the crop label for the later insufficient-history review.
+            extra_rows.append(pd.DataFrame({"crop": crop, "year": series.index,
+                "requests": series.values, "is_imputed": False,
+                "genuine_observations": 0, "missing_percentage": 100.0}))
+            continue
+        series = series.reindex(range(int(first), end_year + 1))
+        missing = series.isna()
+        filled = series.ffill()
+        for year, value in series.items():
+            if pd.notna(value):
+                source_year = year
+            else:
+                audit.append({"crop": crop, "missing_year": year,
+                              "source_year": source_year, "imputed_value": filled.loc[year]})
+        extra_rows.append(pd.DataFrame({"crop": crop, "year": series.index,
+            "requests": filled.values, "is_imputed": missing.values,
+            "genuine_observations": int(series.notna().sum()),
+            "missing_percentage": 100 * missing.mean()}))
+    extra_columns = ["crop", "year", "requests", "is_imputed",
+                     "genuine_observations", "missing_percentage"]
+    new_crops = (pd.concat(extra_rows, ignore_index=True).sort_values(["crop", "year"])
+                 if extra_rows else pd.DataFrame(columns=extra_columns))
+    missing_audit = pd.DataFrame(audit, columns=["crop", "missing_year", "source_year", "imputed_value"])
+    for frame, path in [(cleaned, output_file), (grouped, grouped_file),
+                        (leafy_audit, leafy_audit_file), (missing_audit, missing_audit_file),
+                        (new_crops, new_crops_file)]:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        frame.to_csv(path, index=False, encoding="utf-8-sig")
+    print(f"Cleaned: {cleaned['crop'].nunique()} crops, {len(cleaned)} rows")
+    print(f"Grouped: {grouped['crop'].nunique()} crops, {len(grouped)} rows")
+    print(f"Additional crop labels for review: {len(new_names)}")
+    return grouped
 
-# Clean values
-df["crop"] = df["crop"].astype(str).str.strip()
-df["year"] = pd.to_numeric(df["year"], errors="coerce")
-df["requests"] = pd.to_numeric(df["requests"], errors="coerce")
-df = df.dropna(subset=["year", "crop", "requests"])
 
-# Standardize crop names
-df["crop"] = df["crop"].replace(CROP_MAPPING)
-
-# Keep selected crops
-df = df[df["crop"].isin(SELECTED_CROPS)].copy()
-
-# Combine duplicate crop-year records
-df = df.groupby(
-    ["crop", "year"], as_index=False
-)["requests"].sum()
-
-# Impute missing Leek value for 2025 using its 2024 value
-leek_2024 = df.loc[
-    (df["crop"] == "كراث") & (df["year"] == 2024),
-    "requests"
-]
-
-if len(leek_2024) != 1:
-    raise ValueError("Expected exactly one Leek record for 2024.")
-
-if not ((df["crop"] == "كراث") & (df["year"] == 2025)).any():
-    df = pd.concat(
-        [
-            df,
-            pd.DataFrame([{
-                "crop": "كراث",
-                "year": 2025,
-                "requests": leek_2024.iloc[0]
-            }])
-        ],
-        ignore_index=True
-    )
-
-    print(
-        f"Leek 2025 imputed using its 2024 value: "
-        f"{leek_2024.iloc[0]}"
-    )
-
-# Fill missing Melon 2024 from 2023, preserving any actual observations.
-if not ((df["crop"] == "شمام") & (df["year"] == 2024)).any():
-    melon_2023 = df.loc[(df["crop"] == "شمام") & (df["year"] == 2023), "requests"]
-    if len(melon_2023) != 1:
-        raise ValueError("Expected exactly one Melon record for 2023.")
-    df = pd.concat([df, pd.DataFrame([{
-        "crop": "شمام", "year": 2024, "requests": melon_2023.iloc[0]
-    }])], ignore_index=True)
-    print(f"Melon 2024 imputed using its 2023 value: {melon_2023.iloc[0]}")
-
-# Remove crops with gaps in their recorded years
-continuous_crops = []
-
-for crop, group in df.groupby("crop"):
-    years = sorted(group["year"].astype(int).unique())
-    expected_years = list(range(years[0], years[-1] + 1))
-
-    if years == expected_years:
-        continuous_crops.append(crop)
-
-removed_for_gaps = sorted(set(df["crop"]) - set(continuous_crops))
-
-if removed_for_gaps:
-    print("Crops removed because of gaps in their years:", removed_for_gaps)
-
-df = df[df["crop"].isin(continuous_crops)].copy()
-
-not_found = sorted(set(SELECTED_CROPS) - set(df["crop"]))
-
-if not_found:
-    print("Selected crops not in the final data:", not_found)
-
-# Sort and save
-df["year"] = df["year"].astype(int)
-df = df.sort_values(["crop", "year"]).reset_index(drop=True)
-
-OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
-df.to_csv(OUTPUT_FILE, index=False, encoding="utf-8-sig")
-
-# ------------------------------------------------------------------
-# Group the six leafy vegetables (new). The cleaned file above is not changed.
-# ------------------------------------------------------------------
-
-grouped_df, leafy_audit = group_leafy_vegetables(df)
-
-excluded = leafy_audit[~leafy_audit["included_in_grouped_file"]]
-
-for _, row in excluded.iterrows():
-    print(
-        f"WARNING: {LEAFY_NAME} {int(row['year'])} excluded "
-        f"(missing: {row['missing_crops']}). Not treated as zero."
-    )
-
-grouped_df.to_csv(GROUPED_FILE, index=False, encoding="utf-8-sig")
-leafy_audit.to_csv(LEAFY_AUDIT_FILE, index=False, encoding="utf-8-sig")
-
-leafy_years = grouped_df.loc[grouped_df["crop"] == LEAFY_NAME, "year"]
-
-print(f"Source file (unchanged):   {INPUT_FILE}")
-print(f"Cleaned file:  {OUTPUT_FILE}  ({df['crop'].nunique()} crops, {len(df)} rows)")
-print(
-    f"Grouped file:              {GROUPED_FILE}  "
-    f"({grouped_df['crop'].nunique()} crops, {len(grouped_df)} rows)"
-)
-print(f"Leafy audit file:          {LEAFY_AUDIT_FILE}")
-print(
-    f"{LEAFY_NAME}: years {int(leafy_years.min())}-{int(leafy_years.max())} "
-    f"({len(leafy_years)} years, sum of six crops)"
-)
+if __name__ == "__main__":
+    clean_dataset()
