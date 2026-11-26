@@ -77,6 +77,10 @@ def run_category_pipeline(uploaded_file_path, admin_email):
 
                 call_command("load_category_forecasts")
 
+                # 5. Regenerate harvest recommendations from the stored forecasts.
+                stage = "harvest_recommendations"
+                call_command("generate_harvest_recommendations")
+
             logger.info(
                 "Category forecasting pipeline completed successfully."
             )
