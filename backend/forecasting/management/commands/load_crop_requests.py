@@ -30,7 +30,7 @@ class Command(BaseCommand):
             "--admin-email",
             type=str,
             required=True,
-            help="Email of an existing admin who owns these datasets.",
+            help="Email of an existing admin uploading these datasets.",
         )
 
     def handle(self, *args, **options):
@@ -139,8 +139,7 @@ class Command(BaseCommand):
         # 5. Create/update datasets and historical records
         # --------------------------------------------------
 
-        created_records = 0
-        updated_records = 0
+        new_records = []
 
         with transaction.atomic():
             for crop, dataset_id in CROP_DATASETS.items():
@@ -162,22 +161,9 @@ class Command(BaseCommand):
                 if dataset and (
                     dataset.type != "Demand"
                     or dataset.frequency != "Yearly"
-                    or dataset.admin_email != admin_email
                 ):
                     raise CommandError(
                         f"Unexpected existing dataset: {dataset_id}"
-                    )
-
-                # Refuse to silently mix old or unexpected records.
-                expected_ids = {
-                    f"CR{dataset_id[2:]}{year}" for year in dates
-                }
-                if DataRecord.objects.filter(
-                    dataset_id=dataset_id
-                ).exclude(record_id__in=expected_ids).exists():
-                    raise CommandError(
-                        f"Unexpected historical records for {dataset_id}. "
-                        "Inspect existing records before importing."
                     )
 
                 DataSet.objects.update_or_create(
@@ -197,43 +183,31 @@ class Command(BaseCommand):
                     year = item["year"]
                     record_id = f"CR{dataset_id[2:]}{year}"
 
-                    existing = DataRecord.objects.filter(
-                        record_id=record_id
-                    ).first()
-
-                    if existing and (
-                        existing.dataset_id != dataset_id
-                        or existing.record_date != dates[year]
-                    ):
-                        raise CommandError(
-                            f"Record ID collision: {record_id}"
+                    new_records.append(
+                        DataRecord(
+                            record_id=record_id,
+                            value=float(item["requests"]),
+                            record_date=dates[year],
+                            dataset_id=dataset_id,
                         )
-
-                    _, created = DataRecord.objects.update_or_create(
-                        record_id=record_id,
-                        defaults={
-                            "value": float(item["requests"]),
-                            "record_date": dates[year],
-                            "dataset_id": dataset_id,
-                        },
                     )
-
-                    if created:
-                        created_records += 1
-                    else:
-                        updated_records += 1
 
                 self.stdout.write(
                     f"Loaded {crop}: {len(records)} records "
                     f"({min(dates)}-{max(dates)})"
                 )
 
+            # Replace only historical records for the supported crop datasets.
+            DataRecord.objects.filter(
+                dataset_id__in=list(CROP_DATASETS.values())
+            ).delete()
+            DataRecord.objects.bulk_create(new_records, batch_size=100)
+
         self.stdout.write(
             self.style.SUCCESS(
-                "\\nCrop request data loaded successfully.\\n"
-                f"Datasets: {len(CROP_DATASETS)}\\n"
-                f"CSV records: {total_records}\\n"
-                f"New records created: {created_records}\\n"
-                f"Existing records updated: {updated_records}"
+                "\nCrop request data loaded successfully.\n"
+                f"Datasets: {len(CROP_DATASETS)}\n"
+                f"CSV records: {total_records}\n"
+                f"Historical records inserted: {len(new_records)}"
             )
         )
