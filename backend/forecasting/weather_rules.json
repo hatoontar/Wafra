@@ -3,7 +3,7 @@
   "fields_note": "Field names are the Weather model fields in result['weather'] (forecasting/weather.py DAILY_VARIABLES_TO_FIELDS). Units are set in the Open-Meteo request: celsius, kmh, mm. Values are daily values for today (timezone Asia/Riyadh): temperature_max and temperature_min are the daily maximum and minimum air temperature at 2 m; precipitation_mm is the daily total; wind_speed_kmh is the daily maximum wind speed at 10 m.",
   "sources_note": "All four thresholds are adapted: each is taken from a source written for a narrower purpose, a different measurement, or a non-agricultural setting, and is applied here as a general daily screening level for field work. Each rule's evidence and limitations explain the adaptation. Source type 'primary' = the issuing body or the original study; 'secondary' = reporting or guidance that restates another body's figure.",
   "messages": {
-    "suitable_ar": "لا تشير بيانات الطقس اليومية إلى عوائق أمام العمل الميداني اليوم. تابع الظروف في مزرعتك خلال اليوم.",
+    "suitable_ar": "لا توجد عوائق جوية أمام العمل الميداني اليوم. تابع الظروف خلال اليوم.",
     "unknown_ar": "بيانات الطقس لليوم غير مكتملة، لذا تعذّر تقييم ملاءمة العمل الميداني. تابع الظروف في مزرعتك.",
     "not_suitable_opening_ar": "الظروف الجوية اليوم غير مناسبة للعمل الميداني بسبب {reasons}."
   },
@@ -23,8 +23,8 @@
           "value": 0
         }
       ],
-      "reason_ar": "احتمال الصقيع",
-      "advice_ar": "قد يتأثر بعض المحاصيل بالصقيع في الصباح الباكر؛ يُفضَّل تأجيل الحصاد والتعامل مع الثمار حتى يزول الصقيع.",
+      "reason_ar": "انخفاض حاد في درجة الحرارة",
+      "advice_ar": "احرص على حماية المحاصيل الحساسة، وأجّل الحصاد حتى ترتفع درجة الحرارة.",
       "evidence": "FAO describes the common practical definition of frost as an air temperature of 0 °C or lower. Penn State Extension advises that frozen fruit should not be touched or moved until fully thawed, which may take several hours after air temperature rises above freezing; WSU Tree Fruit summarises the same guidance.",
       "limitations": "Adapted: the 0 °C value is a meteorological frost definition, and the harvest-handling guidance concerns fruit that is actually frozen, not a temperature trigger. 0 °C is a warning level, not a damage threshold: fruit tissue usually freezes slightly below 0 °C and sensitivity varies by crop and stage. The handling sources concern tree fruit (apples). The daily minimum gives no timing or duration.",
       "sources": [
@@ -56,7 +56,7 @@
         }
       ],
       "reason_ar": "ارتفاع درجة الحرارة في ساعات الذروة",
-      "advice_ar": "لا يعني ذلك إيقاف العمل طوال اليوم؛ تجنّب العمل في ساعات الذروة الحرارية، وأنجز الأعمال الميدانية في الساعات الأبرد في الصباح الباكر أو المساء، مع توفير الماء والظل والاستراحات.",
+      "advice_ar": "تجنّب العمل خلال ساعات الحرارة المرتفعة، ونفّذ الأعمال في الصباح الباكر أو المساء، مع توفير الماء والظل والاستراحات.",
       "evidence": "Cal/OSHA Title 8 §3395 requires high-heat procedures when the temperature equals or exceeds 95 °F (35 °C); agriculture is one of the industries covered. The procedures include water, shade, rest and work-schedule adjustment.",
       "limitations": "Adapted from an occupational heat-safety standard for outdoor workers, not a crop or agronomic threshold. It is a trigger for precautions, not a stop-work level: the concern is the peak heat hours, not the whole day. Air temperature only: no humidity, sun or workload, so no heat index. In much of Saudi Arabia this threshold is reached on most summer days.",
       "sources": [
@@ -83,7 +83,7 @@
         }
       ],
       "reason_ar": "الرياح القوية",
-      "advice_ar": "يُفضَّل تأجيل الأعمال الميدانية في المناطق المكشوفة حتى تهدأ الرياح، مع الحذر من الغبار وتطاير المواد والأغطية.",
+      "advice_ar": "أجّل العمل في المناطق المكشوفة حتى تهدأ الرياح، واحذر الغبار وتطاير المواد والأغطية.",
       "evidence": "Saudi NCM alerts associate 50-59 km/h winds with near-zero horizontal visibility. US OSHA treats winds above 48.3 km/h (30 mph) as high wind when work involves material handling. Two independent sources agree at about 50 km/h.",
       "limitations": "Adapted from meteorological alert levels and an occupational definition; no agricultural source defines a general field-work wind limit. NCM wording is not consistent: some alerts call 50-59 km/h 'strong' (شديدة), others use the same word for 40-49 km/h, so a day with a 40-49 km/h 'strong wind' alert is still shown as suitable. The NCM evidence comes from news reports of NCM alerts, not from an NCM page defining the levels. CFA Victoria advises stopping machine harvesting of dry crops at about 35 km/h because of fire risk; that stricter, activity-specific limit is not applied here. The value is the daily maximum at 10 m, with no timing or gusts.",
       "sources": [
@@ -125,7 +125,7 @@
         }
       ],
       "reason_ar": "الأمطار المتوقعة",
-      "advice_ar": "يُفضَّل تأجيل الأعمال الميدانية، وخاصة ما يتطلب دخول الآليات إلى الحقل، حتى تجف التربة بما يكفي.",
+      "advice_ar": "أجّل الأعمال التي تتطلب دخول الآليات إلى الحقل حتى تجف التربة بما يكفي.",
       "evidence": "Peer-reviewed Brazilian workable-day studies treat a day as suitable for field operations with machinery when daily rainfall is below 5 mm, together with soil moisture between 40 and 90% of available water; a UNESP sugarcane study also uses a rainfall-only criterion. Teagasc advises that field traffic is safe from irreversible compaction one or two days after rain, depending on intensity.",
       "limitations": "Adapted: in the studies, 5 mm is used mainly together with soil moisture (not available here), for machinery work, in humid regions; here it is applied alone as a general field-work level. Arid sandy soils dry faster. The daily total gives no timing. Light rain below 5 mm can still wet produce and is not flagged.",
       "sources": [
