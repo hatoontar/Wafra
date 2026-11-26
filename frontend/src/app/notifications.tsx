@@ -8,6 +8,7 @@ import {
   getNotifications,
   markAllRead,
   markRead,
+  setUnreadCount,
   type AppNotification,
   type NotificationGroup,
 } from '../services/notificationsApi';
@@ -32,8 +33,13 @@ export default function NotificationsScreen() {
 
   const load = useCallback(async () => {
     try {
-      setItems(await getNotifications());
+      const list = await getNotifications();
+      setItems(list);
       setFailed(false);
+      // Opening the screen counts as seeing everything: save them as read now, so the bell
+      // badge is clear when the farmer leaves. The cards stay highlighted until the next visit.
+      markAllRead(list);
+      setUnreadCount(0);
     } catch {
       setFailed(true);
     } finally {
@@ -47,11 +53,6 @@ export default function NotificationsScreen() {
       load();
     }, [load])
   );
-
-  const handleMarkAll = async () => {
-    setItems((current) => current.map((n) => ({ ...n, read: true })));
-    await markAllRead(items);
-  };
 
   const handleOpen = async (item: AppNotification) => {
     setItems((current) => current.map((n) => (n.id === item.id ? { ...n, read: true } : n)));
@@ -151,25 +152,15 @@ export default function NotificationsScreen() {
           </View>
         )}
 
-        {GROUPS.map((group, groupIndex) => {
+        {GROUPS.map((group) => {
           const groupItems = visible.filter((n) => n.group === group.key);
           if (groupItems.length === 0) return null;
-
-          const isFirstGroup =
-            GROUPS.findIndex((g) => visible.some((n) => n.group === g.key)) ===
-            groupIndex;
 
           return (
             <View key={group.key} style={styles.groupBlock}>
               <View style={styles.groupHeader}>
                 <Text style={styles.groupTitle}>{group.label}</Text>
 
-                {isFirstGroup && unreadCount > 0 && (
-                  <Pressable style={styles.markAllButton} onPress={handleMarkAll}>
-                    <Ionicons name="checkmark-done" size={16} color="#047857" />
-                    <Text style={styles.markAllText}>تحديد الكل كمقروء</Text>
-                  </Pressable>
-                )}
               </View>
 
               {groupItems.map((item) => (
@@ -324,12 +315,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#111827',
     textAlign: 'right',
-  },
-
-  markAllButton: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 4,
   },
 
   markAllText: {

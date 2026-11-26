@@ -5,6 +5,7 @@
 // phone only (SecureStore), so it is forgotten if the app is reinstalled or a new phone is used.
 
 import * as SecureStore from 'expo-secure-store';
+import { useEffect, useState } from 'react';
 import { apiRequest } from './api';
 
 export type NotificationGroup = 'today' | 'yesterday' | 'week' | 'older';
@@ -87,9 +88,31 @@ export async function getNotifications(): Promise<AppNotification[]> {
   });
 }
 
-export async function getUnreadCount(): Promise<number> {
+// One shared number for the red badge, so the bell on every screen shows the same count.
+let unreadCount = 0;
+const listeners = new Set<(count: number) => void>();
+
+export function setUnreadCount(count: number) {
+  unreadCount = count;
+  listeners.forEach((listener) => listener(count));
+}
+
+// Asks the server and updates every bell.
+export async function refreshUnreadCount() {
   const items = await getNotifications();
-  return items.filter((n) => !n.read).length;
+  setUnreadCount(items.filter((n) => !n.read).length);
+}
+
+export function useUnreadCount() {
+  const [count, setCount] = useState(unreadCount);
+  useEffect(() => {
+    listeners.add(setCount);
+    setCount(unreadCount);
+    return () => {
+      listeners.delete(setCount);
+    };
+  }, []);
+  return count;
 }
 
 export async function markRead(id: string) {
