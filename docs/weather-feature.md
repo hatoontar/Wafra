@@ -1,16 +1,17 @@
 # Wafra Weather Feature — Technical Documentation
 
-**Scope:** the weather feature as merged into `main` (last weather change: `1fdc4bf`, 23 November 2026).
-It covers the backend (`backend/forecasting/`), the API contract, the recommendation rules, the
-farmer app's weather card, and the test results. The development history is kept in
-[`build-roadmap.md`](../build-roadmap.md).
+**Scope:** the weather feature as merged into `main` (PR #13 merge `c1122c2`, 26 November 2026).
+It covers the backend (`backend/forecasting/`), the API contract, the field-work suitability
+indicator, the farmer app's weather card, and the test results. The development history is kept
+in [`build-roadmap.md`](../build-roadmap.md).
 
 ---
 
 ## 1. Overview
 
 - **What it does:** shows a farmer today's daily weather for the farm's registered city and
-  region, plus up to three general (not crop-specific) agricultural recommendations.
+  region, plus a **field-work suitability indicator**: whether today's weather suits general
+  field work (suitable / not suitable / unknown), with a short Arabic explanation.
 - **Who can use it:** farmers only. Buyers get `403 FARMERS_ONLY` from `GET /api/weather`.
   The regions/cities list (`GET /api/weather/locations`) is public, because registration for
   both farmers and buyers uses it.
@@ -23,7 +24,9 @@ farmer app's weather card, and the test results. The development history is kept
     day without calling Open-Meteo. If a fetch or save fails, the next request on the same
     day tries again, so a location can have more than one request on a day with failures.
   - No weather condition or weather code is stored or returned.
-  - Recommendations come from a rules file with documented evidence, limitations and sources.
+  - The field-work rules and all their Arabic texts live in a rules file with documented
+    evidence, limitations and sources (section 6).
+  - Weather is **not** an input to demand forecasting or to harvest recommendations.
 
 ## 2. Files
 
@@ -33,10 +36,10 @@ farmer app's weather card, and the test results. The development history is kept
 |---|---|
 | `weather.py` | Cities CSV loading and lookup, Riyadh date, Open-Meteo request and validation, saving the `Weather` row, statuses |
 | `weather_responses.py` | Pure response builders (`weather_body`, `weather_error`, `locations_body`, `locations_error`) and the `ErrorInfo` errors |
-| `weather_views.py` | `weather_view` and `locations_view`: authentication, farmer check, rate limits, recommendations |
+| `weather_views.py` | `weather_view` and `locations_view`: authentication, farmer check, rate limits, the `fieldWork` result |
 | `location_validation.py` | `check_location(*, region, city)` for exact region/city validation (used by `accounts`) |
-| `weather_rules.json` | The four recommendation rules, with evidence, limitations and sources |
-| `weather_rules.py` | Rules engine: validates the JSON, evaluates rules, never raises to the view |
+| `weather_rules.json` | The four field-work rules (version 2), the Arabic messages and status labels, with evidence, limitations and sources |
+| `weather_rules.py` | Rules engine: validates the JSON, evaluates today's values, builds the Arabic message, never raises to the view |
 | `urls.py` | Routes `weather` and `weather/locations` (included under `api/`) |
 | `test_weather.py`, `test_weather_db.py`, `test_weather_responses.py`, `test_location_validation.py`, `test_weather_views.py`, `test_weather_rules.py` | Tests (section 9) |
 
@@ -47,9 +50,9 @@ sample: 1,045 city-region pairs in 13 regions).
 
 | File | Role |
 |---|---|
-| `services/weatherApi.ts` | `getWeather()` and the `useWeather()` hook (loading, refresh, errors, recommendations) |
-| `components/farmer/WeatherCard.tsx` | The weather card, recommendations box and location-fix window |
-| `app/(farmer)/fhome.tsx` | Farmer Home: places the card, pull-to-refresh, refresh pill, reload on focus, logout on `UNAUTHORIZED` |
+| `services/weatherApi.ts` | `getWeather()` and the `useWeather()` hook (loading, refresh, errors, `fieldWork`); the `FieldWork` type |
+| `components/farmer/WeatherCard.tsx` | The weather card, the field-work box and the location-fix window |
+| `app/(farmer)/fhome.tsx` | Farmer Home: places the card, pull-to-refresh, refresh pill, reload on focus, logout on `UNAUTHORIZED` (restructured in PR #15 with the shared `FarmerHeader`; see section 8) |
 | `components/LocationFields.tsx` | Region and city pickers fed by `GET /api/weather/locations` |
 
 ### Owned by the accounts app (used by the weather feature)
@@ -83,6 +86,8 @@ sample: 1,045 city-region pairs in 13 regions).
    - `current`: the returned row is for today;
    - `outdated`: fetching or saving failed and an older row exists (returned unchanged);
    - `unavailable`: no usable row (unknown location, or nothing stored and the fetch or save failed).
+7. **Field work.** For `current` weather only, `weather_rules.get_field_work(weather)` evaluates
+   today's stored values (section 6). For `outdated` weather the result is `null`.
 
 ### Daily variables and units
 
@@ -125,20 +130,26 @@ Arabic message. Paths have no trailing slash (`/api/weather/` returns 404).
     "precipitationMm": 0.0,
     "sunlightHours": 10.5
   },
-  "recommendations": [
-    { "id": "heat_extreme", "category": "heat", "message": "حرارة مرتفعة اليوم (40°م أو أكثر). راقب نباتاتك من الإجهاد الحراري، ويُفضَّل الري صباحًا أو مساءً بما يناسب محصولك ونظام الري." }
-  ]
+  "fieldWork": {
+    "status": "not_suitable",
+    "label": "غير مناسب",
+    "reasons": ["heat"],
+    "message": "الظروف الجوية اليوم غير مناسبة للعمل الميداني بسبب ارتفاع درجة الحرارة في ساعات الذروة. تجنّب العمل خلال ساعات الحرارة المرتفعة، ونفّذ الأعمال في الصباح الباكر أو المساء، مع توفير الماء والظل والاستراحات."
+  }
 }
 ```
 
 (Example values for a hot day. `status` is `current` or `outdated`; measurement values are not rounded.)
 
-- **`recommendations`:**
-  - `status` `current`: up to 3 items `{id, category, message}`, in priority order (section 6);
-    an empty list when no rule applies.
-  - `status` `outdated`: always `[]` (no advice for an old day).
-  - If the rules file cannot be loaded, the error is logged and the list is `[]`; the weather
-    is still returned.
+- **`fieldWork`:**
+  - `status`: `suitable`, `not_suitable` or `unknown` (section 6).
+  - `label`: the Arabic status label: «مناسب», «غير مناسب» or «غير محدد».
+  - `reasons`: the matched rule IDs in priority order (`frost`, `heat`, `wind`, `rain`); `[]`
+    when the status is `suitable` or `unknown`.
+  - `message`: the complete Arabic text to show.
+  - `null` when the weather is `outdated` (no assessment for an old day), or when the rules file
+    cannot be loaded (the error is logged; the weather is still returned with status 200).
+- The `recommendations` key used before F3 no longer exists.
 
 **Errors:**
 
@@ -151,7 +162,7 @@ Arabic message. Paths have no trailing slash (`/api/weather/` returns 404).
 | 429 | `TOO_MANY_REQUESTS` | Rate limit exceeded | accounts |
 | 503 | `WEATHER_UNAVAILABLE` | No usable weather, or the cities data could not be loaded: «تعذر تحميل بيانات الطقس حاليًا. يرجى المحاولة لاحقًا.» | `weather_responses.py` |
 
-Error responses never contain a `recommendations` key.
+Error responses never contain a `fieldWork` key.
 
 ### `GET /api/weather/locations`
 
@@ -180,126 +191,157 @@ weather card uses it to fix unsupported locations.
   in the list. They get `422 LOCATION_NOT_SUPPORTED`, and the app offers «تعديل الموقع» to pick
   a valid region and city (verified in Stage 7, T7).
 
-## 6. Recommendations
+## 6. Field-work suitability indicator
 
-General, non-crop-specific advice derived from today's stored values. Rules live in
-`weather_rules.json` (version 1, `max_recommendations: 3`). Each source is marked `primary`
-(published by the issuing organization or authors) or `secondary` (press reporting of an
-organization's guidance, used only as a supplementary source).
+A daily screening signal: does today's weather suit general field work? It replaces the
+general recommendations of R0–R4 (approved by the supervisor). It is based on today's stored
+daily values only; it is not a measurement of conditions in the field.
 
-| Priority | `id` | `category` | Condition |
+### Decision logic
+
+| Status | Label | When |
+|---|---|---|
+| `not_suitable` | «غير مناسب» | At least one factor reaches its threshold. Field work is unsuitable for all or part of the day; the advice for each factor says what to avoid (for heat, only the peak heat hours). This applies even if another value is missing. |
+| `unknown` | «غير محدد» | No factor is met, but at least one value the rules test is missing or not a finite number. **Missing data is never shown as suitable.** |
+| `suitable` | «مناسب» | All four values are present and none reaches its threshold. |
+
+The values checked for `unknown` are taken from the fields the rules use, not from a fixed
+list. The stored `Weather` fields are all required, so in practice `unknown` only occurs if the
+data passed to the engine is incomplete; it is fully covered by the automated tests.
+
+### Thresholds
+
+All four thresholds are **adapted**: each comes from a source written for a narrower purpose, a
+different measurement, or a non-agricultural setting, and is applied here as a general daily
+screening level.
+
+| Priority | `id` | Field | Condition |
 |---|---|---|---|
-| 1 | `frost` | `cold` | `temperature_min` ≤ 0 °C |
-| 2 | `heat_extreme` | `heat` | `temperature_max` ≥ 40 °C |
-| 3 | `wind_spray` | `wind` | `wind_speed_kmh` > 16 km/h |
-| 4 | `rain_irrigation` | `rain` | `precipitation_mm` ≥ 5 mm |
+| 1 | `frost` | `temperature_min` | ≤ 0 °C |
+| 2 | `heat` | `temperature_max` | ≥ 35 °C |
+| 3 | `wind` | `wind_speed_kmh` | ≥ 50 km/h |
+| 4 | `rain` | `precipitation_mm` | ≥ 5 mm |
 
-### 1. Frost (`frost`)
+The rule ID `frost` is part of the API (`reasons`); the farmer sees the wording «انخفاض حاد في
+درجة الحرارة».
 
-- **Condition:** `temperature_min` ≤ 0 °C
-- **Message (`message_ar`, exact):**
+### Arabic texts (exact, from `weather_rules.json`)
 
-  > تشير بيانات اليوم إلى احتمال صقيع (الصغرى صفر أو أقل). غطِّ النباتات الحساسة، وتابع تنبيهات المركز الوطني للأرصاد.
+| Key | Text |
+|---|---|
+| Suitable | «لا توجد عوائق جوية أمام العمل الميداني اليوم. تابع الظروف خلال اليوم.» |
+| Unknown | «بيانات الطقس لليوم غير مكتملة، لذا تعذّر تقييم ملاءمة العمل الميداني. تابع الظروف في مزرعتك.» |
+| Not-suitable opening | «الظروف الجوية اليوم غير مناسبة للعمل الميداني بسبب {reasons}.» |
 
-- **Evidence:** FAO defines frost as air temperature at or below 0 °C and lists passive protection methods. MEWA describes NCM agrometeorology as providing early warning of weather hazards affecting crops.
-- **Limitations:** Uses today's daily minimum only. The minimum usually occurs around dawn, so the frost event may already have passed when the farmer opens the app. General awareness message, not crop-specific.
+| Rule | Reason (`reason_ar`) | Advice (`advice_ar`) |
+|---|---|---|
+| `frost` | «انخفاض حاد في درجة الحرارة» | «احرص على حماية المحاصيل الحساسة، وأجّل الحصاد حتى ترتفع درجة الحرارة.» |
+| `heat` | «ارتفاع درجة الحرارة في ساعات الذروة» | «تجنّب العمل خلال ساعات الحرارة المرتفعة، ونفّذ الأعمال في الصباح الباكر أو المساء، مع توفير الماء والظل والاستراحات.» |
+| `wind` | «الرياح القوية» | «أجّل العمل في المناطق المكشوفة حتى تهدأ الرياح، واحذر الغبار وتطاير المواد والأغطية.» |
+| `rain` | «الأمطار المتوقعة» | «أجّل الأعمال التي تتطلب دخول الآليات إلى الحقل حتى تجف التربة بما يكفي.» |
+
+**How a not-suitable message is built:** the opening, with the matched reasons joined by « و» in
+priority order, followed by each matched rule's advice in the same order. Example for wind and
+rain together:
+
+> الظروف الجوية اليوم غير مناسبة للعمل الميداني بسبب الرياح القوية والأمطار المتوقعة. أجّل العمل في المناطق المكشوفة حتى تهدأ الرياح، واحذر الغبار وتطاير المواد والأغطية. أجّل الأعمال التي تتطلب دخول الآليات إلى الحقل حتى تجف التربة بما يكفي.
+
+### Evidence, limitations and sources per rule
+
+#### 1. Sharp temperature drop (`frost`), `temperature_min` ≤ 0 °C
+
+- **Evidence:** FAO describes the common practical definition of frost as an air temperature of 0 °C or lower. Penn State Extension advises that frozen fruit should not be touched or moved until fully thawed, which may take several hours after air temperature rises above freezing; WSU Tree Fruit summarises the same guidance.
+- **Limitations:** Adapted: the 0 °C value is a meteorological frost definition, and the harvest-handling guidance concerns fruit that is actually frozen, not a temperature trigger. 0 °C is a warning level, not a damage threshold: fruit tissue usually freezes slightly below 0 °C and sensitivity varies by crop and stage. The handling sources concern tree fruit (apples). The daily minimum gives no timing or duration.
 - **Sources:**
   - [FAO (2005) Frost Protection: fundamentals, practice and economics, Ch. 1](https://www.fao.org/4/y7223e/y7223e07.htm) (primary)
-  - [FAO (2005) Frost Protection, passive protection methods](https://www.fao.org/4/y7223e/y7223e0e.htm) (primary)
-  - [MEWA: role of agrometeorology (NCM) in reducing weather impacts on crops](https://www.mewa.gov.sa/ar/MediaCenter/News/Pages/News10722020.aspx) (primary)
+  - [Penn State Extension: Fruit Harvest - Handling of Frozen Apples](https://extension.psu.edu/fruit-harvest-handling-of-frozen-apples) (primary)
+  - [WSU Tree Fruit: Apple frost damage during harvest](https://treefruit.wsu.edu/?p=16199) (secondary)
 
-### 2. Extreme heat (`heat_extreme`)
+#### 2. Heat (`heat`), `temperature_max` ≥ 35 °C
 
-- **Condition:** `temperature_max` ≥ 40 °C
-- **Message (`message_ar`, exact):**
-
-  > حرارة مرتفعة اليوم (40°م أو أكثر). راقب نباتاتك من الإجهاد الحراري، ويُفضَّل الري صباحًا أو مساءً بما يناسب محصولك ونظام الري.
-
-- **Evidence:** Research reports adverse effects on flowering and fruit set above 35 °C in tomato and reduced fruit set under heat in fruiting vegetables. MEWA agricultural extension (secondary press report) advised farmers in several regions to avoid irrigating during high heat and to irrigate in the early morning or evening; a MEWA primary page gives the same timing advice for trees in summer.
-- **Limitations:** 40 °C is a proposed alert threshold for this app, not a universal crop-damage threshold. Evidence on flowering and fruit set comes mainly from fruiting crops such as tomato. The irrigation-timing advice is general guidance, not a universal instruction for all crops or irrigation systems: the MEWA primary source concerns trees, and extension research suggests timing matters less for drip irrigation.
+- **Evidence:** Cal/OSHA Title 8 §3395 requires high-heat procedures when the temperature equals or exceeds 95 °F (35 °C); agriculture is one of the industries covered. The procedures include water, shade, rest and work-schedule adjustment.
+- **Limitations:** Adapted from an occupational heat-safety standard for outdoor workers, not a crop or agronomic threshold. It is a trigger for precautions, not a stop-work level: the concern is the peak heat hours, not the whole day. Air temperature only: no humidity, sun or workload, so no heat index. In much of Saudi Arabia this threshold is reached on most summer days.
 - **Sources:**
-  - [ICAR, Indian Journal of Agricultural Sciences: tomato under high temperature](https://epubs.icar.org.in/index.php/IJAgS/article/download/38052/17085/87674) (primary)
-  - [Frontiers in Plant Science (2021): heat stress tolerance in tomato (review)](https://www.frontiersin.org/articles/10.3389/fpls.2021.786688/full) (primary)
-  - [Sabq newspaper (1 July 2024): secondary report of MEWA agricultural extension weather advice to farmers](https://sabq.org/article/ojtRvmv) (secondary)
-  - [MEWA: summer irrigation in early morning or late evening](https://www.mewa.gov.sa/en/MediaCenter/News/Pages/afforestation-environmental-sustainability-saudi.aspx) (primary)
-  - [Penn State Extension: Does it matter what time of day you irrigate with drip irrigation?](https://extension.psu.edu/does-it-matter-what-time-of-day-you-irrigate-with-drip-irrigation) (primary)
+  - [Cal/OSHA: Title 8 §3395 Heat Illness Prevention in Outdoor Places of Employment](https://www.dir.ca.gov/title8/3395.html) (primary)
+  - [Cal/OSHA: Frequently Asked Questions Related to Outdoor Heat Illness Prevention](https://www.dir.ca.gov/DOSH/heatIllnessQA.html) (primary)
 
-### 3. Strong wind (spraying) (`wind_spray`)
+#### 3. Strong wind (`wind`), `wind_speed_kmh` ≥ 50 km/h
 
-- **Condition:** `wind_speed_kmh` > 16 km/h
-- **Message (`message_ar`, exact):**
-
-  > قد تشتد الرياح اليوم. تحقّق من سرعتها في المزرعة قبل رش المبيدات، وتجنّب الرش إذا تجاوزت نحو 16 كم/ساعة، والتزم بتعليمات ملصق المنتج.
-
-- **Evidence:** Extension and regulatory guidance identifies wind above 10 mph (about 16 km/h) as a main cause of spray drift and advises against spraying above it. MEWA agricultural extension (secondary press report) advised farmers to avoid pest control during windy periods. Product labels may set their own limits.
-- **Limitations:** The value is the daily maximum at 10 m, not the wind at spraying time or spray height. The message asks the farmer to check actual conditions; it does not prohibit spraying for the whole day.
+- **Evidence:** Saudi NCM alerts associate 50-59 km/h winds with near-zero horizontal visibility. US OSHA treats winds above 48.3 km/h (30 mph) as high wind when work involves material handling. Two independent sources agree at about 50 km/h.
+- **Limitations:** Adapted from meteorological alert levels and an occupational definition; no agricultural source defines a general field-work wind limit. NCM wording is not consistent: some alerts call 50-59 km/h 'strong' (شديدة), others use the same word for 40-49 km/h, so a day with a 40-49 km/h 'strong wind' alert is still shown as suitable. The NCM evidence comes from news reports of NCM alerts, not from an NCM page defining the levels. CFA Victoria advises stopping machine harvesting of dry crops at about 35 km/h because of fire risk; that stricter, activity-specific limit is not applied here. The value is the daily maximum at 10 m, with no timing or gusts.
 - **Sources:**
-  - [University of Kentucky: Pesticide drift (PSEP)](https://www.uky.edu/Ag/Entomology/PSEP/pdfs/65drift.pdf) (primary)
-  - [Minnesota Department of Agriculture: herbicide drift management](https://www.mda.state.mn.us/sites/default/files/docs/2026-04/herbdriftmgmt_0.pdf) (primary)
-  - [University of Minnesota Extension: Too windy to spray](https://extension.umn.edu/herbicides/too-windy-to-spray) (primary)
-  - [Sabq newspaper (1 July 2024): secondary report of MEWA agricultural extension weather advice to farmers](https://sabq.org/article/ojtRvmv) (secondary)
+  - [Okaz: NCM alert, strong winds 50-59 km/h on Jeddah with near-zero visibility](https://www.okaz.com.sa/ampArticle/2143161) (secondary)
+  - [Okaz: NCM alert, strong winds 40-49 km/h on Hail](https://www.okaz.com.sa/local/na/2236986) (secondary)
+  - [US eCFR: 29 CFR 1926.968 Definitions (high wind)](https://www.ecfr.gov/current/title-29/subtitle-B/chapter-XVII/part-1926/subpart-V/section-1926.968) (primary)
+  - [Nevada OSHA: High Winds Guidance for Nevada Businesses](https://dir.nv.gov/uploadedFiles/dirnvgov/content/OSHA/Guidance/High%20Winds%20Guidance.pdf) (secondary)
+  - [CFA Victoria: Harvest fire safety](https://www.cfa.vic.gov.au/plan-prepare/how-to-prepare-your-property/farms/harvest-fire-safety) (primary)
 
-### 4. Rain (review irrigation) (`rain_irrigation`)
+#### 4. Rain (`rain`), `precipitation_mm` ≥ 5 mm
 
-- **Condition:** `precipitation_mm` ≥ 5 mm
-- **Message (`message_ar`, exact):**
-
-  > يُتوقع مطر اليوم (5 ملم أو أكثر). راجع جدول الري، فقد تحتاج إلى ري أقل بحسب كمية المطر الفعلية وحالة التربة.
-
-- **Evidence:** FAO: irrigation need equals crop water need minus effective rainfall, and effectiveness depends on climate, soil and root depth. Several methods in FAO's effective-rainfall paper disregard daily rain below about 5-6 mm. Saudi reference evapotranspiration averages about 5 mm/day in January and over 15 mm/day in July.
-- **Limitations:** ADAPTED threshold: 5 mm is taken from FAO-documented methods (mainly rice, outside Saudi Arabia). It is not a scientifically established universal threshold for Saudi farms. Reminder only: no automatic irrigation reduction is recommended.
+- **Evidence:** Peer-reviewed Brazilian workable-day studies treat a day as suitable for field operations with machinery when daily rainfall is below 5 mm, together with soil moisture between 40 and 90% of available water; a UNESP sugarcane study also uses a rainfall-only criterion. Teagasc advises that field traffic is safe from irreversible compaction one or two days after rain, depending on intensity.
+- **Limitations:** Adapted: in the studies, 5 mm is used mainly together with soil moisture (not available here), for machinery work, in humid regions; here it is applied alone as a general field-work level. Arid sandy soils dry faster. The daily total gives no timing. Light rain below 5 mm can still wet produce and is not flagged.
 - **Sources:**
-  - [FAO Irrigation Water Management, Training Manual 3, Ch. 3: Effective rainfall](https://www.fao.org/4/s2022e/s2022e03.htm) (primary)
-  - [FAO Irrigation Water Management, Training Manual 3: irrigation water need](https://www.fao.org/3/S2022E/s2022e08.htm) (primary)
-  - [FAO Irrigation and Drainage Paper 25 (Dastane): Effective rainfall in irrigated agriculture](https://www.fao.org/3/X5560E/x5560e03.htm) (primary)
-  - [KSU / ASABE (2010): Spatio-temporal variability of evapotranspiration over Saudi Arabia](https://wrc.ksu.edu.sa/sites/awc.ksu.edu.sa/files/imce_images/spatio-temporal_variability_of_evapotranspiration_0.pdf) (primary)
+  - [Monteiro et al. (2014) Working days for soil management as a function of rainfall and soil moisture in different Brazilian regions, Rev. Ambiente & Água](https://www.scielo.br/j/ambiagua/a/WHmBBRjbGDsFCpHDTCsvrpq/abstract/?lang=en) (primary)
+  - [UNESP repository: Number of workable days for sugarcane in Brazil considering the water balance](https://educapes.capes.gov.br/handle/11449/299083) (primary)
+  - [Teagasc: Finding a suitable soil moisture range for safe field operations in grassland](https://teagasc.ie/news--events/daily/finding-a-suitable-soil-moisture-range-for-safe-field-operations-in-grassland/) (primary)
+
+Each source is marked `primary` (the issuing body or the original study) or `secondary`
+(reporting or guidance that restates another body's figure).
 
 ### How the engine works (`weather_rules.py`)
 
-- **Matching:** a rule applies when all of its conditions hold. If a field a rule tests is
-  missing or not a finite number, that rule is skipped.
-- **Order and limit:** rules are sorted by `priority`; at most `max_recommendations` (3) are
-  returned. Each item is `{id, category, message}`; `evidence`, `limitations` and `sources`
-  never leave the backend.
+- **Matching:** a rule matches when all of its conditions hold. A condition on a missing or
+  non-finite value does not hold. All matched rules are reported (at most four).
+- **Status:** at least one match → `not_suitable`; otherwise `unknown` if any field the rules
+  test is missing or not a finite number (or the weather is not an object); otherwise `suitable`.
+- **Message:** built as described above. `{reasons}` is filled with `str.replace`, so braces
+  elsewhere in the texts are kept as they are.
 - **Validation:** the whole file is rejected (`RulesError`) if anything is invalid, for example:
-  - `version` is not the integer 1 (booleans and `1.0` are rejected);
-  - `max_recommendations` is not a positive integer;
-  - a rule misses a required key, or has an empty message, evidence or limitations text;
+  - `version` is not the integer 2 (booleans, `2.0` and `"2"` are rejected);
+  - `messages` is not an object with the three non-empty texts, or the opening does not contain
+    `{reasons}` exactly once;
+  - `status_labels_ar` does not have a non-empty label for each of the three statuses;
+  - a rule misses a required key (`id`, `priority`, `conditions`, `reason_ar`, `advice_ar`,
+    `evidence`, `limitations`, `sources`), or has an empty text;
   - `field` is not one of the seven `Weather` measurement fields, or is not a string;
   - `operator` is not one of `>=`, `>`, `<=`, `<`, or is not a string;
-  - `value` is not a finite number;
+  - `value` is not a finite number; `priority` is not an integer;
   - ids or priorities are duplicated, or a source has no title or URL.
 - **Loading:** the file is read once per process after the first successful load. A failed
   load is logged and not cached, so the next request tries again.
-- **Fail-safe:** `get_recommendations()` never raises; on any rules problem it returns `[]`.
+- **Fail-safe:** `get_field_work()` never raises; on any rules problem it returns `None`, which
+  the API sends as `fieldWork: null`.
+- `evidence`, `limitations` and `sources` never leave the backend.
 
 ### Considered but not adopted
 
 | Candidate | Decision | Reason |
 |---|---|---|
-| Heat ≥ 35 °C (`heat_high`) | Dropped | Would trigger on most summer days in Saudi Arabia |
-| Chilling, minimum < 10 °C | Deferred | Impact depends heavily on crop sensitivity |
-| Hot and dry spraying (max > 25 °C and mean RH < 40%) | Dropped | Daily max/mean values do not match how the guidance is applied |
-| Rain and spraying | Dropped | A daily total does not tell whether rain falls before or after spraying |
-| Humidity / fungal disease | Not proposed | Guidance is based on hours above 90% RH; a daily mean cannot show that |
-| Sunshine | Not proposed | No evidence-based general farmer action found |
+| Wind 35 km/h (CFA Victoria) | Not applied | Specific to fire risk when machine-harvesting dry crops; too strict as a general field-work limit (recorded in the wind limitations) |
+| Rain 1 mm | Not applied | A climate "wet day" definition, not an agricultural one |
+| Rain 2.5 mm or 10 mm | Not applied | Used only together with soil moisture, or for outdoor work in general; 5 mm has the most direct agricultural support |
+| Heat 40 °C (previous rule) | Replaced by 35 °C | 35 °C follows the occupational high-heat trigger for agriculture |
+| R0–R4 general recommendations (frost, heat ≥ 40 °C, spraying wind > 16 km/h, rain ≥ 5 mm irrigation reminder) | Replaced in F3 | Replaced by the field-work indicator with the supervisor's approval |
 
 ## 7. Changing the rules safely
 
 1. Work on a feature branch, never directly on `main`.
-2. **Message wording only:** edit `message_ar`. Keep it consistent with the rule's `evidence` and
-   `limitations` (for example, the frost message must not imply the frost is still coming).
+2. **Wording only:** edit `messages`, `status_labels_ar`, or a rule's `reason_ar` / `advice_ar`.
+   Keep them consistent with the rule's `evidence` and `limitations`. The opening must keep
+   `{reasons}` exactly once.
 3. **Thresholds, conditions or a new rule:** record the evidence, update `limitations` and
    `sources` (with `type`), and give the rule a unique `id` and `priority`. The allowed fields are
-   the seven `Weather` fields listed in section 3.
-4. Run:
+   the seven `Weather` fields listed in section 3. A new `id` also changes the possible values of
+   `reasons` in the API.
+4. Update `test_weather_rules.py`: it checks the shipped file, the thresholds and the **exact
+   texts** (`APPROVED_MESSAGES`, `APPROVED_LABELS`, `APPROVED_REASONS`, `APPROVED_ADVICE`), so any
+   wording, threshold or rule change needs its tests updated too.
+5. Run:
    ```powershell
    python manage.py test forecasting.test_weather_rules forecasting.test_weather_views --keepdb
    ```
-   `test_weather_rules.py` checks the shipped file and the thresholds of the four current rules,
-   so a threshold change or a new rule also needs its tests updated.
-5. A broken file does not break the weather screen (the list becomes `[]`), but it is logged as
-   an error and must be fixed.
+6. A broken file does not break the weather screen (`fieldWork` becomes `null` and the box is
+   hidden), but it is logged as an error and must be fixed.
 
 ## 8. Farmer app behaviour
 
@@ -313,26 +355,36 @@ organization's guidance, used only as a supplementary source).
 - `UNAUTHORIZED` logs the farmer out and returns to the login screen.
 - Errors that do not come from the server show «تعذر الاتصال بالخادم. تحقق من اتصالك بالإنترنت
   وحاول مرة أخرى.»; server errors show the server's Arabic message.
-- `LOCATION_NOT_SUPPORTED` clears any previous weather and recommendations.
+- `LOCATION_NOT_SUPPORTED` clears any previous weather and field-work result.
+
+`fhome.tsx` was restructured in PR #15 (shared `FarmerHeader`). Pull-to-refresh was used and
+worked in the F3 + F4 app test (section 9); the refresh pill and reload-on-focus were not
+re-checked after PR #15.
 
 ### Weather card states (`WeatherCard.tsx`)
 
 | State | What the farmer sees |
 |---|---|
 | Loading (nothing loaded yet) | Spinner and «جاري تحميل الطقس...» |
-| `current` | Location; average temperature (1 decimal) with a coloured thermometer; «متوسط الرطوبة», «أقصى رياح»; «أمطار اليوم» only when `precipitationMm` > 0; recommendations box |
-| `current`, empty list | Recommendations box with «لا توجد توصيات خاصة بطقس اليوم.» |
-| `outdated` | Weather values, no recommendations box, note «تعذر تحديث طقس اليوم. آخر تحديث: …» (date as e.g. «23 نوفمبر 2026») and «إعادة المحاولة» |
-| Error, weather already shown | Weather stays visible, with the error note and «إعادة المحاولة» |
+| `current` | Location; average temperature (1 decimal) with a coloured thermometer; «متوسط الرطوبة», «أقصى رياح»; «أمطار اليوم» only when `precipitationMm` > 0; the field-work box |
+| `current`, `fieldWork` is `null` | Weather values, no field-work box |
+| `outdated` | Weather values, no field-work box, note «تعذر تحديث طقس اليوم. آخر تحديث: …» (date as e.g. «23 نوفمبر 2026») and «إعادة المحاولة» |
+| Error, weather already shown | The error note and «إعادة المحاولة»; see the note on failed requests below |
 | Error, nothing loaded | Error message; «تعديل الموقع» for `LOCATION_NOT_SUPPORTED`, otherwise «إعادة المحاولة» (none for `UNAUTHORIZED`) |
 | Always | `Weather data: Open-Meteo.com` |
 
+- **Field-work box:** title «توصيات العمل الميداني», then the server's `label` with an icon and
+  colour by `status` (`suitable` green check, `not_suitable` red ✕, `unknown` yellow question
+  mark), then the server's `message`. No Arabic field-work text is stored in the app.
 - **Thermometer colour** (from `temperatureAvg`, limits in `TEMPERATURE_LIMITS`): below 15 °C blue;
   15–30 °C white; above 30 °C orange; 38 °C and above red; missing value white.
-- **Recommendation icons** by `category`: `cold` snow, `heat` sun, `wind` flag, `rain` rain;
-  any other category a leaf.
 - **Location fix:** «تعديل الموقع» opens a window with the region and city pickers. «حفظ» calls
   `PATCH /api/auth/me/location`, then the weather reloads.
+- **Failed requests:** when a weather request fails, the app's behaviour depends on the current
+  location and the available weather data. The retention of previously displayed weather data
+  and field-work suitability should not be assumed for location changes unless verified through
+  testing. (In the F3 + F4 app test, with an unchanged location, the last result stayed visible;
+  section 9, test 5.)
 
 ## 9. Testing
 
@@ -345,17 +397,18 @@ organization's guidance, used only as a supplementary source).
 | `test_weather_responses.py` | 35 | No |
 | `test_location_validation.py` | 16 | No |
 | `test_weather_views.py` | 29 | Yes |
-| `test_weather_rules.py` | 41 | No |
-| **Weather total** | **215** | |
-| `accounts` tests (teammate) | 53 | Yes |
+| `test_weather_rules.py` | 58 | No |
+| **Weather total** | **232** | |
+| `accounts` tests (teammates) | 66 | Yes |
 
-Two separate results are recorded:
+Recorded results:
 
-- **Full suite at R3 (recommendations in the API): 268 tests passed** (215 weather + 53 accounts),
-  `python manage.py test --keepdb`.
-- **Recommendation tests after shortening the messages: 70 tests passed** (41 in
-  `test_weather_rules.py` + 29 in `test_weather_views.py`). The full suite was not re-run for that
-  change, which touched only `message_ar` values.
+- **Field-work tests: 87 passed** (58 in `test_weather_rules.py` + 29 in `test_weather_views.py`),
+  including after the shorter Arabic texts (`dae3995`).
+- **Full suite on F3 + PR #15 combined (before merging): 298 passed** (232 weather + 66 accounts),
+  `python manage.py test --keepdb`, 26 November 2026.
+- Earlier history: 268 at R3 (recommendations); 285 for F3 alone, with one unrelated `accounts`
+  failure (`Fodder` category) that was fixed in PR #15.
 
 How to run:
 
@@ -370,63 +423,91 @@ python manage.py test forecasting.test_weather_rules forecasting.test_weather_vi
   host stops the run.
 - Open-Meteo is never called by the tests.
 
-### Stage 7: end-to-end test on a phone (23 November 2026)
+### F3 + F4 app test on a phone (26 November 2026)
 
-**Setup:** backend `runserver` on `dev-weather` (database `neondb`); app in Expo Go on an iPhone;
-test farmer account. The account's old location was not supported; it was fixed in the app (T7)
-to `الرياض - منطقة الرياض`.
+**Setup:** a local test branch combining F3 and PR #15 (never pushed); backend `runserver` on
+`dev-weather` (database `neondb`); app in Expo Go on an iPhone; a test farmer account registered
+during the test (`البكيرية - منطقة القصيم`). Real weather that day: max 28.0 °C, min 12.2 °C,
+wind 16.9 km/h, rain 0 mm.
+
+| # | Test | Result |
+|---|---|---|
+| 1 | Real weather: «مناسب» with the suitable message | Pass |
+| 2 | Stored max temporarily set to 36 °C: «غير مناسب» with the heat reason and advice; long text wraps inside the box | Pass |
+| 3 | Wind 55 km/h and rain 6 mm: both reasons in priority order and both advice sentences; «أقصى رياح 55» and «أمطار اليوم 6 مم» shown | Pass |
+| 4 | Min −1 °C: the cold-weather reason and advice | Pass |
+| 5 | Server unreachable: last result kept, with the network note and «إعادة المحاولة» | Pass |
+| — | Restore: the row set back to the real values (28.0 / 12.2 / 16.9 / 0.0) | Done |
+| — | `unknown` | Not run: stored `Weather` fields cannot be empty; covered by automated tests |
+| — | `outdated` | Not run (requires blocking Open-Meteo); covered by automated view tests |
+
+Tests 2–4 edited only the test location's stored row on `dev-weather`, with team approval. They
+used the F3 wording before it was shortened (`dae3995`); the current wording is in section 6.
+
+### Stage 7: end-to-end test on a phone (23 November 2026, before F3)
+
+Run on `dev-weather` with the app in Expo Go on an iPhone, testing the R0–R4 recommendations
+that F3 later replaced.
 
 | # | Test | Result |
 |---|---|---|
 | T1 | Real weather shown (24.3 °C average, 25% humidity, 7.4 km/h wind), white thermometer, no rain item, Open-Meteo attribution | Pass |
-| T2 | Empty-day line «لا توجد توصيات خاصة بطقس اليوم.» on a day matching no rule | Pass |
+| T2 | Empty-day recommendations line on a day matching no rule | Pass |
 | T3 | Pull-to-refresh: pill shown, exactly one `GET /api/weather` per pull | Pass |
-| T4 | Stored values temporarily set to max 41 °C, wind 30 km/h, rain 8 mm: heat, wind and rain rows in that order with the approved text and icons; orange thermometer; «أمطار اليوم 8 مم» | Pass |
-| T5 | Stored values temporarily set to min −1 °C: frost row only, blue thermometer | Pass |
-| T6 | Restore: test row deleted; real weather fetched again; empty-day line back | Pass |
+| T4 | Stored values temporarily set to max 41 °C, wind 30 km/h, rain 8 mm: heat, wind and rain recommendation rows; orange thermometer; «أمطار اليوم 8 مم» | Pass |
+| T5 | Stored values temporarily set to min −1 °C: frost recommendation row only, blue thermometer | Pass |
+| T6 | Restore: test row deleted; real weather fetched again | Pass |
 | T7 | Unsupported location: 422 message and «تعديل الموقع»; region and city saved; weather loaded | Pass |
 | T8 | Backend stopped: Arabic network note with weather kept; after restart, «إعادة المحاولة» cleared it | Pass |
 | — | `outdated` day on the phone | Not run (requires blocking Open-Meteo); covered by automated view tests |
 
-T4–T6 edited only the test location's stored row on `dev-weather`, with team approval, and the
-row was removed afterwards. T4 and T5 used the message wording before it was shortened; the
-current wording is in section 6.
-
 ## 10. Known limitations and open items
 
-- **Frost timing:** only today's daily minimum is used; it usually occurs around dawn, so the
-  frost may already have passed when the farmer opens the app.
+- **Daily values only:** the indicator uses today's daily maximum and minimum temperature, total
+  rain and maximum wind at 10 m. It has no timing within the day, soil moisture, humidity, sun or
+  workload, so it is a screening signal, not a field measurement.
+- **Adapted thresholds:** all four thresholds are adapted from sources written for other purposes
+  (section 6).
+- **Heat:** 35 °C is reached on most summer days in much of Saudi Arabia, so «غير مناسب» will be
+  common then; the advice is to avoid the peak hours, not the whole day.
+- **Wind:** NCM wording is not consistent; a day with a 40–49 km/h "strong wind" alert is shown as
+  suitable.
+- **Cold:** 0 °C is a warning level, not a damage threshold, and the minimum usually occurs
+  around dawn.
+- **Rain:** light rain below 5 mm is not flagged.
 - **Today only:** `forecast_days=1`; no forecast for tomorrow.
-- **Daily values:** wind is the daily maximum at 10 m and humidity the daily mean, not live
-  readings.
 - **No weather condition or code** is stored or returned.
 - **City coverage:** the 1,045-pair sample; other pairs get `LOCATION_NOT_SUPPORTED`.
-- **Migration 0018 has not been applied to `dev-weather`** (`0018_alter_produce_category`,
-  checked with `showmigrations` on 23 November 2026). It belongs to the produce categories, not
-  weather.
-- **Home layout (not weather):** on iPhone, scrolled content passes under the status bar.
-- **Supervisor questions:** the `City - Region` location format, `Used_In` with daily overwrites,
-  buyers using the 1,045-city list, and the recommendations scope.
+- **`dev-weather` migrations:** 0018–0023 are not applied there (checked with `showmigrations` on
+  26 November 2026). None of them are weather migrations, and F3 needs no migration. The test
+  database applies all migrations before each run.
+- **Home layout (not weather): needs re-verification after the `FarmerHeader` update.** Before
+  PR #15, scrolled content passed under the status bar on iPhone; this has not been re-checked.
+- **Supervisor decisions and questions:**
+  - Decided: the `City - Region` location format; the field-work indicator replacing the
+    recommendations, with the cold-weather (`frost`) factor included.
+  - Open: `Used_In` with daily overwrites; buyers using the 1,045-city list.
 
-## 11. Production rollout (pending approval)
+## 11. Production
 
-**Nothing in this section has been done.** Each step needs explicit team and supervisor approval.
+**Verified (read-only, Neon SQL Editor, 26 November 2026):** the `production` branch has the
+`forecasting` migrations applied up to **0023**, so it already includes
+`0017_weather_date_and_unique_location`. These were applied by the team outside this feature's
+rollout steps. F3 and F4 need no new migration.
 
-- Check `showmigrations` on production first (expected: up to 0016).
-- Apply migrations `0017_weather_date_and_unique_location` and `0018_alter_produce_category`.
-  Verified from the migration files: 0017 depends on
-  `0016_agreementtemplate_title_and_more`, and 0018 depends on
-  `0017_weather_date_and_unique_location`, so they apply in that order. 0018 contains a single
-  `AlterField` on `Produce.category` (choices: Vegetables, Fruits, Dates, Leafy Greens, Grains
-  and Legumes, Fodder; `max_length=30`) and no data migration, so existing produce rows with
-  other category values are not converted. Check those values before applying 0018.
+### Production
+
+Each step needs explicit team and supervisor approval:
+
 - Use a new production `SECRET_KEY` (the old hard-coded key remains in Git history).
 - Set `ALLOWED_HOSTS` for the production host.
 
 ## 12. Development environment cleanup
 
-Not a production step. Do it only when the team no longer needs the test database.
+Not a production step. Do it only when the team no longer needs the test resources.
 
 - Delete the `test_neondb` test database on the `dev-weather` Neon branch. The automated
   database tests use it (section 9), so confirm with the team that no further test runs on
   `dev-weather` are planned.
+- The `harvest-test` Neon branch (a copy of `production` used for the harvest recommendations,
+  not for weather) is kept until the category pipeline integration testing is finished.
