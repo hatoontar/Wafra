@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -15,7 +14,6 @@ import {
   View,
 } from 'react-native';
 import { CropOption, getCropOptions } from '../../services/api';
-import { getCropImage } from '../../utils/cropImages';
 import ErrorModal from './ErrorModal';
 
 // The crop list (names, categories, order) comes from GET /api/crops.
@@ -218,17 +216,6 @@ export default function AddProduceModal({
               </View>
             )}
 
-            {/* Photo of the chosen crop */}
-            {getCropImage(cropName) && (
-              <View style={styles.photoBox}>
-                <Image
-                  source={getCropImage(cropName)!}
-                  style={styles.photo}
-                  resizeMode="contain"
-                />
-              </View>
-            )}
-
             {/* Availability dropdown */}
             <Text style={styles.label}>جاهزية البيع</Text>
             <Pressable
@@ -390,20 +377,6 @@ const styles = StyleSheet.create({
 
   dropdownScroll: {
     maxHeight: 240,
-  },
-
-  photoBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F0FBF4',
-    borderRadius: 16,
-    paddingVertical: 10,
-    marginBottom: 16,
-  },
-
-  photo: {
-    width: 130,
-    height: 100,
   },
 
   dropdownOption: {
