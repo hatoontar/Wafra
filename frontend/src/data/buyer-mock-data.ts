@@ -12,6 +12,7 @@ export const PRODUCE_CATEGORIES: ProduceCategory[] = [
   { id: 'fruits', label: 'فواكه' },
   { id: 'dates', label: 'تمور' },
   { id: 'leafy greens', label: 'ورقيات' },
+  { id: 'grains and legumes', label: 'الحبوب والبقوليات' },
 ];
 
 function wikimediaImage(file: string) {
