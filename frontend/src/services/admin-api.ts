@@ -44,26 +44,24 @@ async function throwIfAuthError(response: Response): Promise<void> {
   throw new ApiError(code, response.status, message);
 }
 
-// Mock list for now — used only if the real /crops/ request fails.
-const MOCK_CROP_OPTIONS = ['طماطم', 'خيار', 'بصل', 'تمر', 'قمح', 'ذرة'];
-
 /** Fake delay so a mock response feels like a real network call. */
 function mockNetworkDelay<T>(value: T): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(value), 600));
 }
 
-/** Gets every crop name registered in the system, for the crop picker on
- * the "إضافة تعليمات العناية" screen (Figure 98). */
+/**
+ * Gets every crop name registered in the system, for the crop picker on
+ * the "إضافة تعليمات العناية" screen (Figure 98).
+ *
+ * No mock fallback: the admin picks from this list when writing real crop
+ * care instructions, so a failed request must surface as an error instead
+ * of silently handing back a short placeholder list.
+ */
 export async function fetchCrops(): Promise<string[]> {
-  try {
-    const response = await fetch(`${API_BASE_URL}/crops/`);
-    await throwIfAuthError(response);
-    if (!response.ok) throw new Error(`Failed to fetch crops: ${response.status}`);
-    return response.json();
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
-    return mockNetworkDelay(MOCK_CROP_OPTIONS);
-  }
+  const response = await fetch(`${API_BASE_URL}/crops/`);
+  await throwIfAuthError(response);
+  if (!response.ok) throw new Error(`Failed to fetch crops: ${response.status}`);
+  return response.json();
 }
 
 export type PickedDatasetFile = {

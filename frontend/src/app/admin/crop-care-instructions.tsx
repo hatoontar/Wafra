@@ -34,9 +34,17 @@ export default function CropCareInstructionsScreen() {
   const [rows, setRows] = useState([makeRow(), makeRow(), makeRow()]);
   const [saving, setSaving] = useState(false);
   const [showIncompleteError, setShowIncompleteError] = useState(false);
+  const [cropsLoadError, setCropsLoadError] = useState(false);
+
+  const loadCrops = () => {
+    setCropsLoadError(false);
+    fetchCrops()
+      .then(setCropOptions)
+      .catch(() => setCropsLoadError(true));
+  };
 
   useEffect(() => {
-    fetchCrops().then(setCropOptions);
+    loadCrops();
   }, []);
 
   const handleAddRow = () => {
@@ -186,6 +194,24 @@ export default function CropCareInstructionsScreen() {
                 style={styles.errorCardButton}
                 onPress={() => setShowIncompleteError(false)}>
                 <Text style={styles.errorCardButtonText}>حسنًا</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {cropsLoadError ? (
+        <View style={[StyleSheet.absoluteFill, styles.errorOverlay]}>
+          <View style={styles.errorCard}>
+            <View style={styles.errorCardHeader}>
+              <Text style={styles.errorCardTitle}>تعذر تحميل المحاصيل</Text>
+            </View>
+            <View style={styles.errorCardBody}>
+              <Text style={styles.errorCardMessage}>
+                تعذر الاتصال بالخادم لجلب قائمة المحاصيل، يرجى المحاولة مرة أخرى
+              </Text>
+              <Pressable style={styles.errorCardButton} onPress={loadCrops}>
+                <Text style={styles.errorCardButtonText}>إعادة المحاولة</Text>
               </Pressable>
             </View>
           </View>
