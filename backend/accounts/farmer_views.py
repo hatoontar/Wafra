@@ -10,9 +10,12 @@ Based on the first version written for the crops and account screens, with:
 """
 import math
 import uuid
+from datetime import timedelta
 
 from django.db import IntegrityError, transaction
+from django.db.models import Avg
 from django.http import JsonResponse
+from django.utils import timezone
 from forecasting.forecast_links import link_produce_to_forecasts
 
 from forecasting.location_validation import (
@@ -20,7 +23,7 @@ from forecasting.location_validation import (
     LOCATION_UNAVAILABLE,
     check_location,
 )
-from forecasting.models import Buyer, Farmer, For, Produce, Views
+from forecasting.models import Buyer, Farmer, For, OrderRequest, Produce, Rating, Views
 from forecasting.weather_responses import LOCATIONS_UNAVAILABLE
 
 from .validators import is_valid_saudi_phone, normalize_phone, phone_variants
@@ -280,3 +283,143 @@ def delete_produce(request, farmer):
         For.objects.filter(produce_id=produce.produce_id).delete()
         produce.delete()
     return JsonResponse({'message': 'تم حذف المحصول', 'produce_id': produce.produce_id})
+
+
+# ---------- /api/farmer/stats ----------
+
+@endpoint('GET', scope='farmer', limit=FARMER_RATE_LIMIT)
+def farmer_stats(request):
+    """The three numbers on the home screen: rating, crops and requests."""
+    farmer = current_farmer(request)
+
+    ratings = Rating.objects.filter(farmer_email=farmer.email)
+    average = ratings.aggregate(average=Avg('score'))['average']
+
+    return JsonResponse({
+        # None until at least one buyer has rated this farmer.
+        'average_rating': round(float(average), 1) if average is not None else None,
+        'rating_count': ratings.count(),
+        'produce_count': Produce.objects.filter(farmer_email=farmer.email).count(),
+        # Every request a buyer sent to this farmer (pending, accepted and rejected).
+        'request_count': OrderRequest.objects.filter(farmer_email=farmer.email).count(),
+    })
+
+
+# ---------- /api/farmer/notifications ----------
+
+NOTIFICATION_DAYS = 30   # how far back the list goes
+NOTIFICATION_LIMIT = 50  # most cards returned at once
+
+
+@endpoint('GET', scope='farmer', limit=FARMER_RATE_LIMIT)
+def farmer_notifications(request):
+    """New buy requests for the logged-in farmer, newest first.
+
+    There is no Notification table: every card is built from an OrderRequest,
+    with the buyer's name and the crop's name looked up next to it. Whether a
+    card was read is remembered on the farmer's phone, not here.
+    """
+    farmer = current_farmer(request)
+    since = timezone.now() - timedelta(days=NOTIFICATION_DAYS)
+
+    orders = list(
+        OrderRequest.objects.filter(farmer_email=farmer.email, date_created__gte=since)
+        .order_by('-date_created', '-request_id')[:NOTIFICATION_LIMIT]
+    )
+
+    buyers = dict(
+        Buyer.objects.filter(email__in={o.buyer_email for o in orders})
+        .values_list('email', 'organization_name')
+    )
+    crops = dict(
+        Produce.objects.filter(produce_id__in={o.produce_id for o in orders})
+        .values_list('produce_id', 'produce_name')
+    )
+
+    return JsonResponse({
+        'notifications': [
+            {
+                'id': order.request_id,
+                'type': 'new_request',
+                'request_id': order.request_id,
+                'buyer_name': buyers.get(order.buyer_email, 'مشتري'),
+                'produce_name': crops.get(order.produce_id, 'محصول'),
+                'quantity': order.quantity,
+                'status': order.status,
+                'created_at': order.date_created.isoformat(),
+            }
+            for order in orders
+        ],
+    })
+
+
+# ---------- /api/farmer/requests ----------
+
+REQUEST_LIMIT = 200  # most requests returned at once
+DECISIONS = ('Accepted', 'Rejected')
+
+
+def request_not_found():
+    return ApiError(404, 'REQUEST_NOT_FOUND', 'الطلب غير موجود')
+
+
+@endpoint(('GET', 'PATCH'), scope='farmer', limit=FARMER_RATE_LIMIT)
+def farmer_requests(request):
+    """The buy requests sent to the logged-in farmer (GET) and accepting or rejecting one (PATCH)."""
+    farmer = current_farmer(request)
+    if request.method == 'PATCH':
+        return decide_request(request, farmer)
+    return list_requests(farmer)
+
+
+def list_requests(farmer):
+    orders = list(
+        OrderRequest.objects.filter(farmer_email=farmer.email)
+        .order_by('-date_created', '-request_id')[:REQUEST_LIMIT]
+    )
+    buyers = {
+        buyer.email: buyer
+        for buyer in Buyer.objects.filter(email__in={o.buyer_email for o in orders})
+    }
+    crops = dict(
+        Produce.objects.filter(produce_id__in={o.produce_id for o in orders})
+        .values_list('produce_id', 'produce_name')
+    )
+    return JsonResponse({
+        'requests': [
+            {
+                'request_id': order.request_id,
+                'buyer_name': buyers[order.buyer_email].organization_name if order.buyer_email in buyers else 'مشتري',
+                'buyer_phone': buyers[order.buyer_email].phone_num if order.buyer_email in buyers else '',
+                'buyer_email': order.buyer_email,
+                'produce_name': crops.get(order.produce_id, 'محصول'),
+                'quantity': order.quantity,
+                'total_price': float(order.total_price),
+                'status': order.status,
+            }
+            for order in orders
+        ],
+    })
+
+
+def decide_request(request, farmer):
+    body = read_json(request)
+    request_id = body.get('request_id')
+    decision = body.get('status')
+    if not isinstance(request_id, str) or decision not in DECISIONS:
+        raise invalid_data()
+
+    with transaction.atomic():
+        order = (
+            OrderRequest.objects.select_for_update()
+            .filter(request_id=request_id, farmer_email=farmer.email)
+            .first()
+        )
+        if order is None:
+            raise request_not_found()
+        if order.status != 'Pending':
+            raise ApiError(409, 'REQUEST_ALREADY_DECIDED', 'تم اتخاذ قرار بشأن هذا الطلب مسبقًا')
+        order.status = decision
+        order.save(update_fields=['status'])
+
+    return JsonResponse({'message': 'تم تحديث الطلب', 'request_id': order.request_id, 'status': order.status})

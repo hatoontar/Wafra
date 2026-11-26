@@ -144,3 +144,41 @@ export async function updateFarmerProfile(data: UpdateFarmerProfileData) {
 export async function deleteFarmerAccount() {
   return apiRequest<{ message: string }>('/farmer/profile', { method: 'DELETE' });
 }
+
+
+// ---- buy requests: /api/farmer/requests ----
+
+export type ApiRequest = {
+  request_id: string;
+  buyer_name: string;
+  buyer_phone: string;
+  buyer_email: string;
+  produce_name: string;
+  quantity: number;
+  total_price: number;
+  status: 'Pending' | 'Accepted' | 'Rejected';
+};
+
+export async function getFarmerRequests() {
+  return apiRequest<{ requests: ApiRequest[] }>('/farmer/requests');
+}
+
+export async function decideFarmerRequest(requestId: string, status: 'Accepted' | 'Rejected') {
+  return apiRequest<{ message: string; request_id: string; status: string }>('/farmer/requests', {
+    method: 'PATCH',
+    body: { request_id: requestId, status },
+  });
+}
+
+// ---- home numbers: /api/farmer/stats ----
+
+export type FarmerStats = {
+  average_rating: number | null;
+  rating_count: number;
+  produce_count: number;
+  request_count: number;
+};
+
+export async function getFarmerStats() {
+  return apiRequest<FarmerStats>('/farmer/stats');
+}

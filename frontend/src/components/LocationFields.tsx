@@ -56,14 +56,26 @@ export default function LocationFields({
   if (!regions) {
     if (loading) {
       return (
-        <View style={[styles.infoBox, variant === 'box' && styles.infoBoxSquare]}>
+        <View
+          style={[
+            styles.infoBox,
+            variant === 'pill' && styles.infoBoxPill,
+            variant === 'box' && styles.infoBoxSquare,
+          ]}
+        >
           <ActivityIndicator color="#00A65A" />
           <Text style={styles.infoText}>جاري تحميل المدن...</Text>
         </View>
       );
     }
     return (
-      <View style={[styles.infoBox, variant === 'box' && styles.infoBoxSquare]}>
+      <View
+          style={[
+            styles.infoBox,
+            variant === 'pill' && styles.infoBoxPill,
+            variant === 'box' && styles.infoBoxSquare,
+          ]}
+        >
         <Text style={styles.errorText}>{error || 'تعذر تحميل المدن'}</Text>
         <Pressable style={styles.retryButton} onPress={reload}>
           <Text style={styles.retryText}>إعادة المحاولة</Text>
@@ -193,6 +205,7 @@ function PickerField({
       <Pressable
         style={[
           styles.field,
+          variant === 'pill' && styles.fieldPill,
           variant === 'box' && styles.fieldBox,
           disabled && styles.fieldDisabled,
         ]}
@@ -205,12 +218,20 @@ function PickerField({
           color="#9AA5B5"
         />
         <Text
-          style={[styles.fieldText, !value && styles.fieldPlaceholder]}
+          style={[
+            styles.fieldText,
+            variant === 'pill' && styles.fieldTextPill,
+            !value && styles.fieldPlaceholder,
+          ]}
           numberOfLines={1}
         >
           {value ? label(value) : placeholder}
         </Text>
-        <Ionicons name="location-outline" size={22} color="#9AA5B5" />
+        <Ionicons
+          name="location-outline"
+          size={variant === 'pill' ? 18 : 22}
+          color="#9AA5B5"
+        />
       </Pressable>
 
       {inline ? (
@@ -256,6 +277,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 12,
     paddingHorizontal: 16,
+  },
+
+  fieldPill: {
+    height: 42,
+    borderRadius: 21,
+    marginBottom: 10,
+  },
+
+  fieldTextPill: {
+    fontSize: 15,
+  },
+
+  infoBoxPill: {
+    minHeight: 42,
+    borderRadius: 21,
+    marginBottom: 10,
   },
 
   fieldBox: {

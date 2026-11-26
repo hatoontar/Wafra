@@ -132,6 +132,10 @@ const handleCreate = async () => {
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
+      // Scroll the field being typed in above the keyboard, and let a drag close it.
+      automaticallyAdjustKeyboardInsets
+      keyboardDismissMode="on-drag"
+      keyboardShouldPersistTaps="handled"
     >
        
       <View style={styles.header}>
@@ -366,7 +370,7 @@ function Input({
 
       <Ionicons
         name={icon}
-        size={22}
+        size={18}
         color="#9AA5B5"
         style={styles.inputIcon}
       />
@@ -401,7 +405,7 @@ container: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 30,
+    marginBottom: 14,
   },
 
   logo: {
@@ -422,7 +426,7 @@ container: {
   },
 
   title: {
-    fontSize: 30,
+    fontSize: 22,
     fontWeight: '600',
     color: '#111827',
     textAlign: 'right',
@@ -442,15 +446,15 @@ container: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E1E5E9',
-    borderRadius: 26,
-    padding: 5,
-    marginBottom: 18,
+    borderRadius: 22,
+    padding: 4,
+    marginBottom: 16,
   },
 
   typeButton: {
     flex: 1,
-    height: 54,
-    borderRadius: 22,
+    height: 44,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -467,7 +471,7 @@ container: {
   },
 
   typeText: {
-    fontSize: 19,
+    fontSize: 17,
     color: '#00A65A',
   },
 
@@ -492,21 +496,21 @@ container: {
   },
 
   inputContainer: {
-    height: 52,
-    borderRadius: 26,
+    height: 42,
+    borderRadius: 21,
     borderWidth: 1.5,
     borderColor: '#E1E5E9',
     backgroundColor: '#FBFCFD',
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
     paddingHorizontal: 16,
   },
 
   input: {
     flex: 1,
     height: '100%',
-    fontSize: 16,
+    fontSize: 15,
     color: '#333333',
     paddingHorizontal: 8,
   },
@@ -545,8 +549,8 @@ container: {
   },
 
   createButton: {
-    height: 60,
-    borderRadius: 22,
+    height: 52,
+    borderRadius: 18,
     backgroundColor: '#00B85A',
     alignItems: 'center',
     justifyContent: 'center',
@@ -562,7 +566,7 @@ container: {
 
   createButtonText: {
     color: '#FFFFFF',
-    fontSize: 19,
+    fontSize: 17,
     fontWeight: '600',
   },
 

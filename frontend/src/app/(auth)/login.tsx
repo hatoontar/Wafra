@@ -133,7 +133,7 @@ const handleLogin = async () => {
 
                 <Ionicons
                   name="mail-outline"
-                  size={23}
+                  size={18}
                   color={emailHasError ? '#DC2626' : '#9AA3B2'}
                   style={styles.icon}
                 />
@@ -171,7 +171,7 @@ const handleLogin = async () => {
 
                 <Ionicons
                   name="lock-closed-outline"
-                  size={23}
+                  size={18}
                   color={passwordMessage ? '#DC2626' : '#9AA3B2'}
                   style={styles.icon}
                 />
@@ -187,7 +187,7 @@ const handleLogin = async () => {
                         ? 'eye-outline'
                         : 'eye-off-outline'
                     }
-                    size={21}
+                    size={18}
                     color={passwordMessage ? '#DC2626' : '#9AA3B2'}
                   />
                 </Pressable>
@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     paddingHorizontal: 44,
-    paddingTop: 45,
+    paddingTop: 28,
   },
 
   backButton: {
@@ -276,32 +276,32 @@ const styles = StyleSheet.create({
   },
 
   logo: {
-    width: 180,
-    height: 180,
-    marginBottom: 18,
+    width: 120,
+    height: 120,
+    marginBottom: 6,
   },
 
   title: {
-    fontSize: 32,
+    fontSize: 22,
     fontWeight: '500',
     color: '#111827',
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: 4,
   },
 
   subtitle: {
-    fontSize: 17,
+    fontSize: 15,
     color: '#64748B',
     textAlign: 'center',
-    marginBottom: 42,
+    marginBottom: 26,
   },
 
   formCard: {
     width: '100%',
     backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    padding: 27,
-    gap: 20,
+    borderRadius: 20,
+    padding: 16,
+    gap: 12,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     shadowColor: '#000',
@@ -340,33 +340,33 @@ const styles = StyleSheet.create({
   },
 
   inputContainer: {
-    height: 60,
+    height: 42,
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F9FAFB',
     borderWidth: 1,
     borderColor: '#DDE2E8',
-    borderRadius: 17,
+    borderRadius: 12,
   },
 
   input: {
     flex: 1,
     height: '100%',
-    paddingHorizontal: 18,
-    paddingRight: 50,
-    fontSize: 17,
+    paddingHorizontal: 14,
+    paddingRight: 40,
+    fontSize: 15,
     color: '#374151',
   },
 
   icon: {
     position: 'absolute',
-    right: 16,
+    right: 13,
   },
 
   eyeButton: {
     position: 'absolute',
-    left: 14,
+    left: 9,
     padding: 5,
   },
 
@@ -380,16 +380,16 @@ const styles = StyleSheet.create({
 
   loginButton: {
     width: '100%',
-    height: 74,
-    marginTop: 18,
-    borderRadius: 20,
+    height: 52,
+    marginTop: 14,
+    borderRadius: 16,
     backgroundColor: '#00B85A',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
-      height: 6,
+      height: 4,
     },
     shadowOpacity: 0.15,
     shadowRadius: 8,
@@ -398,7 +398,7 @@ const styles = StyleSheet.create({
 
   loginButtonText: {
     color: '#FFFFFF',
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: '500',
   },
 
@@ -406,16 +406,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 8,
+    marginTop: 6,
   },
 
   registerText: {
-    fontSize: 17,
+    fontSize: 15,
     color: '#475569',
   },
 
   registerLink: {
-    fontSize: 17,
+    fontSize: 15,
     color: '#00A957',
     fontWeight: '500',
      textDecorationLine: 'underline',
