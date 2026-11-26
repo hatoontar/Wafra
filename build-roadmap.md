@@ -10,7 +10,7 @@ formal project documentation.
 **Frontend:** React Native / TypeScript (Expo Go on phones)\
 **Database:** PostgreSQL (Neon)\
 **Weather provider:** Open-Meteo\
-**Status:** merged into `main` (last weather change `1fdc4bf`)\
+**Status:** merged into `main` (last weather change: PR #13, merged as `c1122c2` on 26 November 2026)\
 **Technical reference:** [`docs/weather-feature.md`](docs/weather-feature.md)
 
 ## Progress overview
@@ -27,10 +27,14 @@ formal project documentation.
 | 5B | Django views, authentication, and URL routing | Completed |
 | 5D | Registration validation and location update endpoint (accounts owner) | Completed |
 | 6 | React Native integration | Completed |
-| R0--R4 | Weather recommendations (rules, engine, API, weather card) | Completed |
+| R0--R4 | Weather recommendations (rules, engine, API, weather card) | Completed; replaced by F3 |
 | 7 | End-to-end integration testing | Completed |
-| 8 | Final technical and project documentation (R5) | Technical documentation completed; SRS/ERD updates pending supervisor approval |
-| --- | Production rollout | Pending approval |
+| 8 | Final technical and project documentation (R5) | Technical documentation completed; updated in F5 |
+| F0--F2 | Field-work indicator: scope, thresholds and design | Completed |
+| F3 | Field-work indicator backend | Completed and merged |
+| F4 | Weather card field-work box (Norah) | Completed and merged |
+| F5 | Documentation update | Technical documentation updated; SRS update postponed |
+| --- | Production | Migrations at 0023 (verified); `SECRET_KEY` and `ALLOWED_HOSTS` pending approval |
 
 ## Stage 0 --- Preparation
 
@@ -128,6 +132,11 @@ Migration `0017_weather_date_and_unique_location` was applied and
 verified on the Neon development database (`dev-weather`) only. It must
 not be applied to production before the production rollout and explicit
 team and supervisor approval.
+
+*The instruction above applied at the time Stage 3 was completed.*
+
+*Update (26 November 2026):* `production` is now at migration 0023,
+which includes 0017; see [Production](#production).
 
 ## Stage 4 --- Weather retrieval logic
 
@@ -307,8 +316,10 @@ section 8. The original plan is kept below.
 
 ## Recommendations (R0--R4)
 
-**Status: Completed.** General, non-crop-specific recommendations added
-to `GET /api/weather` as a sibling `recommendations` list.
+**Status: Completed; replaced by the field-work indicator (F3).**
+General, non-crop-specific recommendations added to `GET /api/weather`
+as a sibling `recommendations` list. The list and its rules were removed
+in F3; this section is kept as history.
 
 -   R0--R1: scope decisions and research; four rules approved (frost,
     extreme heat, strong wind, rain), each with evidence, limitations
@@ -325,11 +336,44 @@ to `GET /api/weather` as a sibling `recommendations` list.
     `main` as `1fdc4bf`). **70 recommendation tests passed** (41 engine
     + 29 view).
 
-Details: [`docs/weather-feature.md`](docs/weather-feature.md), section 6.
+## Field-work indicator (F0--F5)
+
+**Status: Completed and merged into `main` (26 November 2026).**
+Replaces the R0--R4 recommendations with a daily field-work suitability
+indicator on the farmer Home screen. Details:
+[`docs/weather-feature.md`](docs/weather-feature.md), section 6.
+
+-   F0--F2: decisions and design.
+    -   The supervisor approved replacing the recommendations with the
+        indicator, with four factors: heat, rain, wind and frost (frost
+        was added as the fourth factor and confirmed by the supervisor).
+    -   Thresholds, all adapted from sources written for other purposes:
+        `temperature_max` ≥ 35 °C, `precipitation_mm` ≥ 5 mm,
+        `wind_speed_kmh` ≥ 50 km/h, `temperature_min` ≤ 0 °C.
+    -   Three statuses: `suitable`, `not_suitable`, `unknown`; missing
+        data is never shown as suitable.
+    -   Separate advice for each factor; the heat advice concerns the
+        peak heat hours, not the whole day.
+-   F3 (backend): `weather_rules.json` version 2, `get_field_work()` in
+    `weather_rules.py`, and `fieldWork` in `GET /api/weather` instead of
+    `recommendations` (`null` when the weather is outdated or the rules
+    cannot be loaded). Commit `62d17eb`; shorter Arabic texts in
+    `dae3995`. **87 field-work tests passed** (58 rules + 29 view).
+-   F4 (frontend, Norah): `weatherApi.ts` and `WeatherCard.tsx` read
+    `fieldWork`; the box shows «توصيات العمل الميداني», the status label
+    and the message, and is hidden when `fieldWork` is `null` or the
+    weather is not current. Commit `3074ab9`, part of PR #15.
+-   Joint test (26 November 2026): a local branch combining F3 and
+    PR #15 merged without conflicts; full suite **298 tests passed**; on
+    an iPhone, suitable, heat, wind and rain, cold and the connection
+    error all showed correctly, and the test row was restored.
+-   Merges: PR #15 into `main` as `ed6cbe2`, then PR #13 (F3) as
+    `c1122c2`.
+-   F5: technical documentation updated. The SRS update is postponed.
 
 ## Stage 7 --- End-to-end integration testing
 
-**Status: Completed (23 November 2026).** Run on `dev-weather` with
+**Status: Completed (23 November 2026), before F3.** Run on `dev-weather` with
 the app on an iPhone (Expo Go). Tests T1--T8 passed: real weather,
 empty-day line, pull-to-refresh, recommendation rows (heat, wind and
 rain; frost), restore, unsupported-location fix, and network error with
@@ -358,7 +402,8 @@ requires explicit approval.
 
 ## Stage 8 --- Final documentation (R5)
 
-**Status: Technical documentation completed; SRS/ERD updates pending
+**Status: Technical documentation completed; updated in F5 for the
+field-work indicator. SRS update postponed; ERD updates still pending
 supervisor approval.**
 
 -   Technical documentation: [`docs/weather-feature.md`](docs/weather-feature.md)
@@ -366,25 +411,28 @@ supervisor approval.**
     tests, limitations).
 -   Update the SRS (section 5.2.4, cities CSV) and ERD (`weather_date`,
     unique `location`) only in line with approved project decisions.
--   Supervisor questions: the `City - Region` location format, `Used_In`
-    with daily overwrites, buyers using the 1,045-city list, and the
-    recommendations scope.
+-   Supervisor decisions since R5: the `City - Region` location format
+    was approved, and the recommendations were replaced by the
+    field-work indicator. Still open: `Used_In` with daily overwrites,
+    and buyers using the 1,045-city list.
 
-## Production Rollout (Pending Approval)
+## Production
 
-**Status: Not started. Each step needs explicit team and supervisor
-approval.**
+**Verified (read-only, Neon SQL Editor, 26 November 2026):** the
+`production` branch has the `forecasting` migrations applied up to
+**0023**, which includes `0017_weather_date_and_unique_location`. They
+were applied by the team outside this feature's rollout steps. F3 and F4
+need no new migration.
 
--   Check `showmigrations` on production first (expected: up to 0016).
--   Apply migrations 0017 and 0018. Verified from the migration files:
-    0017 depends on 0016, and 0018 depends on 0017, so they apply in
-    that order. 0018 only alters the `Produce.category` field and has
-    no data migration; check existing category values before applying
-    it.
-    Migration 0018 has not been applied to `dev-weather` either.
+Each remaining step needs explicit team and supervisor approval:
+
 -   Use a new `SECRET_KEY` in production (the old hardcoded key remains
     in Git history).
 -   Set `ALLOWED_HOSTS` for the production host.
+
+`dev-weather` is at 0017: migrations 0018--0023 are not applied there
+(checked with `showmigrations` on 26 November 2026). None of them are
+weather migrations.
 
 ## Development Environment Cleanup
 
@@ -392,6 +440,9 @@ approval.**
 
 -   Delete the `test_neondb` test database on `dev-weather` when the
     team no longer needs it.
+-   The `harvest-test` Neon branch (a copy of `production` for the
+    harvest recommendations, not for weather) is kept until the
+    category pipeline integration testing is finished.
 
 ## Code vs database: keep the two tracks separate
 
@@ -409,10 +460,11 @@ approval.**
 -   Keep weather retrieval logic in `forecasting/weather.py`; response
     construction in `forecasting/weather_responses.py`; location
     validation in `forecasting/location_validation.py`; HTTP handling in
-    `forecasting/weather_views.py`; recommendation rules in
+    `forecasting/weather_views.py`; field-work rules in
     `forecasting/weather_rules.json` and `forecasting/weather_rules.py`.
--   Completed stages are not modified; new behaviour goes into new
-    modules.
+-   Completed implementation stages are not reopened for new
+    behaviour. Subsequent decisions and status changes are recorded as
+    dated updates without rewriting the historical record.
 -   Do not add a City entity or city IDs for this feature.
 -   Do not add a weather condition/code or fetch timestamp unless the
     team and supervisor explicitly revise the approved design.
