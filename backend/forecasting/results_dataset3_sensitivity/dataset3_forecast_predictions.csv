@@ -1,0 +1,61 @@
+﻿evaluation_strategy,category,date,model,actual,predicted,naive_fallback_used
+expanding_window,الاعلاف,2023-09-01,Naive,36982.0,45153.0,False
+expanding_window,الاعلاف,2023-10-01,Naive,43456.5,36982.0,False
+expanding_window,الاعلاف,2023-11-01,Naive,43239.0,43456.5,False
+expanding_window,الاعلاف,2023-09-01,"ARIMA(1,1,1)",36982.0,44973.75132860508,False
+expanding_window,الاعلاف,2023-10-01,"ARIMA(1,1,1)",43456.5,37959.32859934331,False
+expanding_window,الاعلاف,2023-11-01,"ARIMA(1,1,1)",43239.0,42567.64135834447,False
+expanding_window,الاعلاف,2023-09-01,Holt,36982.0,36059.973089692125,False
+expanding_window,الاعلاف,2023-10-01,Holt,43456.5,35346.461730531984,False
+expanding_window,الاعلاف,2023-11-01,Holt,43239.0,36245.66957126137,False
+expanding_window,الاعلاف,2023-09-01,XGBoost,36982.0,45108.34375,False
+expanding_window,الاعلاف,2023-10-01,XGBoost,43456.5,36583.84765625,False
+expanding_window,الاعلاف,2023-11-01,XGBoost,43239.0,43802.5546875,False
+expanding_window,الاعلاف,2023-09-01,Tuned ARIMA,36982.0,44973.75132860508,False
+expanding_window,الاعلاف,2023-10-01,Tuned ARIMA,43456.5,40884.08333333335,False
+expanding_window,الاعلاف,2023-11-01,Tuned ARIMA,43239.0,41081.96153846156,False
+expanding_window,التمور,2023-09-01,Naive,10381.5,13972.7,False
+expanding_window,التمور,2023-10-01,Naive,11822.1,10381.5,False
+expanding_window,التمور,2023-11-01,Naive,9464.5,11822.1,False
+expanding_window,التمور,2023-09-01,"ARIMA(1,1,1)",10381.5,10241.078814441384,False
+expanding_window,التمور,2023-10-01,"ARIMA(1,1,1)",11822.1,9136.709722394726,False
+expanding_window,التمور,2023-11-01,"ARIMA(1,1,1)",9464.5,9278.9487570174,False
+expanding_window,التمور,2023-09-01,Holt,10381.5,11204.583604972575,False
+expanding_window,التمور,2023-10-01,Holt,11822.1,10972.078338802941,False
+expanding_window,التمور,2023-11-01,Holt,9464.5,11243.770440536575,False
+expanding_window,التمور,2023-09-01,XGBoost,10381.5,13198.3740234375,False
+expanding_window,التمور,2023-10-01,XGBoost,11822.1,9664.21875,False
+expanding_window,التمور,2023-11-01,XGBoost,9464.5,12675.5263671875,False
+expanding_window,التمور,2023-09-01,Tuned ARIMA,10381.5,10895.3,False
+expanding_window,التمور,2023-10-01,Tuned ARIMA,11822.1,10420.29721737645,False
+expanding_window,التمور,2023-11-01,Tuned ARIMA,9464.5,10420.298992174192,False
+expanding_window,الخضراوات,2023-09-01,Naive,42253.5,52599.0,False
+expanding_window,الخضراوات,2023-10-01,Naive,55947.26,42253.5,False
+expanding_window,الخضراوات,2023-11-01,Naive,54963.84,55947.26,False
+expanding_window,الخضراوات,2023-09-01,"ARIMA(1,1,1)",42253.5,52896.501599013354,False
+expanding_window,الخضراوات,2023-10-01,"ARIMA(1,1,1)",55947.26,44527.73839108807,False
+expanding_window,الخضراوات,2023-11-01,"ARIMA(1,1,1)",54963.84,52606.9477480133,False
+expanding_window,الخضراوات,2023-09-01,Holt,42253.5,45488.148283447685,False
+expanding_window,الخضراوات,2023-10-01,Holt,55947.26,43676.219946291596,False
+expanding_window,الخضراوات,2023-11-01,Holt,54963.84,44590.75253752816,False
+expanding_window,الخضراوات,2023-09-01,XGBoost,42253.5,53398.484375,False
+expanding_window,الخضراوات,2023-10-01,XGBoost,55947.26,44352.6484375,False
+expanding_window,الخضراوات,2023-11-01,XGBoost,54963.84,40465.3046875,False
+expanding_window,الخضراوات,2023-09-01,Tuned ARIMA,42253.5,52782.012838032635,False
+expanding_window,الخضراوات,2023-10-01,Tuned ARIMA,55947.26,44569.139403523885,False
+expanding_window,الخضراوات,2023-11-01,Tuned ARIMA,54963.84,52481.55517650904,False
+expanding_window,فاكهه,2023-09-01,Naive,1250.5,2204.0,False
+expanding_window,فاكهه,2023-10-01,Naive,2414.2,1250.5,False
+expanding_window,فاكهه,2023-11-01,Naive,4089.64,2414.2,False
+expanding_window,فاكهه,2023-09-01,"ARIMA(1,1,1)",1250.5,2412.894869746301,False
+expanding_window,فاكهه,2023-10-01,"ARIMA(1,1,1)",2414.2,1480.6615286238714,False
+expanding_window,فاكهه,2023-11-01,"ARIMA(1,1,1)",4089.64,1916.955525453137,False
+expanding_window,فاكهه,2023-09-01,Holt,1250.5,1887.1533206676036,False
+expanding_window,فاكهه,2023-10-01,Holt,2414.2,1042.2086592310648,False
+expanding_window,فاكهه,2023-11-01,Holt,4089.64,1786.6902148846668,False
+expanding_window,فاكهه,2023-09-01,XGBoost,1250.5,2476.814208984375,False
+expanding_window,فاكهه,2023-10-01,XGBoost,2414.2,2458.447509765625,False
+expanding_window,فاكهه,2023-11-01,XGBoost,4089.64,2130.922607421875,False
+expanding_window,فاكهه,2023-09-01,Tuned ARIMA,1250.5,2265.5175684900623,False
+expanding_window,فاكهه,2023-10-01,Tuned ARIMA,2414.2,1518.475539964021,False
+expanding_window,فاكهه,2023-11-01,Tuned ARIMA,4089.64,2140.5052981530202,False

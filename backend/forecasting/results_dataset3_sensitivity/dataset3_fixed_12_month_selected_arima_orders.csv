@@ -1,0 +1,13 @@
+﻿evaluation_strategy,category,forecast_date,selected_order,fallback_used,interpretation
+fixed_12_month,الاعلاف,2023-09-01,"(1, 1, 1)",False,Standard ARIMA order.
+fixed_12_month,الاعلاف,2023-10-01,"(1, 1, 1)",False,Standard ARIMA order.
+fixed_12_month,الاعلاف,2023-11-01,"(1, 1, 1)",False,Standard ARIMA order.
+fixed_12_month,التمور,2023-09-01,"(0, 1, 0)",False,"ARIMA(0,1,0) WITH the is_rutab regressor (ARIMAX): random walk plus a Rutab effect. Not necessarily equivalent to Naive."
+fixed_12_month,التمور,2023-10-01,"(0, 1, 0)",False,"ARIMA(0,1,0) WITH the is_rutab regressor (ARIMAX): random walk plus a Rutab effect. Not necessarily equivalent to Naive."
+fixed_12_month,التمور,2023-11-01,"(0, 1, 0)",False,"ARIMA(0,1,0) WITH the is_rutab regressor (ARIMAX): random walk plus a Rutab effect. Not necessarily equivalent to Naive."
+fixed_12_month,الخضراوات,2023-09-01,"(1, 1, 0)",False,Standard ARIMA order.
+fixed_12_month,الخضراوات,2023-10-01,"(1, 1, 0)",False,Standard ARIMA order.
+fixed_12_month,الخضراوات,2023-11-01,"(1, 1, 0)",False,Standard ARIMA order.
+fixed_12_month,فاكهه,2023-09-01,"(0, 1, 1)",False,Standard ARIMA order.
+fixed_12_month,فاكهه,2023-10-01,"(0, 1, 1)",False,Standard ARIMA order.
+fixed_12_month,فاكهه,2023-11-01,"(0, 1, 1)",False,Standard ARIMA order.
