@@ -22,6 +22,17 @@ export type WeatherData = {
   sunlightHours: number | null;
 };
 
+// Is today suitable for work in the field? Decided by the server from today's weather.
+// "unknown": no limit was passed, but some weather data is missing (never shown as suitable).
+// The server sends null when the weather is outdated or its rules could not be loaded.
+export type FieldWorkStatus = 'suitable' | 'not_suitable' | 'unknown';
+export type FieldWork = {
+  status: FieldWorkStatus;
+  label: string; // Arabic: مناسب | غير مناسب | غير محدد
+  reasons: ('frost' | 'heat' | 'wind' | 'rain')[];
+  message: string; // Arabic explanation
+};
+
 export type WeatherError = { code: string; message: string };
 
 // Shown for any failure that did not come from the server (no internet, timeout, ...),
@@ -30,8 +41,11 @@ export const NETWORK_ERROR_MESSAGE =
   'تعذر الاتصال بالخادم. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.';
 
 export async function getWeather() {
-  const data = await apiRequest<{ weather: WeatherData }>('/weather');
-  return data.weather;
+  const data = await apiRequest<{
+    weather: WeatherData;
+    fieldWork?: FieldWork | null;
+  }>('/weather');
+  return { weather: data.weather, fieldWork: data.fieldWork ?? null };
 }
 
 export type WeatherState = ReturnType<typeof useWeather>;
@@ -40,6 +54,7 @@ export type WeatherState = ReturnType<typeof useWeather>;
 // reload(true) for pull-to-refresh. No automatic repeating.
 export function useWeather() {
   const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [fieldWork, setFieldWork] = useState<FieldWork | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<WeatherError | null>(null);
@@ -54,7 +69,9 @@ export function useWeather() {
     else setLoading(true);
 
     try {
-      setWeather(await getWeather());
+      const result = await getWeather();
+      setWeather(result.weather);
+      setFieldWork(result.fieldWork);
       setError(null);
     } catch (err) {
       // Only a real answer from the server carries its own (Arabic) message.
@@ -67,7 +84,10 @@ export function useWeather() {
             : NETWORK_ERROR_MESSAGE,
       });
       // An unsupported saved location has no weather; do not keep showing an old one.
-      if (code === 'LOCATION_NOT_SUPPORTED') setWeather(null);
+      if (code === 'LOCATION_NOT_SUPPORTED') {
+        setWeather(null);
+        setFieldWork(null);
+      }
     } finally {
       // On a pull, keep the spinner visible for a moment, even when the answer is
       // instant (for example an error), so the user can see that it did refresh.
@@ -92,5 +112,5 @@ export function useWeather() {
     reload();
   }, [reload]);
 
-  return { weather, loading, refreshing, error, reload, reloadIfStale };
+  return { weather, fieldWork, loading, refreshing, error, reload, reloadIfStale };
 }

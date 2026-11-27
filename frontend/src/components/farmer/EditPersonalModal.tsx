@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -17,7 +18,7 @@ type Props = {
   visible: boolean;
   phone: string;
   onClose: () => void;
-  onSave: (phone: string) => void;
+  onSave: (phone: string) => void | Promise<void>;
 };
 
 export default function EditPersonalModal({
@@ -27,6 +28,7 @@ export default function EditPersonalModal({
   onSave,
 }: Props) {
   const [draftPhone, setDraftPhone] = useState(phone);
+  const [saving, setSaving] = useState(false);
   const [errorVisible, setErrorVisible] = useState(false);
   const [errorText, setErrorText] = useState({ title: '', message: '' });
 
@@ -40,7 +42,8 @@ const showError = (title: string, message: string) => {
   setErrorVisible(true);
 };
 
-const handleSave = () => {
+const handleSave = async () => {
+  if (saving) return;
   const trimmed = draftPhone.trim();
 
   if (!trimmed) {
@@ -54,7 +57,12 @@ const handleSave = () => {
     return;
   }
 
-  onSave(trimmed);
+  setSaving(true);
+  try {
+    await onSave(trimmed);
+  } finally {
+    setSaving(false);
+  }
 };
 
   return (
@@ -73,7 +81,7 @@ const handleSave = () => {
         <View style={styles.sheet}>
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>تعديل المعلومات</Text>
-            <Pressable style={styles.closeButton} onPress={onClose} hitSlop={10}>
+            <Pressable style={styles.closeButton} onPress={onClose} hitSlop={10} disabled={saving}>
               <Ionicons name="close" size={22} color="#334155" />
             </Pressable>
           </View>
@@ -90,18 +98,25 @@ const handleSave = () => {
           </View>
 
           <View style={styles.sheetActions}>
-            <Pressable style={styles.saveWrapper} onPress={handleSave}>
+            <Pressable style={styles.saveWrapper} onPress={handleSave} disabled={saving}>
               <LinearGradient
                 colors={['#00C853', '#00985A']}
                 start={{ x: 0, y: 0.5 }}
                 end={{ x: 1, y: 0.5 }}
                 style={styles.saveButton}
               >
-                <Text style={styles.saveText}>حفظ</Text>
+                {saving ? (
+                  <View style={styles.savingRow}>
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <Text style={styles.saveText}>جاري الحفظ...</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.saveText}>حفظ</Text>
+                )}
               </LinearGradient>
             </Pressable>
 
-            <Pressable style={styles.cancelButton} onPress={onClose}>
+            <Pressable style={styles.cancelButton} onPress={onClose} disabled={saving}>
               <Text style={styles.cancelText}>إلغاء</Text>
             </Pressable>
           </View>
@@ -192,6 +207,12 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  savingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
 
   saveText: {

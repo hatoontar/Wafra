@@ -19,7 +19,6 @@ from .models import (
     DataRecord,
     DataSet,
     Farmer,
-    Notification,
     OrderRequest,
     Produce,
     Rating,
@@ -125,22 +124,6 @@ def _relative_time_ar(moment):
     if days == 2:
         return 'منذ يومين'
     return f'منذ {days} أيام'
-
-
-def _day_bucket_ar(moment):
-    """Buckets a datetime into one of the only 3 groups the notifications
-    screen renders ('اليوم', 'أمس', 'هذا الأسبوع') — anything older than
-    yesterday still has to land in 'هذا الأسبوع', since the screen has no
-    "older" bucket and would silently drop a notification that didn't match
-    one of these three exact strings."""
-    if moment is None:
-        return 'هذا الأسبوع'
-    days = (datetime.now(timezone.utc).date() - moment.date()).days
-    if days <= 0:
-        return 'اليوم'
-    if days == 1:
-        return 'أمس'
-    return 'هذا الأسبوع'
 
 
 def _serialize_produce(item):
@@ -554,85 +537,6 @@ def buyer_detail(request):
         return JsonResponse({'success': True})
 
     return JsonResponse(_serialize_buyer(buyer))
-
-
-def _serialize_notification(notification):
-    return {
-        'id': notification.notification_id,
-        'type': notification.notification_type,
-        'title': notification.title,
-        'description': notification.content,
-        'relativeTime': _relative_time_ar(notification.created_at),
-        'day': _day_bucket_ar(notification.created_at),
-        'read': notification.is_read,
-    }
-
-
-@csrf_exempt
-def notifications_collection(request):
-    """GET  /api/notifications/?buyer_email=<x> — this buyer's notifications.
-    POST /api/notifications/ — marks ALL of this buyer's notifications read
-    (body: {buyer_email}), for the "تحديد الكل كمقروء" action.
-
-    Both act on the authenticated buyer (from the Bearer token).
-    """
-    buyer_email, auth_error = _require_buyer(request)
-    if auth_error:
-        return auth_error
-
-    if request.method == 'POST':
-        try:
-            payload = json.loads(request.body)
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            return JsonResponse({'detail': 'Invalid JSON body.'}, status=400)
-
-        mismatch = _forbidden_if_other_buyer(buyer_email, payload.get('buyer_email'))
-        if mismatch:
-            return mismatch
-
-        try:
-            Notification.objects.filter(recipient_email=buyer_email, is_read=False).update(is_read=True)
-        except DatabaseError:
-            return JsonResponse({'detail': 'Notification table not available.'}, status=503)
-        return JsonResponse({'success': True})
-
-    mismatch = _forbidden_if_other_buyer(buyer_email, request.GET.get('buyer_email'))
-    if mismatch:
-        return mismatch
-
-    try:
-        notifications = list(
-            Notification.objects.filter(recipient_email=buyer_email).order_by('-created_at')
-        )
-    except DatabaseError:
-        return JsonResponse({'detail': 'Notification table not available.'}, status=503)
-
-    return JsonResponse([_serialize_notification(n) for n in notifications], safe=False)
-
-
-@csrf_exempt
-def notification_detail(request, notification_id):
-    """DELETE /api/notifications/<id>/ — removes one notification, from the
-    swipe-to-delete action. Only its own recipient may delete it."""
-    if request.method != 'DELETE':
-        return JsonResponse({'detail': 'Method not allowed.'}, status=405)
-
-    buyer_email, auth_error = _require_buyer(request)
-    if auth_error:
-        return auth_error
-
-    try:
-        notification = Notification.objects.filter(notification_id=notification_id).first()
-    except DatabaseError:
-        return JsonResponse({'detail': 'Notification table not available.'}, status=503)
-    if notification is None:
-        return JsonResponse({'detail': 'Notification not found.'}, status=404)
-
-    if notification.recipient_email != buyer_email:
-        return JsonResponse({'detail': "Cannot delete another buyer's notification."}, status=403)
-
-    notification.delete()
-    return JsonResponse({'success': True})
 
 
 def crops_list(request):

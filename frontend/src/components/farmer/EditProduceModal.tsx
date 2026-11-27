@@ -1,7 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import {
+    Keyboard,
+    KeyboardAvoidingView,
     Modal,
+    Platform,
     Pressable,
     StyleSheet,
     Text,
@@ -42,13 +45,17 @@ export default function EditProduceModal({
   const [quantity, setQuantity] = useState('');
   const [availability, setAvailability] = useState('جاهز');
   const [availabilityDropdownOpen, setAvailabilityDropdownOpen] = useState(false);
+  const [formError, setFormError] = useState('');
 
   // Pre-fill the form whenever a different produce item is opened
   useEffect(() => {
     if (produce) {
-      setPrice(String(produce.pricePerKg));
-      setQuantity(String(produce.quantityKg));
+      // A saved 0 means "not set": leave the field empty (the hint shows) so the
+      // farmer does not have to delete the 0 first.
+      setPrice(produce.pricePerKg > 0 ? String(produce.pricePerKg) : '');
+      setQuantity(produce.quantityKg > 0 ? String(produce.quantityKg) : '');
       setAvailability(produce.available ? 'جاهز' : 'غير جاهز');
+      setFormError('');
     }
   }, [produce]);
 
@@ -57,8 +64,31 @@ export default function EditProduceModal({
     onClose();
   };
 
+  const isReady = availability === 'جاهز';
+
+  const isPositiveNumber = (value: string) => {
+    const n = Number(value.trim());
+    return !isNaN(n) && n > 0;
+  };
+
   const handleSave = () => {
     if (!produce) return;
+
+    // Price and quantity are required only when the crop is ready for sale.
+    const priceOk = isReady ? isPositiveNumber(price) : !price.trim() || isPositiveNumber(price);
+    const quantityOk = isReady
+      ? isPositiveNumber(quantity)
+      : !quantity.trim() || isPositiveNumber(quantity);
+
+    if (!priceOk || !quantityOk) {
+      setFormError(
+        isReady && (!price.trim() || !quantity.trim())
+          ? 'السعر والكمية مطلوبان عندما يكون المحصول جاهزًا للبيع'
+          : 'يرجى إدخال السعر والكمية بشكل صحيح'
+      );
+      return;
+    }
+    setFormError('');
 
     onSubmit(produce.id, {
       price,
@@ -71,7 +101,10 @@ export default function EditProduceModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade">
-      <View style={styles.overlay}>
+      <KeyboardAvoidingView
+        style={styles.overlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <View style={styles.card}>
           {/* Header */}
           <View style={styles.header}>
@@ -85,9 +118,11 @@ export default function EditProduceModal({
             </Pressable>
           </View>
 
-          <View style={styles.body}>
+          {/* Tapping the empty part of the form closes the keyboard (the number
+              keyboard on iPhone has no Done key). */}
+          <Pressable style={styles.body} onPress={Keyboard.dismiss}>
             {/* Price */}
-            <Text style={styles.label}>السعر</Text>
+            <Text style={styles.label}>{isReady ? 'السعر *' : 'السعر (اختياري)'}</Text>
             <TextInput
               style={styles.textField}
               placeholder="مثال: 4 ريال / كجم"
@@ -99,7 +134,7 @@ export default function EditProduceModal({
             />
 
             {/* Quantity */}
-            <Text style={styles.label}>الكمية</Text>
+            <Text style={styles.label}>{isReady ? 'الكمية *' : 'الكمية (اختياري)'}</Text>
             <TextInput
               style={styles.textField}
               placeholder="مثال: 500 كجم"
@@ -137,6 +172,8 @@ export default function EditProduceModal({
               </View>
             )}
 
+            {formError !== '' && <Text style={styles.errorText}>{formError}</Text>}
+
             {/* Buttons */}
             <View style={styles.buttonsRow}>
               <Pressable style={styles.saveButton} onPress={handleSave}>
@@ -147,9 +184,9 @@ export default function EditProduceModal({
                 <Text style={styles.cancelButtonText}>إلغاء</Text>
               </Pressable>
             </View>
-          </View>
+          </Pressable>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -259,6 +296,13 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#1F2937',
     textAlign: 'right',
+  },
+
+  errorText: {
+    fontSize: 13,
+    color: '#DC2626',
+    textAlign: 'right',
+    marginTop: 4,
   },
 
   buttonsRow: {

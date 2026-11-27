@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { updateMyLocation } from '../../services/authApi';
-import type { WeatherState } from '../../services/weatherApi';
+import type { FieldWorkStatus, WeatherState } from '../../services/weatherApi';
 import LocationFields from '../LocationFields';
 
 // The numbers are not rounded by the server, so they are rounded here (1 decimal).
@@ -58,13 +58,18 @@ function formatDate(value: string): string {
   return month ? `${Number(match[3])} ${month} ${match[1]}` : value;
 }
 
-// Placeholder only: the weather API sends no recommendations yet. Real general
-// recommendations come later as a separate step. Do not show it as real advice.
-const RECOMMENDATIONS_PLACEHOLDER =
-  'ستتوفر هنا قريبًا توصيات زراعية عامة مبنية على بيانات الطقس.';
+// Icon and colour of the field-work status shown next to its label.
+const FIELD_WORK_STYLE: Record<
+  FieldWorkStatus,
+  { icon: keyof typeof Ionicons.glyphMap; color: string }
+> = {
+  suitable: { icon: 'checkmark-circle', color: '#86EFAC' },
+  not_suitable: { icon: 'close-circle', color: '#FCA5A5' },
+  unknown: { icon: 'help-circle', color: '#FDE68A' },
+};
 
 export default function WeatherCard({ state }: { state: WeatherState }) {
-  const { weather, loading, error, reload } = state;
+  const { weather, fieldWork, loading, error, reload } = state;
   const [fixOpen, setFixOpen] = useState(false);
 
   const locationNotSupported = error?.code === 'LOCATION_NOT_SUPPORTED';
@@ -114,18 +119,24 @@ export default function WeatherCard({ state }: { state: WeatherState }) {
           )}
         </View>
 
-        <View style={styles.recommendationBox}>
-          <View style={styles.recommendationContent}>
-            <View style={styles.recommendationTitleRow}>
-              <View style={styles.soonBadge}>
-                <Text style={styles.soonText}>قريبًا</Text>
-              </View>
-              <Text style={styles.recommendationTitle}>توصيات الزراعة</Text>
+        {/* Hidden when the server sends no field-work result (outdated weather, or its
+            rules could not be loaded): the note below already explains the outdated case. */}
+        {weather.status === 'current' && fieldWork && (
+          <View style={styles.recommendationBox}>
+            <Text style={styles.recommendationTitle}>توصيات العمل الميداني</Text>
+            <View style={styles.statusRow}>
+              <Text style={[styles.statusLabel, { color: FIELD_WORK_STYLE[fieldWork.status]?.color }]}>
+                {fieldWork.label}
+              </Text>
+              <Ionicons
+                name={FIELD_WORK_STYLE[fieldWork.status]?.icon ?? 'help-circle'}
+                size={18}
+                color={FIELD_WORK_STYLE[fieldWork.status]?.color}
+              />
             </View>
-            <Text style={styles.recommendationText}>{RECOMMENDATIONS_PLACEHOLDER}</Text>
+            <Text style={styles.recommendationText}>{fieldWork.message}</Text>
           </View>
-          <Ionicons name="leaf-outline" size={20} color="rgba(255,255,255,0.6)" />
-        </View>
+        )}
 
         {weather.status === 'outdated' && (
           <View style={styles.noteBox}>
@@ -386,49 +397,39 @@ const styles = StyleSheet.create({
   },
 
   recommendationBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
     marginTop: 16,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: 'rgba(255,255,255,0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
+    borderColor: 'rgba(255,255,255,0.2)',
     borderRadius: 14,
     padding: 12,
-  },
-
-  recommendationContent: {
-    flex: 1,
-    alignItems: 'flex-end',
-  },
-
-  recommendationTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 8,
-    marginBottom: 4,
   },
 
   recommendationTitle: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.7)',
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#FFFFFF',
+    textAlign: 'right',
   },
 
-  soonBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.18)',
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
   },
 
-  soonText: {
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.85)',
+  statusLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'right',
   },
 
   recommendationText: {
     fontSize: 13,
-    color: 'rgba(255,255,255,0.7)',
+    lineHeight: 20,
+    color: '#FFFFFF',
     textAlign: 'right',
   },
 

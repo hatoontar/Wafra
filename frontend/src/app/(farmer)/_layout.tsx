@@ -14,7 +14,6 @@ export default function FarmerTabsLayout() {
       <Tabs.Screen name="predictions" options={{ title: 'التنبؤات' }} />
       <Tabs.Screen name="mycrops" options={{ title: 'محاصيلي' }} />
       <Tabs.Screen name="fhome" options={{ title: 'الرئيسية' }} />
-      <Tabs.Screen name="settings" options={{ href: null }} />
     </Tabs>
   );
 }

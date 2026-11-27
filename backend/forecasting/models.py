@@ -28,50 +28,10 @@ class Farmer(models.Model):
     class Meta:
         db_table = 'FARMER'
 
-class AgriculturalSales(models.Model):
-    """
-    One row = quantity sold + price for one product category,
-    in one region, in one month.
-
-    Source: 'Volume and prices of agricultural products sold in the Kingdom'
-    (Saudi Open Data Portal)
-    """
-
-    region = models.CharField(max_length=100)
-    year = models.IntegerField()
-    month = models.IntegerField()
-    category = models.CharField(max_length=100)
-    quantity = models.FloatField()
-    price_sar = models.FloatField()
-
-    class Meta:
-        # a category can only appear once per region per month
-        unique_together = ("region", "year", "month", "category")
-        indexes = [
-            models.Index(fields=["region", "category", "year", "month"]),
-        ]
-
-    def __str__(self):
-        return f"{self.region} - {self.category} - {self.year}/{self.month:02d}"
 
 
-class CropDemandRequests(models.Model):
-    """
-    One row = number of requests for one crop, in one year.
 
-    Source: 'Total Number of Requests per Crop Type' (Saudi Open Data Portal)
-    Used as an indicator of yearly crop-level demand.
-    """
 
-    crop = models.CharField(max_length=100)   # e.g. تمر, طماطم, نخيل
-    year = models.IntegerField()               # e.g. 2022
-    requests = models.IntegerField()            # number of requests that year
-
-    class Meta:
-        unique_together = ("crop", "year")
-
-    def __str__(self):
-        return f"{self.crop} - {self.year}: {self.requests}"
     
 class Buyer(models.Model):
     organization_name = models.CharField(max_length=100)
@@ -104,8 +64,7 @@ class Produce(models.Model):
             ('Fruits', 'Fruits'),
             ('Dates', 'Dates'),
             ('Leafy Greens', 'Leafy Greens'),
-            ('Grains and Legumes', 'Grains and Legumes'),
-            ('Fodder', 'Fodder'),
+            ('Grains and Legumes', 'Grains and Legumes')
         ]
     )
     farmer_email = models.CharField(max_length=100)
@@ -242,8 +201,8 @@ class DataSet(models.Model):
     end_date = models.DateTimeField()
     record_count = models.IntegerField(default=0)
     valid = models.BooleanField()
-    forecast_id = models.CharField(max_length=10)
-    admin_email = models.CharField(max_length=10)
+    forecast_id = models.CharField(max_length=10,null=True)
+    admin_email = models.CharField(max_length=100)
 
     class Meta:
         db_table = 'DATASET'
@@ -351,47 +310,3 @@ class For(models.Model):
 
     class Meta:
         db_table = 'FOR'
-class Notification(models.Model):
-    notification_id = models.CharField(max_length=10, primary_key=True)
-    recipient_email = models.CharField(max_length=100)
-    title = models.CharField(max_length=150)
-    content = models.TextField()
-    notification_type = models.CharField(
-        max_length=20,
-        choices=[
-            ('accepted', 'accepted'),
-            ('new-agreement', 'new-agreement'),
-            ('pending', 'pending'),
-            ('rejected', 'rejected'),
-            ('agreement-created', 'agreement-created'),
-        ],
-        default='pending',
-    )
-    is_read = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        db_table = 'NOTIFICATION'
-
-
-class AgriculturalSalesDataset3(models.Model):
-    region = models.CharField(max_length=100)
-    year = models.IntegerField()
-    month = models.IntegerField()
-    product = models.CharField(max_length=100)
-    product_package = models.CharField(max_length=100)
-    quantity = models.FloatField()
-    price = models.FloatField()
-
-    class Meta:
-        db_table = 'AGRICULTURALSALES_DATASET3'
-        unique_together = (
-            "region",
-            "year",
-            "month",
-            "product",
-            "product_package",
-        )
-
-    def __str__(self):
-        return f"{self.region} - {self.product} - {self.year}/{self.month:02d}"        

@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -11,31 +10,15 @@ import {
   Text,
   View,
 } from 'react-native';
+import CropForecastCard from '../../components/farmer/CropForecastCard';
+import FarmerHeader from '../../components/farmer/FarmerHeader';
 import WeatherCard from '../../components/farmer/WeatherCard';
+import { FarmerStats, getFarmerStats } from '../../services/api';
 import { getCachedUser, getCurrentUser, logout } from '../../services/authApi';
-import { getUnreadCount } from '../../services/mockNotifications';
 import { useWeather } from '../../services/weatherApi';
 
 // Only the first name is shown in the greeting.
 const firstNameOf = (fullName: string) => fullName.trim().split(/\s+/)[0];
-
-// ---- MOCK DATA (swap for real API calls once backend is ready) ----
-const stats = {
-  averageRating: 4.8,
-  produceCount: 12,
-  requestCount: 47,
-};
-
-const forecastData = [
-  { label: 'طماطم', value: 7, color: '#F5A623' },
-  { label: 'بطاطس', value: 14, color: '#22C55E' },
-  { label: 'بصل', value: 3, color: '#C0392B' },
-  { label: 'خيار', value: 11, color: '#15803D' },
-];
-const chartMax = 25;
-const yAxisTicks = [25, 14, 7, 0];
-
-// ---------------------------------------------------------------
 
 export default function FarmerHomeScreen() {
   const router = useRouter();
@@ -44,16 +27,10 @@ export default function FarmerHomeScreen() {
     const user = getCachedUser();
     return user ? firstNameOf(user.name) : '';
   });
-  const [notificationCount, setNotificationCount] = useState(getUnreadCount());
+  // The three farm numbers (GET /api/farmer/stats). Shown as "—" until they arrive.
+  const [stats, setStats] = useState<FarmerStats | null>(null);
   // Real weather for the farmer's saved location (GET /api/weather).
   const weatherState = useWeather();
-
-  // Refresh the bell badge every time the home screen comes back into view.
-  useFocusEffect(
-    useCallback(() => {
-      setNotificationCount(getUnreadCount());
-    }, [])
-  );
 
   // An expired session sends the farmer back to the login screen.
   // Coming back to this screen (for example from Account after a location change)
@@ -63,6 +40,16 @@ export default function FarmerHomeScreen() {
     useCallback(() => {
       reloadIfStale();
     }, [reloadIfStale])
+  );
+
+  // Reload the numbers every time Home comes back into view (a crop may have been
+  // added or removed on another screen). A failure keeps what is already shown.
+  useFocusEffect(
+    useCallback(() => {
+      getFarmerStats()
+        .then(setStats)
+        .catch(() => {});
+    }, [])
   );
 
   useEffect(() => {
@@ -98,29 +85,7 @@ export default function FarmerHomeScreen() {
         }
       >
         {/* Header */}
-              <LinearGradient
-          colors={['#1F7A3D', '#0F4C24']}
-          style={styles.header}
-        >
-          <View style={styles.headerRow}>
-            <Pressable
-              style={styles.bellWrapper}
-              onPress={() => router.push('/notifications')}
-            >
-              <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
-              {notificationCount > 0 && (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{notificationCount}</Text>
-                </View>
-              )}
-            </Pressable>
-
-            <View style={styles.greetingBlock}>
-              <Text style={styles.greeting}>🌿 مرحباً، {farmerName}</Text>
-              <Text style={styles.greetingSubtitle}>مساعدك الزراعي</Text>
-            </View>
-          </View>
-        </LinearGradient>
+        <FarmerHeader title={`🌿 مرحباً، ${farmerName}`} subtitle="مساعدك الزراعي" />
 
         <View style={styles.body}>
           {/* Stats */}
@@ -132,64 +97,30 @@ export default function FarmerHomeScreen() {
               iconColor="#F5A623"
               iconBg="#FFF7E6"
               label="متوسط التقييم"
-              value={`${stats.averageRating} ⭐`}
+              value={stats?.average_rating != null ? `${stats.average_rating.toFixed(1)} ⭐` : '—'}
             />
             <StatCard
               icon="cube"
               iconColor="#8B5CF6"
               iconBg="#F3EEFF"
               label="عدد المنتجات"
-              value={`${stats.produceCount} منتج`}
+              value={stats ? `${stats.produce_count} منتج` : '—'}
             />
             <StatCard
               icon="document-text"
               iconColor="#3B82F6"
               iconBg="#EAF2FF"
               label="عدد الطلبات"
-              value={`${stats.requestCount} طلب`}
+              value={stats ? `${stats.request_count} طلب` : '—'}
             />
           </View>
 
-          {/* Forecast chart */}
-          <View style={styles.card}>
-            <View style={styles.cardHeaderRow}>
-              <View style={styles.cardIconBadge}>
-                <Ionicons name="leaf-outline" size={16} color="#00A65A" />
-              </View>
-              <Text style={styles.cardTitle}>توقعات الطلب على محاصيلك</Text>
-            </View>
-
-            <View style={styles.chartArea}>
-              <View style={styles.yAxis}>
-                {yAxisTicks.map((tick) => (
-                  <Text key={tick} style={styles.yAxisLabel}>
-                    {tick}
-                  </Text>
-                ))}
-              </View>
-
-              <View style={styles.barsArea}>
-                {forecastData.map((item) => (
-                  <View key={item.label} style={styles.barColumn}>
-                    <View style={styles.barTrack}>
-                      <View
-                        style={[
-                          styles.bar,
-                          {
-                            height: `${(item.value / chartMax) * 100}%`,
-                            backgroundColor: item.color,
-                          },
-                        ]}
-                      />
-                    </View>
-                    <Text style={styles.barLabel}>{item.label}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-
-            <Text style={styles.chartXAxisTitle}>المحصول</Text>
-          </View>
+          {/* Demand forecast for the farmer's own crops: GET /api/forecasting/my-crops */}
+          <CropForecastCard
+            title="توقعات الطلب على محاصيلك"
+            kind="my"
+            emptyText="لا توجد توقعات لمحاصيلك حاليًا. أضف محاصيلك لتظهر توقعات الطلب عليها."
+          />
 
           {/* Weather: real data from GET /api/weather */}
           <WeatherCard state={weatherState} />
@@ -262,66 +193,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#F4F7F5',
   },
 
-  header: {
-    paddingTop: 60,
-    paddingHorizontal: 20,
-    paddingBottom: 30,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-  },
-
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-
-  greetingBlock: {
-    alignItems: 'flex-end',
-  },
-
-  bellWrapper: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  badge: {
-    position: 'absolute',
-    top: -2,
-    right: -2,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#E53E3E',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-  },
-
-  badgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-
-  greeting: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    textAlign: 'right',
-    marginBottom: 4,
-  },
-
-  greetingSubtitle: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.85)',
-    textAlign: 'right',
-  },
-
   body: {
     paddingHorizontal: 20,
     paddingTop: 20,
@@ -372,90 +243,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: '#1F2937',
-  },
-
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: '#EDF1EF',
-  },
-
-  cardHeaderRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 16,
-  },
-
-  cardIconBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: '#E8FBF0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#1F2937',
-  },
-
-  chartArea: {
-    flexDirection: 'row',
-    height: 140,
-  },
-
-  yAxis: {
-    justifyContent: 'space-between',
-    paddingBottom: 20,
-    marginLeft: 8,
-  },
-
-  yAxisLabel: {
-    fontSize: 11,
-    color: '#94A3B8',
-  },
-
-  barsArea: {
-    flex: 1,
-    flexDirection: 'row-reverse',
-    alignItems: 'flex-end',
-    justifyContent: 'space-around',
-  },
-
-  barColumn: {
-    alignItems: 'center',
-    width: 40,
-  },
-
-  barTrack: {
-    height: 110,
-    width: 22,
-    justifyContent: 'flex-end',
-  },
-
-  bar: {
-    width: '100%',
-    borderTopLeftRadius: 6,
-    borderTopRightRadius: 6,
-  },
-
-  barLabel: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 6,
-  },
-
-  chartXAxisTitle: {
-    fontSize: 12,
-    color: '#94A3B8',
-    textAlign: 'center',
-    marginTop: 8,
   },
 
 });

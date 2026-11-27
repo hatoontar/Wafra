@@ -1,0 +1,7 @@
+﻿Set,Test crop-years,Crops
+All walk-forward test crop-years,67,19
+Four existing models all have a forecast (previous comparison),67,19
+Tuned ARIMA has a forecast,29,15
+Tuned ARIMA not eligible (fewer than 6 known years),38,19
+Tuned ARIMA failed,0,0
+SHARED SET: all five models have a forecast,29,15

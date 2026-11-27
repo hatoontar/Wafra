@@ -1,78 +1,25 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { CropOption, getCropOptions } from '../../services/api';
 import ErrorModal from './ErrorModal';
 
-// ---- OFFICIAL WAFRA CROP OPTIONS ----
-const CROP_NAME_OPTIONS = [
-  // Vegetables - الخضروات
-  'طماطم',
-  'خيار',
-  'باذنجان',
-  'بطاطس',
-  'جزر',
-  'ثوم',
-  'شمندر',
-  'بصل أحمر',
-  'كوسة',
-  'بصل أخضر',
-
-  // Fruits - الفواكه
-  'تين',
-  'رمان',
-  'شمام',
-  'ليمون أخضر',
-  'بطيخ',
-
-  // Dates - التمور
-  'سكري',
-  'خلاص',
-  'عجوة',
-  'صقعي',
-  'مجدول',
-
-  // Leafy Greens - الورقيات
-  'خس',
-  'نعناع',
-  'كراث',
-  'ملوخية',
-  'بقدونس',
-  'جرجير',
-
-  // Grains and Legumes - الحبوب والبقوليات
-  'ذرة',
-  'قمح',
-   // Fodder - الأعلاف
-  'أعلاف',
-];
-const getCropCategory = (cropName: string) => {
-  if ([
-    'طماطم', 'خيار', 'باذنجان', 'بطاطس', 'جزر',
-    'ثوم', 'شمندر', 'بصل أحمر', 'كوسة', 'بصل أخضر',
-  ].includes(cropName)) return 'Vegetables';
-
-  if (['تين', 'رمان', 'شمام', 'ليمون أخضر', 'بطيخ'].includes(cropName))
-    return 'Fruits';
-
-  if (['سكري', 'خلاص', 'عجوة', 'صقعي', 'مجدول'].includes(cropName))
-    return 'Dates';
-
-  if (['خس', 'نعناع', 'كراث', 'ملوخية', 'بقدونس', 'جرجير'].includes(cropName))
-    return 'Leafy Greens';
-
-  if (['ذرة', 'قمح'].includes(cropName))
-    return 'Grains and Legumes';
-  if (cropName === 'أعلاف') return 'Fodder';
-
-  return '';
-};
+// The crop list (names, categories, order) comes from GET /api/crops.
+const VALIDATION_TITLE = 'بيانات غير صحيحة';
+const VALIDATION_MESSAGE = 'يرجى إدخال اسم المحصول والسعر والكمية بشكل صحيح';
+const READY_MESSAGE = 'السعر والكمية مطلوبان عندما يكون المحصول جاهزًا للبيع';
 const AVAILABILITY_OPTIONS = ['جاهز', 'غير جاهز'];
 // -------------------------------------------------------------------
 
@@ -87,7 +34,8 @@ export type NewProduceInput = {
 type AddProduceModalProps = {
   visible: boolean;
   onClose: () => void;
-  onSubmit: (data: NewProduceInput) => void;
+  // Return an error message to show it in the popup, or nothing on success.
+  onSubmit: (data: NewProduceInput) => void | Promise<string | undefined>;
 };
 
 export default function AddProduceModal({
@@ -102,6 +50,32 @@ export default function AddProduceModal({
   const [cropDropdownOpen, setCropDropdownOpen] = useState(false);
   const [availabilityDropdownOpen, setAvailabilityDropdownOpen] = useState(false);
   const [errorVisible, setErrorVisible] = useState(false);
+  const [errorTitle, setErrorTitle] = useState(VALIDATION_TITLE);
+  const [errorMessage, setErrorMessage] = useState(VALIDATION_MESSAGE);
+  const [submitting, setSubmitting] = useState(false);
+  const [crops, setCrops] = useState<CropOption[]>([]);
+  const [cropsLoading, setCropsLoading] = useState(false);
+  const [cropsError, setCropsError] = useState('');
+
+  const loadCrops = useCallback(async () => {
+    setCropsLoading(true);
+    setCropsError('');
+    try {
+      setCrops(await getCropOptions());
+    } catch (error) {
+      setCropsError(
+        error instanceof Error ? error.message : 'تعذر تحميل قائمة المحاصيل'
+      );
+    } finally {
+      setCropsLoading(false);
+    }
+  }, []);
+
+  // Load the list when the popup opens (again if the last try failed).
+  useEffect(() => {
+    if (visible && crops.length === 0) loadCrops();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
 
   const resetForm = () => {
     setCropName('');
@@ -123,29 +97,58 @@ export default function AddProduceModal({
     return !isNaN(n) && n > 0;
   };
 
-  const handleAdd = () => {
-    const priceOk = !price.trim() || isPositiveNumber(price);
-    const quantityOk = !quantity.trim() || isPositiveNumber(quantity);
+  const isReady = availability === 'جاهز';
 
-    if (!cropName || !priceOk || !quantityOk) {
+  const handleAdd = async () => {
+    if (submitting) return;
+
+    // Price and quantity are required only when the crop is ready for sale.
+    const priceOk = isReady ? isPositiveNumber(price) : !price.trim() || isPositiveNumber(price);
+    const quantityOk = isReady
+      ? isPositiveNumber(quantity)
+      : !quantity.trim() || isPositiveNumber(quantity);
+    const category = crops.find((crop) => crop.produce_name === cropName)?.category;
+
+    if (!cropName || !category || !priceOk || !quantityOk) {
+      setErrorTitle(VALIDATION_TITLE);
+      setErrorMessage(
+        isReady && (!price.trim() || !quantity.trim())
+          ? READY_MESSAGE
+          : VALIDATION_MESSAGE
+      );
       setErrorVisible(true);
       return;
     }
 
-    onSubmit({
-      cropName,
-      category: getCropCategory(cropName),
-      available: availability === 'جاهز',
-      price,
-      quantity,
-    });
+    setSubmitting(true);
+    try {
+      const failure = await onSubmit({
+        cropName,
+        category,
+        available: availability === 'جاهز',
+        price,
+        quantity,
+      });
 
-    resetForm();
+      if (failure) {
+        // Keep the popup open with what the farmer typed, and say what went wrong.
+        setErrorTitle('تعذر إضافة المحصول');
+        setErrorMessage(failure);
+        setErrorVisible(true);
+      } else {
+        resetForm();
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <Modal visible={visible} transparent animationType="fade">
-      <View style={styles.overlay}>
+      <KeyboardAvoidingView
+        style={styles.overlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <View style={styles.card}>
           {/* Header */}
           <View style={styles.header}>
@@ -156,7 +159,9 @@ export default function AddProduceModal({
             </Pressable>
           </View>
 
-          <View style={styles.body}>
+          {/* Tapping the empty part of the form closes the keyboard (the number
+              keyboard on iPhone has no Done key). */}
+          <Pressable style={styles.body} onPress={Keyboard.dismiss}>
             {/* Crop name dropdown */}
             <Text style={styles.label}>اسم المحصول *</Text>
             <Pressable
@@ -179,18 +184,35 @@ export default function AddProduceModal({
 
             {cropDropdownOpen && (
               <View style={styles.dropdownList}>
-                {CROP_NAME_OPTIONS.map((option) => (
-                  <Pressable
-                    key={option}
-                    style={styles.dropdownOption}
-                    onPress={() => {
-                      setCropName(option);
-                      setCropDropdownOpen(false);
-                    }}
-                  >
-                    <Text style={styles.dropdownOptionText}>{option}</Text>
+                <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
+                {cropsLoading && (
+                  <View style={styles.dropdownOption}>
+                    <ActivityIndicator size="small" color="#00B85A" />
+                  </View>
+                )}
+
+                {!cropsLoading && cropsError !== '' && (
+                  <Pressable style={styles.dropdownOption} onPress={loadCrops}>
+                    <Text style={styles.dropdownOptionText}>{cropsError}</Text>
+                    <Text style={styles.retryText}>إعادة المحاولة</Text>
                   </Pressable>
-                ))}
+                )}
+
+                {!cropsLoading &&
+                  cropsError === '' &&
+                  crops.map((option) => (
+                    <Pressable
+                      key={option.produce_name}
+                      style={styles.dropdownOption}
+                      onPress={() => {
+                        setCropName(option.produce_name);
+                        setCropDropdownOpen(false);
+                      }}
+                    >
+                      <Text style={styles.dropdownOptionText}>{option.produce_name}</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
               </View>
             )}
 
@@ -225,7 +247,7 @@ export default function AddProduceModal({
             )}
 
             {/* Price */}
-            <Text style={styles.label}>السعر (اختياري)</Text>
+            <Text style={styles.label}>{isReady ? 'السعر *' : 'السعر (اختياري)'}</Text>
             <TextInput
               style={styles.textField}
               placeholder="مثال: 10 ريال / كجم"
@@ -237,7 +259,7 @@ export default function AddProduceModal({
             />
 
             {/* Quantity */}
-            <Text style={styles.label}>الكمية (اختياري)</Text>
+            <Text style={styles.label}>{isReady ? 'الكمية *' : 'الكمية (اختياري)'}</Text>
             <TextInput
               style={styles.textField}
               placeholder="مثال: 500 كجم"
@@ -250,24 +272,30 @@ export default function AddProduceModal({
 
             {/* Buttons */}
             <View style={styles.buttonsRow}>
-              <Pressable style={styles.addButton} onPress={handleAdd}>
-                <Text style={styles.addButtonText}>إضافة</Text>
+              <Pressable
+                style={[styles.addButton, submitting && styles.addButtonBusy]}
+                onPress={handleAdd}
+                disabled={submitting}
+              >
+                <Text style={styles.addButtonText}>
+                  {submitting ? 'جاري الإضافة...' : 'إضافة'}
+                </Text>
               </Pressable>
 
               <Pressable style={styles.cancelButton} onPress={handleClose}>
                 <Text style={styles.cancelButtonText}>إلغاء</Text>
               </Pressable>
             </View>
-          </View>
+          </Pressable>
         </View>
 
         <ErrorModal
           visible={errorVisible}
-          title="بيانات غير صحيحة"
-          message="يرجى إدخال اسم المحصول والسعر والكمية بشكل صحيح"
+          title={errorTitle}
+          message={errorMessage}
           onClose={() => setErrorVisible(false)}
         />
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -347,6 +375,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
 
+  dropdownScroll: {
+    maxHeight: 240,
+  },
+
   dropdownOption: {
     paddingVertical: 12,
     paddingHorizontal: 16,
@@ -358,6 +390,14 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#1F2937',
     textAlign: 'right',
+  },
+
+  retryText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#00A65A',
+    textAlign: 'right',
+    marginTop: 4,
   },
 
   textField: {
@@ -394,6 +434,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#00B85A',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  addButtonBusy: {
+    opacity: 0.6,
   },
 
   addButtonText: {
