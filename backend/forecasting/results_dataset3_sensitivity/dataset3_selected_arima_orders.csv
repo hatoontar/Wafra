@@ -1,0 +1,13 @@
+﻿evaluation_strategy,category,forecast_date,selected_order,fallback_used,interpretation
+expanding_window,الاعلاف,2023-09-01,"(1, 1, 1)",False,Standard ARIMA order.
+expanding_window,الاعلاف,2023-10-01,"(0, 0, 0)",False,"Mean/constant-type model (default constant, no differencing): NOT Naive."
+expanding_window,الاعلاف,2023-11-01,"(0, 0, 0)",False,"Mean/constant-type model (default constant, no differencing): NOT Naive."
+expanding_window,التمور,2023-09-01,"(0, 1, 0)",False,"ARIMA(0,1,0) WITH the is_rutab regressor (ARIMAX): random walk plus a Rutab effect. Not necessarily equivalent to Naive."
+expanding_window,التمور,2023-10-01,"(0, 0, 0)",False,"Mean/constant-type model (default constant, no differencing): NOT Naive."
+expanding_window,التمور,2023-11-01,"(0, 0, 0)",False,"Mean/constant-type model (default constant, no differencing): NOT Naive."
+expanding_window,الخضراوات,2023-09-01,"(1, 1, 0)",False,Standard ARIMA order.
+expanding_window,الخضراوات,2023-10-01,"(1, 1, 0)",False,Standard ARIMA order.
+expanding_window,الخضراوات,2023-11-01,"(1, 0, 1)",False,Standard ARIMA order.
+expanding_window,فاكهه,2023-09-01,"(0, 1, 1)",False,Standard ARIMA order.
+expanding_window,فاكهه,2023-10-01,"(0, 1, 1)",False,Standard ARIMA order.
+expanding_window,فاكهه,2023-11-01,"(0, 1, 1)",False,Standard ARIMA order.

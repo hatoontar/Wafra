@@ -23,9 +23,13 @@ def select_order(history):
             for i in range(models.INITIAL_VALIDATION_SIZE, len(history)):
                 if history['is_imputed'].iloc[i] or history['actual'].iloc[i] == 0:
                     continue
+                inner_history = history.iloc[:i]
+                prior_date = history.index[i] - pd.DateOffset(years=1)
+                validation_flag = (int(inner_history.loc[prior_date, 'is_rutab'])
+                                   if prior_date in inner_history.index else None)
                 pred = models.arima_one_step(
                     history['actual'].iloc[:i], history['is_rutab'].iloc[:i],
-                    order, int(history['is_rutab'].iloc[i]))
+                    order, validation_flag)
                 if not np.isfinite(pred):
                     raise ValueError('Non-finite ARIMA prediction')
                 actuals.append(history['actual'].iloc[i])
@@ -84,7 +88,8 @@ def evaluate(input_file=DATA_PATH, output_dir=OUTPUT_DIR):
             history = series.iloc[:i]
             date = series.index[i]
             try:
-                pred, raw = predict(model, history, [int(series['is_rutab'].iloc[i])])
+                prior_date = date - pd.DateOffset(years=1)
+                pred, raw = predict(model, history, [int(history.loc[prior_date, 'is_rutab'])])
                 category_one.append(dict(category=label, category_en=name, model=model,
                     date=date, actual=series['actual'].iloc[i], predicted=pred[0],
                     raw_prediction=raw[0], is_imputed=int(series['is_imputed'].iloc[i])))
