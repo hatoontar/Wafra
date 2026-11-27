@@ -2,7 +2,7 @@ import csv
 import io
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from dateutil import parser as date_parser
 
@@ -124,6 +124,20 @@ def _relative_time_ar(moment):
     if days == 2:
         return 'منذ يومين'
     return f'منذ {days} أيام'
+
+
+def _day_bucket_ar(moment):
+    """Buckets a datetime into the 3 groups the notifications screen renders
+    ('اليوم', 'أمس', 'هذا الأسبوع'). Anything older than yesterday lands in
+    'هذا الأسبوع', since the screen has no "older" group."""
+    if moment is None:
+        return 'هذا الأسبوع'
+    days = (datetime.now(timezone.utc).date() - moment.date()).days
+    if days <= 0:
+        return 'اليوم'
+    if days == 1:
+        return 'أمس'
+    return 'هذا الأسبوع'
 
 
 def _serialize_produce(item):
@@ -537,6 +551,99 @@ def buyer_detail(request):
         return JsonResponse({'success': True})
 
     return JsonResponse(_serialize_buyer(buyer))
+
+
+NOTIFICATION_DAYS = 30   # how far back the list goes
+NOTIFICATION_LIMIT = 50  # most orders turned into notifications at once
+
+
+def _order_notifications(order, farm_name, produce_name, agreement):
+    """The notification cards for one order request. There is no Notification
+    table: every card is built from the OrderRequest (and its SalesAgreement,
+    if any). The id contains the type, so when an order changes status (for
+    example pending -> accepted) its card is a new one, and unread again.
+    Orders have no decision date, so the day group comes from when the order
+    was sent."""
+    day = _day_bucket_ar(order.date_created)
+    detail = f'{produce_name}، {order.quantity} {DEFAULT_UNIT}'
+    status = order.status.lower()
+    texts = {
+        'pending': ('تم إرسال طلبك', f'طلبك ({detail}) بانتظار رد {farm_name}.'),
+        'accepted': ('تم قبول طلبك', f'وافق {farm_name} على طلبك ({detail}).'),
+        'rejected': ('تم رفض طلبك', f'اعتذر {farm_name} عن طلبك ({detail}).'),
+    }
+    cards = []
+    if status in texts:
+        title, description = texts[status]
+        cards.append({
+            'id': f'{order.request_id}:{status}',
+            'type': status,
+            'title': title,
+            'description': description,
+            'relativeTime': '',
+            'day': day,
+            'read': False,
+        })
+    if agreement is not None:
+        cards.append({
+            'id': f'{order.request_id}:agreement-created',
+            'type': 'agreement-created',
+            'title': 'تم إنشاء التعهد',
+            'description': f'تم إنشاء تعهد طلبك ({detail}) مع {farm_name}.',
+            'relativeTime': '',
+            'day': _day_bucket_ar(agreement.date),
+            'read': False,
+        })
+    return cards
+
+
+@csrf_exempt
+def notifications_collection(request):
+    """GET /api/notifications/ — this buyer's notifications, newest first,
+    built from their order requests (last 30 days, at most 50 orders).
+    Whether a card was read or deleted is kept on the buyer's phone, so every
+    card is sent as unread."""
+    if request.method != 'GET':
+        return JsonResponse({'detail': 'Method not allowed.'}, status=405)
+
+    buyer_email, auth_error = _require_buyer(request)
+    if auth_error:
+        return auth_error
+
+    mismatch = _forbidden_if_other_buyer(buyer_email, request.GET.get('buyer_email'))
+    if mismatch:
+        return mismatch
+
+    since = datetime.now(timezone.utc) - timedelta(days=NOTIFICATION_DAYS)
+    try:
+        orders = list(
+            OrderRequest.objects.filter(buyer_email=buyer_email, date_created__gte=since)
+            .order_by('-date_created', '-request_id')[:NOTIFICATION_LIMIT]
+        )
+        farms = dict(
+            Farmer.objects.filter(email__in={o.farmer_email for o in orders})
+            .values_list('email', 'farm_name')
+        )
+        crops = dict(
+            Produce.objects.filter(produce_id__in={o.produce_id for o in orders})
+            .values_list('produce_id', 'produce_name')
+        )
+        agreements = {
+            a.request_id: a
+            for a in SalesAgreement.objects.filter(request_id__in=[o.request_id for o in orders])
+        }
+    except DatabaseError:
+        return JsonResponse({'detail': 'Notifications not available.'}, status=503)
+
+    cards = []
+    for order in orders:
+        cards.extend(_order_notifications(
+            order,
+            farms.get(order.farmer_email, 'المزارع'),
+            crops.get(order.produce_id, 'المحصول'),
+            agreements.get(order.request_id),
+        ))
+    return JsonResponse(cards, safe=False)
 
 
 def crops_list(request):

@@ -15,6 +15,7 @@ urlpatterns = [
     path('agreements/', views.agreements_create, name='agreements-create'),
     path('ratings/', views.ratings_create, name='ratings-create'),
     path('buyers/me/', views.buyer_detail, name='buyer-detail'),
+    path('notifications/', views.notifications_collection, name='notifications-collection'),
     path('crops/', views.crops_list, name='crops-list'),
     path('crop-care/', views.crop_care_create, name='crop-care-create'),
     path('datasets/upload/', views.dataset_upload, name='dataset-upload'),

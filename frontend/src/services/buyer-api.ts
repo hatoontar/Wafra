@@ -1,9 +1,10 @@
+import * as SecureStore from 'expo-secure-store';
+
 import type { FarmProduceListing } from '@/components/buyer/farm-listing-card';
 import type { ProduceListing } from '@/components/buyer/product-card';
 import { API_BASE_URL } from '@/constants/api';
 import { ApiError, getCachedUser, getCurrentUser, getToken } from '@/services/authApi';
 import {
-  BUYER_NOTIFICATIONS,
   BUYER_ORDER_REQUESTS,
   BUYER_PROFILE,
   FARM_REGIONS,
@@ -414,6 +415,35 @@ export async function createSalesAgreement(orderId: string): Promise<{ success: 
   }
 }
 
+// Notifications come from the server (built from the buyer's order requests; there is no
+// notification table). Which ones were read or deleted is kept on this phone only, so it is
+// forgotten if the app is reinstalled or a new phone is used.
+const READ_KEY = 'wafra_buyer_read_notifications';
+const DELETED_KEY = 'wafra_buyer_deleted_notifications';
+const MAX_REMEMBERED = 100;
+
+let lastFetchedIds: string[] = [];
+
+async function loadIds(key: string): Promise<string[]> {
+  try {
+    const raw = await SecureStore.getItemAsync(key);
+    const ids = raw ? JSON.parse(raw) : [];
+    return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+async function addIds(key: string, ids: string[]) {
+  try {
+    const current = await loadIds(key);
+    const merged = [...current, ...ids.filter((id) => !current.includes(id))];
+    await SecureStore.setItemAsync(key, JSON.stringify(merged.slice(-MAX_REMEMBERED)));
+  } catch {
+    // Not being able to remember a read flag is not worth an error message.
+  }
+}
+
 /** Gets the buyer's notifications, for the "الإشعارات" screen. */
 export async function fetchBuyerNotifications(): Promise<BuyerNotification[]> {
   const { email, headers } = await requireBuyerSession();
@@ -421,10 +451,16 @@ export async function fetchBuyerNotifications(): Promise<BuyerNotification[]> {
     const response = await fetch(`${API_BASE_URL}/notifications/?buyer_email=${encodeURIComponent(email)}`, { headers });
     await throwIfAuthError(response);
     if (!response.ok) throw new Error(`Failed to fetch notifications: ${response.status}`);
-    return response.json();
+    const list: BuyerNotification[] = await response.json();
+    const [readIds, deletedIds] = await Promise.all([loadIds(READ_KEY), loadIds(DELETED_KEY)]);
+    const visible = list
+      .filter((n) => !deletedIds.includes(n.id))
+      .map((n) => ({ ...n, read: readIds.includes(n.id) }));
+    lastFetchedIds = visible.map((n) => n.id);
+    return visible;
   } catch (err) {
     if (err instanceof ApiError) throw err;
-    return mockNetworkDelay(BUYER_NOTIFICATIONS);
+    return []; // no fake notifications when the server cannot be reached
   }
 }
 
@@ -450,39 +486,14 @@ export async function fetchAgreementTemplate(): Promise<AgreementTemplateDto> {
   return response.json();
 }
 
-/** Marks every notification as read, from "تحديد الكل كمقروء". */
+/** Marks every notification as read, from "تحديد الكل كمقروء" (kept on this phone). */
 export async function markAllNotificationsRead(): Promise<{ success: boolean }> {
-  const { email, headers } = await requireBuyerSession();
-  try {
-    const response = await fetch(`${API_BASE_URL}/notifications/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...headers },
-      body: JSON.stringify({ buyer_email: email }),
-    });
-    await throwIfAuthError(response);
-    if (!response.ok) throw new Error(`Failed to mark notifications read: ${response.status}`);
-    return response.json();
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
-    console.log('[mock] marking all notifications read');
-    return mockNetworkDelay({ success: true });
-  }
+  await addIds(READ_KEY, lastFetchedIds);
+  return { success: true };
 }
 
-/** Deletes one notification, from the swipe-to-delete action. */
+/** Deletes one notification, from the swipe-to-delete action (kept on this phone). */
 export async function deleteNotification(notificationId: string): Promise<{ success: boolean }> {
-  const { headers } = await requireBuyerSession();
-  try {
-    const response = await fetch(`${API_BASE_URL}/notifications/${encodeURIComponent(notificationId)}/`, {
-      method: 'DELETE',
-      headers,
-    });
-    await throwIfAuthError(response);
-    if (!response.ok) throw new Error(`Failed to delete notification: ${response.status}`);
-    return response.json();
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
-    console.log('[mock] deleting notification:', notificationId);
-    return mockNetworkDelay({ success: true });
-  }
+  await addIds(DELETED_KEY, [notificationId]);
+  return { success: true };
 }
