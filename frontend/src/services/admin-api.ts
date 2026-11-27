@@ -44,11 +44,6 @@ async function throwIfAuthError(response: Response): Promise<void> {
   throw new ApiError(code, response.status, message);
 }
 
-/** Fake delay so a mock response feels like a real network call. */
-function mockNetworkDelay<T>(value: T): Promise<T> {
-  return new Promise((resolve) => setTimeout(() => resolve(value), 600));
-}
-
 /**
  * Gets every crop name registered in the system, for the crop picker on
  * the "إضافة تعليمات العناية" screen (Figure 98).
@@ -115,22 +110,22 @@ export type CropCareInstructionsInput = {
   instructions: string[];
 };
 
-/** Saves one crop's care instructions, from the "حفظ التعليمات" button (Figure 98). */
+/**
+ * Saves one crop's care instructions, from the "حفظ التعليمات" button
+ * (Figure 98).
+ *
+ * No mock fallback: this is a write, so a failed save must be reported as
+ * a failure instead of showing the admin a false success.
+ */
 export async function saveCropCareInstructions(
   input: CropCareInstructionsInput,
 ): Promise<{ success: boolean }> {
-  try {
-    const response = await fetch(`${API_BASE_URL}/crop-care/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-      body: JSON.stringify({ ...input, admin_email: await currentAdminEmail() }),
-    });
-    await throwIfAuthError(response);
-    if (!response.ok) throw new Error(`Failed to save crop care instructions: ${response.status}`);
-    return response.json();
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
-    console.log('[mock] saving crop care instructions:', input);
-    return mockNetworkDelay({ success: true });
-  }
+  const response = await fetch(`${API_BASE_URL}/crop-care/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+    body: JSON.stringify({ ...input, admin_email: await currentAdminEmail() }),
+  });
+  await throwIfAuthError(response);
+  if (!response.ok) throw new Error(`Failed to save crop care instructions: ${response.status}`);
+  return response.json();
 }

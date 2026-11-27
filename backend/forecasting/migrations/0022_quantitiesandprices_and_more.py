@@ -7,12 +7,6 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('forecasting', '0021_alter_produce_category'),
-        # Forces this branch's deletion of agriculturalsales/cropdemandrequests
-        # to be sequenced after 0017_notification_alter_agriculturalsales_id_and_more's
-        # AlterField on agriculturalsales — matching the order these two
-        # independent branches actually ran in on the live database, and
-        # avoiding a graph state error when both lines are replayed together.
-        ('forecasting', '0019_merge_20261123_2350'),
     ]
 
     operations = [

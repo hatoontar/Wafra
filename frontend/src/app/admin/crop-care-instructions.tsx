@@ -74,6 +74,9 @@ export default function CropCareInstructionsScreen() {
         Alert.alert('تم الحفظ', 'تم حفظ تعليمات العناية بنجاح.');
         router.back();
       }
+    } catch (err) {
+      console.error('Failed to save crop care instructions:', err);
+      Alert.alert('تعذر الحفظ', 'حدث خطأ أثناء حفظ تعليمات العناية، يرجى المحاولة مرة أخرى.');
     } finally {
       setSaving(false);
     }

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, weather_views, forecast_views, crop_views
+from . import views, weather_views, forecast_views, crop_views, harvest_views
 
 urlpatterns = [
     path('agreement-template/', views.agreement_template_latest, name='agreement-template-latest'),
@@ -13,7 +13,6 @@ urlpatterns = [
     path('ratings/', views.ratings_create, name='ratings-create'),
     path('buyers/me/', views.buyer_detail, name='buyer-detail'),
     path('notifications/', views.notifications_collection, name='notifications-collection'),
-    path('notifications/<str:notification_id>/', views.notification_detail, name='notification-detail'),
     path('crops/', views.crops_list, name='crops-list'),
     path('crop-care/', views.crop_care_create, name='crop-care-create'),
     path('datasets/upload/', views.dataset_upload, name='dataset-upload'),
@@ -23,5 +22,6 @@ urlpatterns = [
     path('forecasting/my-crops', forecast_views.my_crop_forecasts, name='my-crop-forecasts'),
     path('forecasting/market-crops', forecast_views.market_crop_forecasts, name='market-crop-forecasts'),
     path('forecasting/categories', forecast_views.category_forecasts, name='category-forecasts'),
+    path('forecasting/harvest-recommendation', harvest_views.harvest_recommendation, name='harvest-recommendation'),
     path('crops', crop_views.crop_options, name='crop-options'),
 ]

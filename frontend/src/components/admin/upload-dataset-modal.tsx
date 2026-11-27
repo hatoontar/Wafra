@@ -1,15 +1,39 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
-import { uploadDataset, type DatasetType, type PickedDatasetFile } from '@/services/admin-api';
-import { isValidDatasetCsv } from '@/utils/csv-validation';
+import { uploadDataset, type DatasetType, type PickedDatasetFile, type UploadDatasetResult } from '@/services/admin-api';
 
 type FileError = { title: string; message: string };
+
+/**
+ * Turns a failed pipeline response into an Arabic message the admin can
+ * actually act on, while the full technical detail (stage + raw message)
+ * still goes to the console for debugging. Never says nothing was saved —
+ * the original file is always kept and registered as an invalid dataset.
+ */
+function describeUploadFailure(result: Extract<UploadDatasetResult, { success: false }>): FileError {
+  console.error('Dataset upload failed:', result.dataset_type, result.stage, result.message);
+
+  if (result.stage === 'validation') {
+    return {
+      title: 'تعذر التحقق من مجموعة البيانات',
+      message: `الملف لا يطابق الصيغة المطلوبة: ${result.message}`,
+    };
+  }
+
+  // Any other stage (evaluation, forecasting, database_storage,
+  // harvest_recommendations, ...) is a processing failure, not a problem
+  // with the file itself — all handled the same way, no per-stage logic.
+  return {
+    title: 'تعذرت معالجة مجموعة البيانات',
+    message:
+      'لم تكتمل معالجة مجموعة البيانات، ولم يتم تحديث البيانات والتنبؤات الحالية. يرجى المحاولة مرة أخرى.',
+  };
+}
 
 // Dark green for the active button, gray when no file is picked yet.
 const UPLOAD_BUTTON_GREEN = WafraColors.primaryDark;
@@ -34,7 +58,11 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
   const [fileError, setFileError] = useState<FileError | null>(null);
   const [uploadSucceeded, setUploadSucceeded] = useState(false);
 
+  // A pipeline run can take close to 95 seconds (crop-requests dataset) —
+  // closing the modal or picking a different file mid-run must not be
+  // possible, since that would let the admin start an overlapping upload.
   const handleClose = () => {
+    if (uploading) return;
     setDatasetType(null);
     setSelectedFile(null);
     setFileError(null);
@@ -43,8 +71,13 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
   };
 
   const handlePickFile = async () => {
-    // The picker browses every file type — the CSV checks happen later,
-    // when the admin actually presses "رفع الملف".
+    if (uploading) return;
+
+    // The picker browses every file type — only the ".csv" extension is
+    // checked (below, on upload). The dataset's actual content is never
+    // inspected here: an empty or malformed CSV must still reach the
+    // backend, which keeps the original file and registers it as invalid —
+    // validating its content is the forecasting pipeline's job, not ours.
     const result = await DocumentPicker.getDocumentAsync({
       type: '*/*',
       copyToCacheDirectory: true,
@@ -66,23 +99,16 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
 
     setUploading(true);
     try {
-      const content = await new File(selectedFile.uri).text();
-      if (!isValidDatasetCsv(content)) {
-        setFileError({ title: 'تعذر رفع الملف', message: 'الملف فارغ أو لا يمكن قراءته' });
-        return;
-      }
-
-      // The forecasting pipeline on the backend does the real validation
-      // and can take close to a minute and a half (crop-requests dataset),
-      // so this stays in the "uploading" state until it actually answers —
-      // no artificial request timeout is set for it (see admin-api.ts).
+      // No artificial request timeout is set for this (see admin-api.ts),
+      // since the pipeline itself can take close to 95 seconds.
       const result = await uploadDataset(selectedFile, datasetType);
       if (result.success) {
         setUploadSucceeded(true);
       } else {
-        setFileError({ title: 'فشلت معالجة البيانات', message: result.message });
+        setFileError(describeUploadFailure(result));
       }
-    } catch {
+    } catch (err) {
+      console.error('Dataset upload request failed:', err);
       setFileError({
         title: 'تعذر رفع الملف',
         message: 'حدث خطأ أثناء الاتصال بالخادم، يرجى المحاولة مرة أخرى',
@@ -102,7 +128,11 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
             <View style={styles.headerRow}>
               <View style={styles.headerSpacer} />
               <Text style={styles.title}>رفع مجموعة البيانات</Text>
-              <Pressable onPress={handleClose} style={styles.closeButton} hitSlop={8}>
+              <Pressable
+                onPress={handleClose}
+                disabled={uploading}
+                style={styles.closeButton}
+                hitSlop={8}>
                 <Ionicons name="close" size={16} color={WafraColors.textSecondary} />
               </Pressable>
             </View>
@@ -124,7 +154,7 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
               })}
             </View>
 
-            <Pressable style={styles.dropzone} onPress={handlePickFile}>
+            <Pressable style={styles.dropzone} disabled={uploading} onPress={handlePickFile}>
               <Ionicons name="arrow-up-outline" size={28} color={WafraColors.primary} />
               <Text style={styles.dropzoneTitle} numberOfLines={1}>
                 {selectedFile ? selectedFile.name : 'اضغط لاختيار ملف'}

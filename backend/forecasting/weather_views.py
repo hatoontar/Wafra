@@ -4,8 +4,8 @@ HTTP layer for the weather API (Stage 5B): /api/weather and /api/weather/locatio
 - Authentication, errors, method checks and rate limits come from the accounts
   app (account_from_request, ApiError, endpoint); nothing is duplicated here.
 - Weather logic (Stage 4) and response building (Stage 5A) are reused unchanged.
-- Recommendations (R3) are added next to the weather object; only "current"
-  weather gets them, and a rules problem never affects the weather itself.
+- Field-work suitability (F3) is added next to the weather object; only "current"
+  weather gets it, and a rules problem never affects the weather itself.
 - The farmer's location always comes from the account, never from the request.
 """
 from django.http import JsonResponse
@@ -46,10 +46,10 @@ def weather_view(request):
         raise ApiError(*error)
 
     body = weather_body(result)
-    body["recommendations"] = (
-        weather_rules.get_recommendations(result["weather"])
+    body["fieldWork"] = (
+        weather_rules.get_field_work(result["weather"])
         if result["status"] == weather.STATUS_CURRENT
-        else []  # outdated: the stored day is not today, so no advice for it
+        else None  # outdated: the stored day is not today, so no assessment for it
     )
     return JsonResponse(body)
 

@@ -310,24 +310,3 @@ class For(models.Model):
 
     class Meta:
         db_table = 'FOR'
-class Notification(models.Model):
-    notification_id = models.CharField(max_length=10, primary_key=True)
-    recipient_email = models.CharField(max_length=100)
-    title = models.CharField(max_length=150)
-    content = models.TextField()
-    notification_type = models.CharField(
-        max_length=20,
-        choices=[
-            ('accepted', 'accepted'),
-            ('new-agreement', 'new-agreement'),
-            ('pending', 'pending'),
-            ('rejected', 'rejected'),
-            ('agreement-created', 'agreement-created'),
-        ],
-        default='pending',
-    )
-    is_read = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        db_table = 'NOTIFICATION'

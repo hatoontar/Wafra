@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { updateMyLocation } from '../../services/authApi';
-import type { Recommendation, WeatherState } from '../../services/weatherApi';
+import type { FieldWorkStatus, WeatherState } from '../../services/weatherApi';
 import LocationFields from '../LocationFields';
 
 // The numbers are not rounded by the server, so they are rounded here (1 decimal).
@@ -58,32 +58,18 @@ function formatDate(value: string): string {
   return month ? `${Number(match[3])} ${month} ${match[1]}` : value;
 }
 
-// Small icon per recommendation category (unknown categories get the leaf).
-const CATEGORY_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
-  cold: 'snow-outline',
-  heat: 'sunny-outline',
-  wind: 'flag-outline',
-  rain: 'rainy-outline',
+// Icon and colour of the field-work status shown next to its label.
+const FIELD_WORK_STYLE: Record<
+  FieldWorkStatus,
+  { icon: keyof typeof Ionicons.glyphMap; color: string }
+> = {
+  suitable: { icon: 'checkmark-circle', color: '#86EFAC' },
+  not_suitable: { icon: 'close-circle', color: '#FCA5A5' },
+  unknown: { icon: 'help-circle', color: '#FDE68A' },
 };
 
-// Shown on a normal ("current") day when the server has no advice. Not a recommendation.
-const NO_RECOMMENDATIONS_TEXT = 'لا توجد توصيات خاصة بطقس اليوم.';
-
-function RecommendationRow({ item }: { item: Recommendation }) {
-  return (
-    <View style={styles.recommendationItem}>
-      <Text style={styles.recommendationText}>{item.message}</Text>
-      <Ionicons
-        name={CATEGORY_ICONS[item.category] ?? 'leaf-outline'}
-        size={16}
-        color="rgba(255,255,255,0.8)"
-      />
-    </View>
-  );
-}
-
 export default function WeatherCard({ state }: { state: WeatherState }) {
-  const { weather, recommendations, loading, error, reload } = state;
+  const { weather, fieldWork, loading, error, reload } = state;
   const [fixOpen, setFixOpen] = useState(false);
 
   const locationNotSupported = error?.code === 'LOCATION_NOT_SUPPORTED';
@@ -133,16 +119,22 @@ export default function WeatherCard({ state }: { state: WeatherState }) {
           )}
         </View>
 
-        {/* Hidden on outdated days: the list is empty there because we give no advice
-            for old data, and the note below already explains it. */}
-        {weather.status === 'current' && (
+        {/* Hidden when the server sends no field-work result (outdated weather, or its
+            rules could not be loaded): the note below already explains the outdated case. */}
+        {weather.status === 'current' && fieldWork && (
           <View style={styles.recommendationBox}>
-            <Text style={styles.recommendationTitle}>توصيات الزراعة</Text>
-            {recommendations.length > 0 ? (
-              recommendations.map((item) => <RecommendationRow key={item.id} item={item} />)
-            ) : (
-              <Text style={styles.noRecommendationText}>{NO_RECOMMENDATIONS_TEXT}</Text>
-            )}
+            <Text style={styles.recommendationTitle}>توصيات العمل الميداني</Text>
+            <View style={styles.statusRow}>
+              <Text style={[styles.statusLabel, { color: FIELD_WORK_STYLE[fieldWork.status]?.color }]}>
+                {fieldWork.label}
+              </Text>
+              <Ionicons
+                name={FIELD_WORK_STYLE[fieldWork.status]?.icon ?? 'help-circle'}
+                size={18}
+                color={FIELD_WORK_STYLE[fieldWork.status]?.color}
+              />
+            </View>
+            <Text style={styles.recommendationText}>{fieldWork.message}</Text>
           </View>
         )}
 
@@ -421,20 +413,20 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
 
-  noRecommendationText: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.7)',
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
+  },
+
+  statusLabel: {
+    fontSize: 15,
+    fontWeight: '700',
     textAlign: 'right',
   },
 
-  recommendationItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-  },
-
   recommendationText: {
-    flex: 1,
     fontSize: 13,
     lineHeight: 20,
     color: '#FFFFFF',

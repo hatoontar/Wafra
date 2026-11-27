@@ -1,6 +1,7 @@
 import json
+import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from django.db import DatabaseError
@@ -17,12 +18,13 @@ from .models import (
     CropCare,
     DataSet,
     Farmer,
-    Notification,
     OrderRequest,
     Produce,
     Rating,
     SalesAgreement,
 )
+
+logger = logging.getLogger(__name__)
 
 # Where admin-uploaded dataset files are kept — named uniquely per upload
 # (see dataset_upload below) so one admin's upload never overwrites another,
@@ -32,6 +34,13 @@ UPLOADS_DIR = Path(__file__).resolve().parent.parent / 'data' / 'uploads'
 DATASET_PIPELINES = {
     'category': run_category_pipeline,
     'crop': run_crop_pipeline,
+}
+
+# Matches the existing dataset structure: category (Quantities and Prices)
+# records are monthly, crop (Crop Requests) records are yearly.
+DATASET_FREQUENCY = {
+    'category': 'Monthly',
+    'crop': 'Yearly',
 }
 
 # Produce/OrderRequest have no "unit" column in the database yet — every
@@ -62,16 +71,18 @@ CROP_CATALOG = {
 
 
 def _require_admin(request):
-    """Returns a JsonResponse to send back if the caller isn't a logged-in
-    admin, or None if the request may proceed. Reuses the same Bearer-token
-    check as GET /api/auth/me — see accounts/views.py."""
+    """Returns (admin_email, None) for a logged-in admin, or (None,
+    JsonResponse) with a 401/403 to send back otherwise. admin_email here is
+    always the authenticated account's own email, never a client-supplied
+    one. Reuses the same Bearer-token check as GET /api/auth/me — see
+    accounts/views.py."""
     try:
-        role, _account = account_from_request(request)
+        role, account = account_from_request(request)
     except ApiError as err:
-        return JsonResponse({'detail': err.message}, status=err.status)
+        return None, JsonResponse({'detail': err.message}, status=err.status)
     if role != 'admin':
-        return JsonResponse({'detail': 'Admin access required.'}, status=403)
-    return None
+        return None, JsonResponse({'detail': 'Admin access required.'}, status=403)
+    return account.email, None
 
 
 def _require_buyer(request):
@@ -128,11 +139,9 @@ def _relative_time_ar(moment):
 
 
 def _day_bucket_ar(moment):
-    """Buckets a datetime into one of the only 3 groups the notifications
-    screen renders ('اليوم', 'أمس', 'هذا الأسبوع') — anything older than
-    yesterday still has to land in 'هذا الأسبوع', since the screen has no
-    "older" bucket and would silently drop a notification that didn't match
-    one of these three exact strings."""
+    """Buckets a datetime into the 3 groups the notifications screen renders
+    ('اليوم', 'أمس', 'هذا الأسبوع'). Anything older than yesterday lands in
+    'هذا الأسبوع', since the screen has no "older" group."""
     if moment is None:
         return 'هذا الأسبوع'
     days = (datetime.now(timezone.utc).date() - moment.date()).days
@@ -556,83 +565,97 @@ def buyer_detail(request):
     return JsonResponse(_serialize_buyer(buyer))
 
 
-def _serialize_notification(notification):
-    return {
-        'id': notification.notification_id,
-        'type': notification.notification_type,
-        'title': notification.title,
-        'description': notification.content,
-        'relativeTime': _relative_time_ar(notification.created_at),
-        'day': _day_bucket_ar(notification.created_at),
-        'read': notification.is_read,
+NOTIFICATION_DAYS = 30   # how far back the list goes
+NOTIFICATION_LIMIT = 50  # most orders turned into notifications at once
+
+
+def _order_notifications(order, farm_name, produce_name, agreement):
+    """The notification cards for one order request. There is no Notification
+    table: every card is built from the OrderRequest (and its SalesAgreement,
+    if any). The id contains the type, so when an order changes status (for
+    example pending -> accepted) its card is a new one, and unread again.
+    Orders have no decision date, so the day group comes from when the order
+    was sent."""
+    day = _day_bucket_ar(order.date_created)
+    detail = f'{produce_name}، {order.quantity} {DEFAULT_UNIT}'
+    status = order.status.lower()
+    texts = {
+        'pending': ('تم إرسال طلبك', f'طلبك ({detail}) بانتظار رد {farm_name}.'),
+        'accepted': ('تم قبول طلبك', f'وافق {farm_name} على طلبك ({detail}).'),
+        'rejected': ('تم رفض طلبك', f'اعتذر {farm_name} عن طلبك ({detail}).'),
     }
+    cards = []
+    if status in texts:
+        title, description = texts[status]
+        cards.append({
+            'id': f'{order.request_id}:{status}',
+            'type': status,
+            'title': title,
+            'description': description,
+            'relativeTime': '',
+            'day': day,
+            'read': False,
+        })
+    if agreement is not None:
+        cards.append({
+            'id': f'{order.request_id}:agreement-created',
+            'type': 'agreement-created',
+            'title': 'تم إنشاء التعهد',
+            'description': f'تم إنشاء تعهد طلبك ({detail}) مع {farm_name}.',
+            'relativeTime': '',
+            'day': _day_bucket_ar(agreement.date),
+            'read': False,
+        })
+    return cards
 
 
 @csrf_exempt
 def notifications_collection(request):
-    """GET  /api/notifications/?buyer_email=<x> — this buyer's notifications.
-    POST /api/notifications/ — marks ALL of this buyer's notifications read
-    (body: {buyer_email}), for the "تحديد الكل كمقروء" action.
-
-    Both act on the authenticated buyer (from the Bearer token).
-    """
-    buyer_email, auth_error = _require_buyer(request)
-    if auth_error:
-        return auth_error
-
-    if request.method == 'POST':
-        try:
-            payload = json.loads(request.body)
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            return JsonResponse({'detail': 'Invalid JSON body.'}, status=400)
-
-        mismatch = _forbidden_if_other_buyer(buyer_email, payload.get('buyer_email'))
-        if mismatch:
-            return mismatch
-
-        try:
-            Notification.objects.filter(recipient_email=buyer_email, is_read=False).update(is_read=True)
-        except DatabaseError:
-            return JsonResponse({'detail': 'Notification table not available.'}, status=503)
-        return JsonResponse({'success': True})
-
-    mismatch = _forbidden_if_other_buyer(buyer_email, request.GET.get('buyer_email'))
-    if mismatch:
-        return mismatch
-
-    try:
-        notifications = list(
-            Notification.objects.filter(recipient_email=buyer_email).order_by('-created_at')
-        )
-    except DatabaseError:
-        return JsonResponse({'detail': 'Notification table not available.'}, status=503)
-
-    return JsonResponse([_serialize_notification(n) for n in notifications], safe=False)
-
-
-@csrf_exempt
-def notification_detail(request, notification_id):
-    """DELETE /api/notifications/<id>/ — removes one notification, from the
-    swipe-to-delete action. Only its own recipient may delete it."""
-    if request.method != 'DELETE':
+    """GET /api/notifications/ — this buyer's notifications, newest first,
+    built from their order requests (last 30 days, at most 50 orders).
+    Whether a card was read or deleted is kept on the buyer's phone, so every
+    card is sent as unread."""
+    if request.method != 'GET':
         return JsonResponse({'detail': 'Method not allowed.'}, status=405)
 
     buyer_email, auth_error = _require_buyer(request)
     if auth_error:
         return auth_error
 
+    mismatch = _forbidden_if_other_buyer(buyer_email, request.GET.get('buyer_email'))
+    if mismatch:
+        return mismatch
+
+    since = datetime.now(timezone.utc) - timedelta(days=NOTIFICATION_DAYS)
     try:
-        notification = Notification.objects.filter(notification_id=notification_id).first()
+        orders = list(
+            OrderRequest.objects.filter(buyer_email=buyer_email, date_created__gte=since)
+            .order_by('-date_created', '-request_id')[:NOTIFICATION_LIMIT]
+        )
+        farms = dict(
+            Farmer.objects.filter(email__in={o.farmer_email for o in orders})
+            .values_list('email', 'farm_name')
+        )
+        crops = dict(
+            Produce.objects.filter(produce_id__in={o.produce_id for o in orders})
+            .values_list('produce_id', 'produce_name')
+        )
+        agreements = {
+            a.request_id: a
+            for a in SalesAgreement.objects.filter(request_id__in=[o.request_id for o in orders])
+        }
     except DatabaseError:
-        return JsonResponse({'detail': 'Notification table not available.'}, status=503)
-    if notification is None:
-        return JsonResponse({'detail': 'Notification not found.'}, status=404)
+        return JsonResponse({'detail': 'Notifications not available.'}, status=503)
 
-    if notification.recipient_email != buyer_email:
-        return JsonResponse({'detail': "Cannot delete another buyer's notification."}, status=403)
-
-    notification.delete()
-    return JsonResponse({'success': True})
+    cards = []
+    for order in orders:
+        cards.extend(_order_notifications(
+            order,
+            farms.get(order.farmer_email, 'المزارع'),
+            crops.get(order.produce_id, 'المحصول'),
+            agreements.get(order.request_id),
+        ))
+    return JsonResponse(cards, safe=False)
 
 
 def crops_list(request):
@@ -651,7 +674,7 @@ def crop_care_create(request):
     if request.method != 'POST':
         return JsonResponse({'detail': 'Method not allowed.'}, status=405)
 
-    auth_error = _require_admin(request)
+    _admin_email, auth_error = _require_admin(request)
     if auth_error:
         return auth_error
 
@@ -693,12 +716,17 @@ def _record_failed_upload(dataset_type, admin_email, stage, message):
     the pipeline's own `transaction.atomic()` rollback around its
     database_storage stage. Never touches any other DataSet row, so a
     failed upload can't mark previously valid historical data as invalid.
+
+    If this write itself fails, that's logged rather than silently ignored
+    — the professor's requirement is that a failed upload still ends up
+    recorded as invalid, so losing that record silently would itself be a
+    bug worth seeing in the logs.
     """
     now = datetime.now(timezone.utc)
     try:
         DataSet.objects.create(
             dataset_id=_new_id(),
-            frequency=dataset_type,
+            frequency=DATASET_FREQUENCY.get(dataset_type, dataset_type),
             type='Demand',
             start_date=now,
             end_date=now,
@@ -708,14 +736,17 @@ def _record_failed_upload(dataset_type, admin_email, stage, message):
             admin_email=admin_email,
         )
     except DatabaseError:
-        pass
+        logger.exception(
+            "Failed to record the failed %s dataset upload (stage=%s, message=%s).",
+            dataset_type, stage, message,
+        )
 
 
 @csrf_exempt
 def dataset_upload(request):
     """POST /api/datasets/upload/ — receives the admin's original CSV (as
-    multipart/form-data: "file", "dataset_type", "admin_email"), saves it,
-    and runs the matching forecasting pipeline on it:
+    multipart/form-data: "file", "dataset_type"), saves it, and runs the
+    matching forecasting pipeline on it:
 
     - dataset_type="category" -> run_category_pipeline (Quantities & Prices)
     - dataset_type="crop"     -> run_crop_pipeline (Crop Requests)
@@ -733,7 +764,7 @@ def dataset_upload(request):
     if request.method != 'POST':
         return JsonResponse({'detail': 'Method not allowed.'}, status=405)
 
-    auth_error = _require_admin(request)
+    admin_email, auth_error = _require_admin(request)
     if auth_error:
         return auth_error
 
@@ -747,8 +778,6 @@ def dataset_upload(request):
         return JsonResponse(
             {'detail': "dataset_type must be 'category' or 'crop'."}, status=400
         )
-
-    admin_email = request.POST.get('admin_email', '')
 
     # Saved under its own unique name so it's never overwritten by another
     # upload, and stays on disk even if the pipeline below fails.
