@@ -1,0 +1,219 @@
+﻿crop,model,genuine_observations,missing_percentage,eligible,status,Test forecasts used,MAE,RMSE,WAPE
+إكليل الجبل,Naive,6,14.285714285714285,True,Manual review required,2,1.5,1.5811388300841898,60.0
+اسكدنيا,Naive,2,50.0,False,Insufficient historical data,0,,,
+الأراك,Naive,4,20.0,False,Insufficient historical data,0,,,
+الاركان,Naive,1,80.0,False,Insufficient historical data,0,,,
+الاعشاب الطبية والعطرية Medical Herbs,Naive,6,0.0,True,Manual review required,2,1.5,1.5811388300841898,50.0
+البشام,Naive,3,50.0,False,Insufficient historical data,0,,,
+التمر الهندي,Naive,3,25.0,False,Insufficient historical data,0,,,
+التوت الاسود,Naive,6,14.285714285714285,True,Manual review required,2,3.5,4.301162633521313,87.5
+الثوم المعمر Chives,Naive,2,60.0,False,Insufficient historical data,0,,,
+الحبة السوداء / حبة البركة,Naive,7,12.5,True,Manual review required,3,1.3333333333333333,2.309401076758503,133.33333333333331
+الشمر,Naive,2,50.0,False,Insufficient historical data,0,,,
+الصبار,Naive,3,25.0,False,Insufficient historical data,0,,,
+الفل,Naive,5,16.666666666666664,True,Manual review required,2,0.5,0.7071067811865476,25.0
+الفول السوداني Peanut,Naive,3,25.0,False,Insufficient historical data,0,,,
+الكمون,Naive,2,50.0,False,Insufficient historical data,0,,,
+اللوز,Naive,6,0.0,True,Manual review required,2,4.0,4.0,100.0
+الهزاب,Naive,1,50.0,False,Insufficient historical data,0,,,
+اوريجانوا,Naive,5,28.57142857142857,True,Manual review required,2,0.5,0.7071067811865476,50.0
+بابايا,Naive,8,0.0,True,Manual review required,4,3.0,3.4641016151377544,50.0
+بابونج,Naive,4,50.0,False,Insufficient historical data,0,,,
+باذنجان مكدوس,Naive,3,40.0,False,Insufficient historical data,0,,,
+بازلاء,Naive,6,25.0,True,Manual review required,2,0.5,0.7071067811865476,33.33333333333333
+باك شوي ( ملفوف صيني),Naive,2,60.0,False,Insufficient historical data,0,,,
+باكشوى,Naive,3,50.0,False,Insufficient historical data,0,,,
+باميه,Naive,8,0.0,True,Manual review required,4,3.0,3.872983346207417,37.5
+بخارى,Naive,1,0.0,False,Insufficient historical data,0,,,
+بذور الخضروات Vegetable seeds,Naive,3,50.0,False,Insufficient historical data,0,,,
+بذور مورنجا,Naive,1,50.0,False,Insufficient historical data,0,,,
+برتقال,Naive,8,0.0,True,Manual review required,4,4.75,5.634713834792322,25.333333333333336
+برسيم,Naive,8,0.0,True,Manual review required,4,3.25,3.570714214271425,46.42857142857143
+برسيم حجازي,Naive,8,0.0,True,Manual review required,4,1.5,1.8708286933869707,20.689655172413794
+برسيم مصري,Naive,6,0.0,True,Manual review required,2,2.0,2.23606797749979,133.33333333333331
+برقوق,Naive,6,14.285714285714285,True,Manual review required,3,1.3333333333333333,2.309401076758503,57.14285714285714
+بروكلي,Naive,8,0.0,True,Manual review required,4,2.5,2.9154759474226504,90.9090909090909
+بصل,Naive,8,0.0,True,Manual review required,4,3.5,3.9370039370059056,77.77777777777779
+بطاطا حلوه,Naive,5,37.5,True,Manual review required,2,2.0,2.0,100.0
+بعيثران,Naive,2,50.0,False,Insufficient historical data,0,,,
+بقدونس ايطالي,Naive,2,50.0,False,Insufficient historical data,0,,,
+بقدونس فرنسي,Naive,2,60.0,False,Insufficient historical data,0,,,
+بقلة الماء watercress,Naive,6,14.285714285714285,True,Manual review required,2,1.0,1.0,66.66666666666666
+بمبر,Naive,3,25.0,False,Insufficient historical data,0,,,
+بن,Naive,7,0.0,True,Manual review required,3,28.666666666666668,29.143323992525858,76.10619469026548
+بيض,Naive,1,75.0,False,Insufficient historical data,0,,,
+تبن شعير,Naive,2,60.0,False,Insufficient historical data,0,,,
+تبن قمح,Naive,2,60.0,False,Insufficient historical data,0,,,
+ترنج,Naive,5,0.0,True,Manual review required,1,0.0,0.0,0.0
+تفاح,Naive,6,0.0,True,Manual review required,2,8.0,8.94427190999916,61.53846153846154
+تمر برحي,Naive,2,60.0,False,Insufficient historical data,0,,,
+تمر خضري,Naive,1,66.66666666666666,False,Insufficient historical data,0,,,
+تمر خلاص,Naive,3,40.0,False,Insufficient historical data,0,,,
+تمر سكري,Naive,1,80.0,False,Insufficient historical data,0,,,
+تمر صقعى,Naive,2,60.0,False,Insufficient historical data,0,,,
+تمر مجدول,Naive,2,60.0,False,Insufficient historical data,0,,,
+تمر مجره سكري,Naive,1,50.0,False,Insufficient historical data,0,,,
+تمرية,Naive,1,80.0,False,Insufficient historical data,0,,,
+توت,Naive,8,0.0,True,Manual review required,4,4.5,5.744562646538029,25.71428571428571
+تين شوكي,Naive,8,0.0,True,Manual review required,4,4.25,4.272001872658765,41.46341463414634
+جريب فروت,Naive,5,16.666666666666664,True,Manual review required,2,1.0,1.4142135623730951,100.0
+جريش,Naive,1,75.0,False,Insufficient historical data,0,,,
+جوافه,Naive,8,0.0,True,Manual review required,4,4.75,4.9749371855331,26.76056338028169
+جوز,Naive,2,50.0,False,Insufficient historical data,0,,,
+حب الرشاد,Naive,2,50.0,False,Insufficient historical data,0,,,
+حبق,Naive,8,0.0,True,Manual review required,4,1.0,1.0,25.0
+حبوب الإفطار رقائق الكنوا,Naive,1,50.0,False,Insufficient historical data,0,,,
+حرنكش,Naive,2,66.66666666666666,False,Insufficient historical data,0,,,
+حلبه,Naive,8,0.0,True,Manual review required,4,0.75,1.118033988749895,50.0
+حلوه,Naive,1,75.0,False,Insufficient historical data,0,,,
+حليب ابقار,Naive,1,75.0,False,Insufficient historical data,0,,,
+حليب ماعز,Naive,4,20.0,False,Insufficient historical data,0,,,
+حليب نادك طويل الأجل قليل الدسم عضوي,Naive,1,50.0,False,Insufficient historical data,0,,,
+حميض,Naive,5,16.666666666666664,True,Manual review required,1,1.0,1.0,50.0
+حنا,Naive,6,0.0,True,Manual review required,2,0.5,0.7071067811865476,10.0
+خبز بر,Naive,2,33.33333333333333,False,Insufficient historical data,0,,,
+خبز كيتو عضوي,Naive,1,0.0,False,Insufficient historical data,0,,,
+خردل اسود,Naive,2,60.0,False,Insufficient historical data,0,,,
+خرشوف,Naive,3,50.0,False,Insufficient historical data,0,,,
+خس أحمر,Naive,2,60.0,False,Insufficient historical data,0,,,
+خس أمريكي,Naive,2,66.66666666666666,False,Insufficient historical data,0,,,
+خس بوسطن,Naive,3,50.0,False,Insufficient historical data,0,,,
+خس روماني,Naive,2,66.66666666666666,False,Insufficient historical data,0,,,
+خس فريزي,Naive,2,60.0,False,Insufficient historical data,0,,,
+خس لولو احمر,Naive,1,83.33333333333334,False,Insufficient historical data,0,,,
+خس لولو اخضر,Naive,1,75.0,False,Insufficient historical data,0,,,
+خس لولو روسا,Naive,1,66.66666666666666,False,Insufficient historical data,0,,,
+خوخ,Naive,7,0.0,True,Manual review required,3,5.0,7.047458170621991,15.0
+دبس التمر,Naive,3,40.0,False,Insufficient historical data,0,,,
+دخن,Naive,8,0.0,True,Manual review required,4,2.5,2.5495097567963922,35.714285714285715
+دواجن,Naive,1,75.0,False,Insufficient historical data,0,,,
+دوار الشمس,Naive,6,25.0,True,Manual review required,3,0.6666666666666666,0.816496580927726,40.0
+دوراق,Naive,3,40.0,False,Insufficient historical data,0,,,
+ذرة حلوة صفراء,Naive,4,20.0,False,Insufficient historical data,0,,,
+ذرة رفيعة,Naive,8,0.0,True,Manual review required,4,5.0,6.244997998398398,38.46153846153847
+ذرة صفرة,Naive,8,0.0,True,Manual review required,4,2.75,2.958039891549808,73.33333333333333
+ذرة علف,Naive,3,50.0,False,Insufficient historical data,0,,,
+رجلة,Naive,7,0.0,True,Manual review required,3,1.0,1.7320508075688772,100.0
+رز,Naive,2,75.0,False,Insufficient historical data,0,,,
+رز حساوي,Naive,1,80.0,False,Insufficient historical data,0,,,
+رشاد,Naive,5,16.666666666666664,True,Manual review required,1,0.0,0.0,0.0
+رقائق الشوفان الحبوب الكاملة,Naive,2,60.0,False,Insufficient historical data,0,,,
+ريحان,Naive,8,0.0,True,Manual review required,4,3.0,3.391164991562634,80.0
+ريحان ايطالي,Naive,2,33.33333333333333,False,Insufficient historical data,0,,,
+زام,Naive,3,25.0,False,Insufficient historical data,0,,,
+زبادي,Naive,1,75.0,False,Insufficient historical data,0,,,
+زبدة,Naive,1,75.0,False,Insufficient historical data,0,,,
+زعتر,Naive,4,20.0,False,Insufficient historical data,0,,,
+زهرة,Naive,5,16.666666666666664,True,Manual review required,1,0.0,0.0,0.0
+زهره,Naive,3,50.0,False,Insufficient historical data,0,,,
+زيت المورنجا,Naive,6,0.0,True,Manual review required,2,2.0,2.8284271247461903,200.0
+زيت زيتون,Naive,5,16.666666666666664,True,Manual review required,1,0.0,0.0,0.0
+زيتون,Naive,8,0.0,True,Manual review required,4,3.25,5.545268253204709,12.380952380952381
+سبانخ,Naive,8,0.0,True,Manual review required,4,2.25,3.2015621187164243,75.0
+سدر,Naive,8,0.0,True,Manual review required,4,3.75,3.840572873934304,31.914893617021278
+سفرجل,Naive,4,20.0,False,Insufficient historical data,0,,,
+سكر القصب الأبيض,Naive,2,50.0,False,Insufficient historical data,0,,,
+سكر القصب البني,Naive,2,33.33333333333333,False,Insufficient historical data,0,,,
+سلق,Naive,7,12.5,True,Manual review required,3,1.3333333333333333,1.8257418583505538,100.0
+سلق سويسري,Naive,1,66.66666666666666,False,Insufficient historical data,0,,,
+سمسم,Naive,8,0.0,True,Manual review required,4,3.0,3.391164991562634,36.36363636363637
+شاي اخضر Green Tea,Naive,5,28.57142857142857,True,Manual review required,2,1.0,1.0,66.66666666666666
+شبث/ شبت,Naive,8,0.0,True,Manual review required,4,2.5,3.0,55.55555555555556
+شتلات خضار,Naive,5,0.0,True,Manual review required,1,0.0,0.0,0.0
+شتلات فاكهة,Naive,6,0.0,True,Manual review required,2,1.5,2.1213203435596424,50.0
+شجر البوهيمياء او خف الجمل Bohemia,Naive,1,75.0,False,Insufficient historical data,0,,,
+شعير,Naive,8,0.0,True,Manual review required,4,3.25,3.5,61.904761904761905
+شلغم,Naive,2,66.66666666666666,False,Insufficient historical data,0,,,
+شمر,Naive,7,12.5,True,Manual review required,3,1.0,1.2909944487358056,75.0
+ضأن,Naive,2,50.0,False,Insufficient historical data,0,,,
+طروح,Naive,3,50.0,False,Insufficient historical data,0,,,
+طماطم شيري,Naive,7,12.5,True,Manual review required,3,1.6666666666666667,1.9148542155126762,45.45454545454545
+طماطم كرزية,Naive,4,33.33333333333333,False,Insufficient historical data,0,,,
+طيور,Naive,1,75.0,False,Insufficient historical data,0,,,
+عدس,Naive,4,20.0,False,Insufficient historical data,0,,,
+عسل أثل عضوي,Naive,4,33.33333333333333,False,Insufficient historical data,0,,,
+عسل الأزهار البرية,Naive,3,0.0,False,Insufficient historical data,0,,,
+عسل الأكاسيا,Naive,4,0.0,False,Insufficient historical data,0,,,
+عسل الخزامى,Naive,1,66.66666666666666,False,Insufficient historical data,0,,,
+عسل المنجروف,Naive,2,0.0,False,Insufficient historical data,0,,,
+عسل المورنجا,Naive,4,20.0,False,Insufficient historical data,0,,,
+عسل برسيم,Naive,3,50.0,False,Insufficient historical data,0,,,
+عسل خزامى عضوي,Naive,2,33.33333333333333,False,Insufficient historical data,0,,,
+عسل زهور,Naive,6,0.0,True,Manual review required,2,4.0,5.0,88.88888888888889
+عسل سدر,Naive,5,16.666666666666664,True,Manual review required,2,8.0,9.433981132056603,64.0
+عسل سدر بري,Naive,5,0.0,True,Manual review required,1,15.0,15.0,75.0
+عسل سمره,Naive,6,0.0,True,Manual review required,2,18.0,23.430749027719962,80.0
+عسل شفلح بري,Naive,2,66.66666666666666,False,Insufficient historical data,0,,,
+عسل طلح,Naive,3,0.0,False,Insufficient historical data,0,,,
+عسل طلح بري,Naive,6,0.0,True,Manual review required,2,2.5,2.5495097567963922,45.45454545454545
+عشب الليمون,Naive,3,25.0,False,Insufficient historical data,0,,,
+عشبة الليمون,Naive,4,42.85714285714285,False,Insufficient historical data,0,,,
+عصير البرتقال والمانجو,Naive,2,0.0,False,Insufficient historical data,0,,,
+عنب,Naive,8,0.0,True,Manual review required,4,10.5,10.977249200050075,26.08695652173913
+فاصوليا,Naive,8,0.0,True,Manual review required,4,3.0,3.1622776601683795,50.0
+فجل,Naive,7,12.5,True,Manual review required,3,3.0,3.415650255319866,69.23076923076923
+فجل أبيض,Naive,5,16.666666666666664,True,Manual review required,1,1.0,1.0,50.0
+فجل أحمر,Naive,6,0.0,True,Manual review required,2,1.5,1.5811388300841898,100.0
+فراولة,Naive,6,0.0,True,Manual review required,2,2.5,2.5495097567963922,125.0
+فسائل نخيل,Naive,6,0.0,True,Manual review required,2,1.0,1.4142135623730951,50.0
+فل بلدي,Naive,3,25.0,False,Insufficient historical data,0,,,
+فلفل,Naive,5,0.0,True,Manual review required,1,2.0,2.0,200.0
+فلفل بارد,Naive,8,0.0,True,Manual review required,4,7.0,7.106335201775948,75.67567567567568
+فلفل حار,Naive,8,0.0,True,Manual review required,4,3.0,3.605551275463989,22.22222222222222
+فلفل رومي اخضر,Naive,4,33.33333333333333,False,Insufficient historical data,0,,,
+فول اخضر,Naive,7,12.5,True,Manual review required,4,1.5,1.8708286933869707,66.66666666666666
+فول الصويا,Naive,3,50.0,False,Insufficient historical data,0,,,
+فول نابت,Naive,2,66.66666666666666,False,Insufficient historical data,0,,,
+قثاء,Naive,3,62.5,False,Insufficient historical data,0,,,
+قرطبوش,Naive,1,66.66666666666666,False,Insufficient historical data,0,,,
+قرع,Naive,8,0.0,True,Manual review required,4,1.5,2.5495097567963922,120.0
+قرع اخضر هندي,Naive,5,16.666666666666664,True,Manual review required,1,1.0,1.0,50.0
+قرع امريكي,Naive,8,0.0,True,Manual review required,4,1.75,1.9364916731037085,77.77777777777779
+قرع عسلي,Naive,7,12.5,True,Manual review required,3,1.0,1.2909944487358056,50.0
+قرنبيط,Naive,7,12.5,True,Manual review required,3,1.0,1.2909944487358056,50.0
+قريب فروت,Naive,3,50.0,False,Insufficient historical data,0,,,
+قشطة,Naive,6,0.0,True,Manual review required,2,0.5,0.7071067811865476,10.0
+قهوة شعير,Naive,2,50.0,False,Insufficient historical data,0,,,
+كادي,Naive,4,20.0,False,Insufficient historical data,0,,,
+كتان,Naive,3,50.0,False,Insufficient historical data,0,,,
+كرافس,Naive,2,60.0,False,Insufficient historical data,0,,,
+كرز,Naive,2,33.33333333333333,False,Insufficient historical data,0,,,
+كرفس,Naive,7,12.5,True,Manual review required,3,1.0,1.0,33.33333333333333
+كركديه,Naive,7,12.5,True,Manual review required,3,0.6666666666666666,0.816496580927726,33.33333333333333
+كرنب,Naive,7,12.5,True,Manual review required,4,0.25,0.5,20.0
+كزبرة,Naive,8,0.0,True,Manual review required,4,2.25,2.5,29.03225806451613
+كمثرى,Naive,1,0.0,False,Insufficient historical data,0,,,
+كنار (سدر),Naive,5,0.0,True,Manual review required,1,2.0,2.0,200.0
+كيل kale,Naive,5,28.57142857142857,True,Manual review required,1,1.0,1.0,50.0
+كيل اخضر,Naive,2,60.0,False,Insufficient historical data,0,,,
+كيل ايطالي,Naive,1,83.33333333333334,False,Insufficient historical data,0,,,
+لافندر,Naive,5,37.5,True,Manual review required,2,1.0,1.4142135623730951,50.0
+لبن ابقار,Naive,2,60.0,False,Insufficient historical data,0,,,
+لبن ماعز,Naive,2,50.0,False,Insufficient historical data,0,,,
+لبنة,Naive,1,75.0,False,Insufficient historical data,0,,,
+لفت,Naive,3,40.0,False,Insufficient historical data,0,,,
+لوبيا,Naive,8,0.0,True,Manual review required,4,1.0,1.224744871391589,57.14285714285714
+لوز,Naive,8,0.0,True,Manual review required,4,4.5,5.744562646538029,18.75
+لوز بجلي,Naive,5,0.0,True,Manual review required,1,3.0,3.0,25.0
+ليمون,Naive,8,0.0,True,Manual review required,4,9.25,11.07925990308017,25.517241379310345
+ليمون اضاليا,Naive,6,0.0,True,Manual review required,2,0.0,0.0,0.0
+ماراميا,Naive,4,50.0,False,Insufficient historical data,0,,,
+ماعز,Naive,1,66.66666666666666,False,Insufficient historical data,0,,,
+مانجو,Naive,8,0.0,True,Manual review required,4,8.5,10.88577052853862,31.775700934579437
+محلي أوراق ستيفيا,Naive,1,75.0,False,Insufficient historical data,0,,,
+مرميه Sage,Naive,6,14.285714285714285,True,Manual review required,2,1.0,1.0,66.66666666666666
+مشمش,Naive,7,0.0,True,Manual review required,3,5.666666666666667,7.234178138070235,26.5625
+معجون التمر,Naive,2,60.0,False,Insufficient historical data,0,,,
+ملفوف,Naive,8,0.0,True,Manual review required,4,2.0,2.1213203435596424,53.333333333333336
+مورنجا,Naive,1,50.0,False,Insufficient historical data,0,,,
+مورينجا,Naive,8,0.0,True,Manual review required,4,2.75,3.122498999199199,26.82926829268293
+موز,Naive,7,0.0,True,Manual review required,3,8.666666666666666,10.0,61.904761904761905
+ميرامية,Naive,3,50.0,False,Insufficient historical data,0,,,
+نبات الخردل,Naive,2,50.0,False,Insufficient historical data,0,,,
+نخيل,Naive,8,0.0,True,Manual review required,4,4.5,4.949747468305833,11.612903225806452
+نكتارين,Naive,3,25.0,False,Insufficient historical data,0,,,
+هندباء,Naive,4,33.33333333333333,False,Insufficient historical data,0,,,
+ورد,Naive,2,33.33333333333333,False,Insufficient historical data,0,,,
+ورد طائفي,Naive,6,14.285714285714285,True,Manual review required,3,1.3333333333333333,1.4142135623730951,50.0
+يقطين,Naive,4,33.33333333333333,False,Insufficient historical data,0,,,
+يوسفي,Naive,8,0.0,True,Manual review required,4,2.75,3.5,19.642857142857142

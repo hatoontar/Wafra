@@ -1,0 +1,71 @@
+﻿crop,year,model,actual,prediction,abs_error,status,failed,fallback_used,failure_reason,not_eligible_reason,clipped_to_zero,selected_order,validation_mae,n_valid_candidates,n_training_observations,training_start_year,training_end_year,is_imputed,used_in_metrics
+باذنجان,2022,Tuned ARIMA,12.0,,,not_eligible,False,False,,Needs 6 known years (4 to fit + 2 to validate); only 4 available.,False,,,,4,2018,2021,False,False
+باذنجان,2023,Tuned ARIMA,14.0,,,not_eligible,False,False,,Needs 6 known years (4 to fit + 2 to validate); only 5 available.,False,,,,5,2018,2022,False,False
+باذنجان,2024,Tuned ARIMA,10.0,13.778158643233203,3.778158643233203,forecast,False,False,,,False,"(1, 0, 0)",0.17736738217360593,8.0,6,2018,2023,False,True
+باذنجان,2025,Tuned ARIMA,14.0,12.999993487144737,1.000006512855263,forecast,False,False,,,False,"(0, 0, 0)",2.0500001195278044,8.0,7,2018,2024,False,True
+بصل احمر,2024,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+بصل احمر,2025,Naive,2.0,1.0,1.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+بصل اخضر,2022,Naive,9.0,11.0,2.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+بصل اخضر,2023,Naive,7.0,9.0,2.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+بصل اخضر,2024,Naive,3.0,7.0,4.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+بصل اخضر,2025,Naive,5.0,3.0,2.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+بطاطس,2022,ARIMA,4.0,3.773621099688094,0.22637890031190588,forecast,False,False,,,False,,,,4,2018,2021,False,True
+بطاطس,2023,ARIMA,1.0,3.7979347062293347,2.7979347062293347,forecast,False,False,,,False,,,,5,2018,2022,False,True
+بطاطس,2024,ARIMA,1.0,0.9999972751257342,2.724874265780386e-06,forecast,False,False,,,False,,,,6,2018,2023,False,True
+بطاطس,2025,ARIMA,5.0,2.353807336752145,2.646192663247855,forecast,False,False,,,False,,,,7,2018,2024,False,True
+بطيخ,2022,Tuned ARIMA,8.0,,,not_eligible,False,False,,Needs 6 known years (4 to fit + 2 to validate); only 4 available.,False,,,,4,2018,2021,False,False
+بطيخ,2023,Tuned ARIMA,5.0,,,not_eligible,False,False,,Needs 6 known years (4 to fit + 2 to validate); only 5 available.,False,,,,5,2018,2022,False,False
+بطيخ,2024,Tuned ARIMA,1.0,3.2298302856984478,2.2298302856984478,forecast,False,False,,,False,"(1, 0, 1)",1.498819987261045,8.0,6,2018,2023,False,True
+بطيخ,2025,Tuned ARIMA,4.0,1.7499903151576477,2.250009684842352,forecast,False,False,,,False,"(0, 0, 1)",1.8333383201602675,8.0,7,2018,2024,False,True
+تمر,2022,Naive,36.0,31.0,5.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+تمر,2023,Naive,28.0,36.0,8.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+تمر,2024,Naive,28.0,28.0,0.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+تمر,2025,Naive,26.0,28.0,2.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+تين,2022,Naive,55.0,33.0,22.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+تين,2023,Naive,54.0,55.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+تين,2024,Naive,51.0,54.0,3.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+تين,2025,Naive,57.0,51.0,6.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+ثوم,2022,Naive,4.0,8.0,4.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+ثوم,2023,Naive,4.0,4.0,0.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+ثوم,2024,Naive,3.0,4.0,1.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+ثوم,2025,Naive,4.0,3.0,1.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+جزر,2022,Naive,7.0,8.0,1.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+جزر,2023,Naive,5.0,7.0,2.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+جزر,2024,Naive,4.0,5.0,1.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+جزر,2025,Naive,3.0,4.0,1.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+خيار,2022,Naive,17.0,19.0,2.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+خيار,2023,Naive,18.0,17.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+خيار,2024,Naive,10.0,18.0,8.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+خيار,2025,Naive,15.0,10.0,5.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+ذرة,2024,Naive,2.0,4.0,2.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+ذرة,2025,Naive,8.0,2.0,6.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+رمان,2022,Naive,44.0,32.0,12.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+رمان,2023,Naive,62.0,44.0,18.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+رمان,2024,Naive,53.0,62.0,9.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+رمان,2025,Naive,53.0,53.0,0.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+شمام,2022,Naive,5.0,5.0,0.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+شمام,2023,Naive,3.0,5.0,2.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+شمام,2024,Naive,3.0,3.0,,forecast,False,False,,,False,,,,6,2018,2023,True,False
+شمام,2025,Naive,7.0,3.0,4.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+شمندر,2022,Naive,7.0,11.0,4.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+شمندر,2023,Naive,4.0,7.0,3.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+شمندر,2024,Naive,4.0,4.0,0.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+شمندر,2025,Naive,4.0,4.0,0.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+طماطم,2022,XGBoost,22.0,30.0,8.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+طماطم,2023,XGBoost,27.0,29.976318359375,2.976318359375,forecast,False,False,,,False,,,,5,2018,2022,False,True
+طماطم,2024,XGBoost,23.0,26.996055603027344,3.9960556030273438,forecast,False,False,,,False,,,,6,2018,2023,False,True
+طماطم,2025,XGBoost,27.0,26.992694854736328,0.007305145263671875,forecast,False,False,,,False,,,,7,2018,2024,False,True
+قمح,2022,Tuned ARIMA,9.0,,,not_eligible,False,False,,Needs 6 known years (4 to fit + 2 to validate); only 4 available.,False,,,,4,2018,2021,False,False
+قمح,2023,Tuned ARIMA,25.0,,,not_eligible,False,False,,Needs 6 known years (4 to fit + 2 to validate); only 5 available.,False,,,,5,2018,2022,False,False
+قمح,2024,Tuned ARIMA,10.0,4.857118032260409,5.142881967739591,forecast,False,False,,,False,"(0, 0, 1)",8.083259269798216,8.0,6,2018,2023,False,True
+قمح,2025,Tuned ARIMA,14.0,13.105545346377305,0.8944546536226952,forecast,False,False,,,False,"(1, 0, 0)",7.928578972318033,8.0,7,2018,2024,False,True
+كوسه,2022,Naive,14.0,20.0,6.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+كوسه,2023,Naive,13.0,14.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+كوسه,2024,Naive,10.0,13.0,3.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+كوسه,2025,Naive,6.0,10.0,4.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+ليمون اخضر,2024,Naive,3.0,4.0,1.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+ليمون اخضر,2025,Naive,9.0,3.0,6.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+ورقيات,2022,ARIMA,54.0,80.73260075679192,26.732600756791925,forecast,False,False,,,False,,,,4,2018,2021,False,True
+ورقيات,2023,ARIMA,46.0,41.34948366678615,4.650516333213851,forecast,False,False,,,False,,,,5,2018,2022,False,True
+ورقيات,2024,ARIMA,36.0,44.64757904625854,8.647579046258542,forecast,False,False,,,False,,,,6,2018,2023,False,True
+ورقيات,2025,ARIMA,29.0,30.716502655689105,,forecast,False,False,,,False,,,,7,2018,2024,True,False
