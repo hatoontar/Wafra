@@ -71,8 +71,16 @@ export type PickedDatasetFile = {
   name: string;
 };
 
-/** Uploads a CSV dataset, from the "رفع الملف" button (Figure 95). */
-export async function uploadDataset(file: PickedDatasetFile): Promise<{ success: boolean }> {
+/**
+ * Uploads a CSV dataset, from the "رفع الملف" button (Figure 95). The
+ * backend now auto-detects which dataset this is from its own column
+ * structure, so no dataset_type field is sent — only the file and the
+ * admin's email. A successful response may include the detected
+ * dataset_type ("category" | "crop"), for the modal to show the admin.
+ */
+export async function uploadDataset(
+  file: PickedDatasetFile,
+): Promise<{ success: boolean; dataset_type?: string }> {
   try {
     const formData = new FormData();
     formData.append('file', { uri: file.uri, name: file.name, type: 'text/csv' } as unknown as Blob);

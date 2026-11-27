@@ -15,6 +15,12 @@ type FileError = { title: string; message: string };
 const UPLOAD_BUTTON_GREEN = WafraColors.primaryDark;
 const UPLOAD_BUTTON_DISABLED_GRAY = '#B9BDB9';
 
+// Arabic label for the dataset type the backend auto-detects on success.
+const DATASET_TYPE_LABELS: Record<string, string> = {
+  category: 'الكميات والأسعار',
+  crop: 'طلبات المحاصيل',
+};
+
 type UploadDatasetModalProps = {
   visible: boolean;
   onClose: () => void;
@@ -27,11 +33,13 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
   const [uploading, setUploading] = useState(false);
   const [fileError, setFileError] = useState<FileError | null>(null);
   const [uploadSucceeded, setUploadSucceeded] = useState(false);
+  const [detectedType, setDetectedType] = useState<string | null>(null);
 
   const handleClose = () => {
     setSelectedFile(null);
     setFileError(null);
     setUploadSucceeded(false);
+    setDetectedType(null);
     onClose();
   };
 
@@ -72,6 +80,7 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
       const result = await uploadDataset(selectedFile);
       if (result.success) {
         setUploadSucceeded(true);
+        setDetectedType(result.dataset_type ?? null);
       }
     } finally {
       setUploading(false);
@@ -137,6 +146,11 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
               </View>
               <View style={styles.errorCardBody}>
                 <Text style={styles.errorCardMessage}>تم رفع مجموعة البيانات بنجاح.</Text>
+                {detectedType ? (
+                  <Text style={styles.detectedTypeText}>
+                    نوع البيانات المكتشف: {DATASET_TYPE_LABELS[detectedType] ?? detectedType}
+                  </Text>
+                ) : null}
                 <Pressable style={styles.errorCardButton} onPress={handleClose}>
                   <Text style={styles.errorCardButtonText}>حسنًا</Text>
                 </Pressable>
@@ -262,6 +276,12 @@ const styles = StyleSheet.create({
   errorCardMessage: {
     fontSize: 13,
     color: WafraColors.text,
+    textAlign: 'center',
+  },
+  detectedTypeText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: WafraColors.primaryDark,
     textAlign: 'center',
   },
   errorCardButton: {
