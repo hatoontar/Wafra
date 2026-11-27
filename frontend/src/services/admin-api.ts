@@ -86,7 +86,12 @@ export async function uploadDataset(
   // unreachable request must be reported as a failure, never shown to the
   // admin as a fake success.
   const formData = new FormData();
-  formData.append('file', { uri: file.uri, name: file.name, type: 'text/csv' } as unknown as Blob);
+  // Expo SDK 56+'s global fetch only accepts a string, a real Blob, or an
+  // object exposing bytes() as a FormData part — the classic RN
+  // { uri, name, type } shape throws "Unsupported FormDataPart
+  // implementation" at request-build time (never reaches the network).
+  const fileBlob = await (await fetch(file.uri)).blob();
+  formData.append('file', fileBlob, file.name);
   formData.append('admin_email', await currentAdminEmail());
   const response = await fetch(`${API_BASE_URL}/datasets/upload/`, {
     method: 'POST',
