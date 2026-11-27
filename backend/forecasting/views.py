@@ -51,9 +51,9 @@ DEFAULT_UNIT = 'كجم'
 CATEGORY_LABELS = {
     'Fruits': 'فواكه',
     'Vegetables': 'خضروات',
-    'Herbs': 'ورقيات',
+    'Leafy Greens': 'ورقيات',
     'Dates': 'تمور',
-    'Legumes': 'بقوليات',
+    'Grains and Legumes': 'الحبوب والبقوليات',
 }
 
 # The platform's official approved crop list, grouped by the same 5
