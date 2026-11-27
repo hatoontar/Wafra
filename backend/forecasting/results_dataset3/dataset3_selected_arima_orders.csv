@@ -5,7 +5,7 @@ expanding_window,الاعلاف,2024-04-01,"(1, 0, 0)",False,Standard ARIMA orde
 expanding_window,الاعلاف,2024-05-01,"(1, 0, 0)",False,Standard ARIMA order.
 expanding_window,التمور,2024-02-01,"(0, 0, 0)",False,"Mean/constant-type model (default constant, no differencing): NOT Naive."
 expanding_window,التمور,2024-03-01,"(0, 0, 0)",False,"Mean/constant-type model (default constant, no differencing): NOT Naive."
-expanding_window,التمور,2024-04-01,"(0, 0, 0)",False,"Mean/constant-type model (default constant, no differencing): NOT Naive."
+expanding_window,التمور,2024-04-01,"(0, 0, 1)",False,Standard ARIMA order.
 expanding_window,التمور,2024-05-01,"(0, 0, 0)",False,"Mean/constant-type model (default constant, no differencing): NOT Naive."
 expanding_window,الخضراوات,2024-02-01,"(1, 0, 0)",False,Standard ARIMA order.
 expanding_window,الخضراوات,2024-03-01,"(0, 0, 0)",False,"Mean/constant-type model (default constant, no differencing): NOT Naive."

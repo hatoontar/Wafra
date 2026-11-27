@@ -1,6 +1,6 @@
 ﻿produce_category,source_category,before_evaluation,before_model,before_accuracy,after_evaluation,after_model,after_accuracy,change_pp
 Feed,الاعلاف,fixed_window,Holt,-61.16355990079913,expanding_window,Holt,-48.80277847477791,12.36078142602122
 Fruits,فاكهه,fixed_window,Holt,-113.40107930062655,expanding_window,XGBoost,46.5689023682179,159.96998166884444
-Dates,التمور,fixed_window,"ARIMA(1,1,1)",-10.182277798474743,expanding_window,"ARIMA(1,1,1)",-6.529857958023925,3.6524198404508184
+Dates,التمور,fixed_window,"ARIMA(1,1,1)",-10.182277798474743,expanding_window,"ARIMA(1,1,1)",6.857073805646721,17.039351604121464
 Vegetables,الخضراوات,fixed_window,Holt,-56.92133010780333,expanding_window,Tuned ARIMA,-19.627466281232998,37.29386382657033
-Mean (unweighted),,fixed_window,,-60.417061776925934,expanding_window,,-7.097800086454233,53.3192616904717
+Mean (unweighted),,fixed_window,,-60.417061776925934,expanding_window,,-3.751067145536572,56.66599463138936

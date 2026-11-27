@@ -23,22 +23,22 @@ expanding_window,التمور,2024-02-01,Naive,10501.6,11495.6,False,False
 expanding_window,التمور,2024-03-01,Naive,10893.6,10501.6,False,False
 expanding_window,التمور,2024-04-01,Naive,7345.3,10893.6,False,False
 expanding_window,التمور,2024-05-01,Naive,1799.2,7345.3,False,False
-expanding_window,التمور,2024-02-01,"ARIMA(1,1,1)",10501.6,11121.72368879985,False,False
-expanding_window,التمور,2024-03-01,"ARIMA(1,1,1)",10893.6,10620.970532097432,False,False
-expanding_window,التمور,2024-04-01,"ARIMA(1,1,1)",7345.3,10824.214864148582,False,False
-expanding_window,التمور,2024-05-01,"ARIMA(1,1,1)",1799.2,8462.52412527177,False,False
+expanding_window,التمور,2024-02-01,"ARIMA(1,1,1)",10501.6,9097.972846987961,False,False
+expanding_window,التمور,2024-03-01,"ARIMA(1,1,1)",10893.6,8632.156598514792,False,False
+expanding_window,التمور,2024-04-01,"ARIMA(1,1,1)",7345.3,8818.806566978903,False,False
+expanding_window,التمور,2024-05-01,"ARIMA(1,1,1)",1799.2,7527.600038452469,False,False
 expanding_window,التمور,2024-02-01,Holt,10501.6,11970.978041828925,False,False
 expanding_window,التمور,2024-03-01,Holt,10893.6,12053.718137006303,False,False
 expanding_window,التمور,2024-04-01,Holt,7345.3,12063.685617404728,False,False
 expanding_window,التمور,2024-05-01,Holt,1799.2,11031.140998083836,False,False
-expanding_window,التمور,2024-02-01,XGBoost,10501.6,11323.3974609375,False,False
-expanding_window,التمور,2024-03-01,XGBoost,10893.6,11594.5341796875,False,False
-expanding_window,التمور,2024-04-01,XGBoost,7345.3,10317.0546875,False,False
+expanding_window,التمور,2024-02-01,XGBoost,10501.6,11615.359375,False,False
+expanding_window,التمور,2024-03-01,XGBoost,10893.6,11622.2373046875,False,False
+expanding_window,التمور,2024-04-01,XGBoost,7345.3,9824.294921875,False,False
 expanding_window,التمور,2024-05-01,XGBoost,1799.2,10568.2705078125,False,False
-expanding_window,التمور,2024-02-01,Tuned ARIMA,10501.6,11645.216666666662,False,False
-expanding_window,التمور,2024-03-01,Tuned ARIMA,10893.6,11481.836578062066,False,False
-expanding_window,التمور,2024-04-01,Tuned ARIMA,7345.3,11408.309981395667,False,False
-expanding_window,التمور,2024-05-01,Tuned ARIMA,1799.2,10956.88023386951,False,False
+expanding_window,التمور,2024-02-01,Tuned ARIMA,10501.6,9666.080909090906,False,False
+expanding_window,التمور,2024-03-01,Tuned ARIMA,10893.6,9666.080669369632,False,False
+expanding_window,التمور,2024-04-01,Tuned ARIMA,7345.3,11302.482643976153,False,False
+expanding_window,التمور,2024-05-01,Tuned ARIMA,1799.2,9666.096042336603,False,False
 expanding_window,الخضراوات,2024-02-01,Naive,53899.61,65615.6,False,False
 expanding_window,الخضراوات,2024-03-01,Naive,48332.7,53899.61,False,False
 expanding_window,الخضراوات,2024-04-01,Naive,32579.0,48332.7,False,False

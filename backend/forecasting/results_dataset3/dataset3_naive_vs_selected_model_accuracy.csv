@@ -1,5 +1,5 @@
 ﻿produce_category,source_category,evaluation_window,selected_model,naive_baseline_accuracy,selected_model_accuracy
 Feed,الاعلاف,expanding_window,Holt,12.977757627401616,-48.80277847477791
 Fruits,فاكهه,expanding_window,XGBoost,15.333710792674765,46.5689023682179
-Dates,التمور,expanding_window,"ARIMA(1,1,1)",7.593895878840755,-6.529857958023925
+Dates,التمور,expanding_window,"ARIMA(1,1,1)",7.593895878840755,6.857073805646721
 Vegetables,الخضراوات,expanding_window,Tuned ARIMA,24.502020354160564,-19.627466281232998

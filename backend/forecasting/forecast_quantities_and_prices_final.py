@@ -352,11 +352,11 @@ def should_use_rutab_exog(history):
 def fit_arima_and_forecast(history, order, future_is_rutab, future_date):
     """
     Fit ARIMA. Include is_rutab as exogenous input only when it varies
-    in the training history. Future is_rutab uses the same calendar month from the previous year.
+    in the training history and a prior-year flag is available. Otherwise use plain ARIMA.
     """
     values = history["actual"].astype(float)
 
-    if should_use_rutab_exog(history):
+    if future_is_rutab is not None and should_use_rutab_exog(history):
         exog_train = history[["is_rutab"]].astype(float)
         exog_future = pd.DataFrame(
             {"is_rutab": [int(future_is_rutab)]},
@@ -411,8 +411,8 @@ def tune_arima_order(history, category, forecast_date, clipping_rows=None,
     """
     Compare the 8 orders (p, d, q <= 1) using expanding-window validation.
     Only history available before forecast_date is used.
-    Historical validation uses the observed is_rutab value for each
-    validation month. Negative validation predictions are clipped to zero
+    Historical validation uses the prior-year flag when available; otherwise
+    plain ARIMA is used. Negative validation predictions are clipped to zero
     before MAPE.
     Ties are resolved in favor of the simpler order (lower p+d+q).
     """
@@ -431,9 +431,10 @@ def tune_arima_order(history, category, forecast_date, clipping_rows=None,
         ):
             inner_train = history.iloc[:validation_index]
             actual = float(history["actual"].iloc[validation_index])
-            # Historical validation month: use its observed is_rutab value.
-            # The previous-month value is not a substitute for the target month's flag.
-            future_flag = int(history["is_rutab"].iloc[validation_index])
+            validation_date = history.index[validation_index]
+            prior_date = validation_date - pd.DateOffset(years=1)
+            future_flag = (int(inner_train.loc[prior_date, "is_rutab"])
+                           if prior_date in inner_train.index else None)
 
             try:
                 prediction = fit_arima_and_forecast(
@@ -602,9 +603,8 @@ def forecast_product(monthly, product_name):
     clipping_rows = []
 
     for test_date in TEST_DATES:
-        # Historical test month: use its observed is_rutab value.
-        # Do not carry forward the previous month's flag.
-        future_flag = int(test.loc[test_date, "is_rutab"])
+        # Use only the prior-year flag available at the forecast origin.
+        future_flag = prior_year_flags(history, [test_date])[0]
 
         # Naive
         predictions["Naive"].append(validate_forecast(
