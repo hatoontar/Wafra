@@ -1,13 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
 import { uploadDataset, type PickedDatasetFile } from '@/services/admin-api';
-import { isValidDatasetCsv } from '@/utils/csv-validation';
 
 type FileError = { title: string; message: string };
 
@@ -65,23 +63,26 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
       return;
     }
 
+    // No content-based check here: the backend auto-detects the dataset
+    // type from the file's real column structure (see dataset_detection.py)
+    // and is the only place that can actually tell a valid dataset from an
+    // invalid one. A file that doesn't match either known schema still
+    // needs to reach the backend, which saves it and records it as a
+    // failed upload — rejecting it here first would hide that from the
+    // backend entirely.
     setUploading(true);
     try {
-      // Quick check before sending it — the backend checks again too.
-      const content = await new File(selectedFile.uri).text();
-      if (!isValidDatasetCsv(content)) {
-        setFileError({
-          title: 'البيانات غير صالحة',
-          message: 'يرجى التأكد من وجود أعمدة الوقت والطلب، وأن عدد القيم المسموحة ضمن الحد المسموح',
-        });
-        return;
-      }
-
       const result = await uploadDataset(selectedFile);
       if (result.success) {
         setUploadSucceeded(true);
         setDetectedType(result.dataset_type ?? null);
       }
+    } catch (err) {
+      console.error('Dataset upload request failed:', err);
+      setFileError({
+        title: 'تعذر رفع الملف',
+        message: 'حدث خطأ أثناء الاتصال بالخادم، يرجى المحاولة مرة أخرى',
+      });
     } finally {
       setUploading(false);
     }

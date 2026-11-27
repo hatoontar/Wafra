@@ -81,23 +81,21 @@ export type PickedDatasetFile = {
 export async function uploadDataset(
   file: PickedDatasetFile,
 ): Promise<{ success: boolean; dataset_type?: string }> {
-  try {
-    const formData = new FormData();
-    formData.append('file', { uri: file.uri, name: file.name, type: 'text/csv' } as unknown as Blob);
-    formData.append('admin_email', await currentAdminEmail());
-    const response = await fetch(`${API_BASE_URL}/datasets/upload/`, {
-      method: 'POST',
-      headers: await authHeader(),
-      body: formData,
-    });
-    await throwIfAuthError(response);
-    if (!response.ok) throw new Error(`Failed to upload dataset: ${response.status}`);
-    return response.json();
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
-    console.log('[mock] uploading dataset:', file);
-    return mockNetworkDelay({ success: true });
-  }
+  // No mock fallback: an admin upload is a real write with real
+  // consequences (forecasts get regenerated from it), so a failed or
+  // unreachable request must be reported as a failure, never shown to the
+  // admin as a fake success.
+  const formData = new FormData();
+  formData.append('file', { uri: file.uri, name: file.name, type: 'text/csv' } as unknown as Blob);
+  formData.append('admin_email', await currentAdminEmail());
+  const response = await fetch(`${API_BASE_URL}/datasets/upload/`, {
+    method: 'POST',
+    headers: await authHeader(),
+    body: formData,
+  });
+  await throwIfAuthError(response);
+  if (!response.ok) throw new Error(`Failed to upload dataset: ${response.status}`);
+  return response.json();
 }
 
 export type CropCareInstructionsInput = {

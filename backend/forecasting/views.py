@@ -34,6 +34,18 @@ DATASET_PIPELINES = {
     'crop': run_crop_pipeline,
 }
 
+# DataSet.frequency only ever holds "Monthly" or "Yearly" elsewhere in this
+# app (see load_category_forecasts.py / load_crop_forecasts.py) — never the
+# dataset_type string itself. "category" reports monthly, "crop" yearly;
+# "Unknown" (type not even detected) defaults to "Monthly" since there's no
+# real frequency to report and nothing downstream reads it for valid=False
+# rows anyway.
+DATASET_FREQUENCY = {
+    'category': 'Monthly',
+    'crop': 'Yearly',
+    'Unknown': 'Monthly',
+}
+
 # Produce/OrderRequest have no "unit" column in the database yet — every
 # item in this app is sold by weight, so this is the one default used
 # everywhere until a real unit field is added.
@@ -710,7 +722,7 @@ def _record_failed_upload(dataset_type, admin_email, stage, message):
     try:
         DataSet.objects.create(
             dataset_id=_new_id(),
-            frequency=dataset_type,
+            frequency=DATASET_FREQUENCY.get(dataset_type, 'Monthly'),
             type='Demand',
             start_date=now,
             end_date=now,
