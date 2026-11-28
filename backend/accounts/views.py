@@ -18,7 +18,7 @@ from forecasting.location_validation import (
     LOCATION_UNAVAILABLE,
     check_location,
 )
-from forecasting.models import Buyer, Farmer
+from forecasting.models import Admin, Buyer, Farmer
 from forecasting.weather_responses import LOCATIONS_UNAVAILABLE
 
 from .emails import send_otp_email
@@ -180,13 +180,16 @@ def get_otp(data):
 # ---------- accounts (Farmer and Buyer tables) ----------
 
 def find_account(email):
-    """Returns (role, account) or (None, None). Email is the primary key of both tables."""
+    """Returns (role, account) or (None, None). Email is the primary key of all three tables."""
     farmer = Farmer.objects.filter(email__iexact=email).first()
     if farmer:
         return 'farmer', farmer
     buyer = Buyer.objects.filter(email__iexact=email).first()
     if buyer:
         return 'buyer', buyer
+    admin = Admin.objects.filter(email__iexact=email).first()
+    if admin:
+        return 'admin', admin
     return None, None
 
 
@@ -204,6 +207,19 @@ def public_user(role, account):
             'city': account.city,
             'address': account.address or None,
             'registrationNumber': account.agricultural_reg_no or None,
+        }
+    if role == 'admin':
+        return {
+            'id': account.email,
+            'role': 'admin',
+            'name': 'مدير النظام',
+            'email': account.email,
+            'phone': None,
+            'farmName': None,
+            'region': None,
+            'city': None,
+            'address': None,
+            'registrationNumber': None,
         }
     return {
         'id': account.email,

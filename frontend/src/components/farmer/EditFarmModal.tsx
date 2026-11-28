@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import {
+    ActivityIndicator,
     KeyboardAvoidingView,
     Modal,
     Platform,
@@ -23,7 +24,7 @@ type Props = {
   visible: boolean;
   values: FarmValues;
   onClose: () => void;
-  onSave: (values: FarmValues) => void;
+  onSave: (values: FarmValues) => void | Promise<void>;
 };
 
 export default function EditFarmModal({
@@ -35,6 +36,7 @@ export default function EditFarmModal({
   const [region, setRegion] = useState(values.region);
   const [city, setCity] = useState(values.city);
   const [address, setAddress] = useState(values.address);
+  const [saving, setSaving] = useState(false);
 
   // Reset the draft each time the popup opens
   useEffect(() => {
@@ -45,10 +47,15 @@ export default function EditFarmModal({
     }
   }, [visible, values]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     // Region and city are a pair picked from the server's list.
-    if (!region || !city) return;
-    onSave({ region, city, address: address.trim() });
+    if (!region || !city || saving) return;
+    setSaving(true);
+    try {
+      await onSave({ region, city, address: address.trim() });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -67,7 +74,7 @@ export default function EditFarmModal({
         <View style={styles.sheet}>
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>تعديل معلومات المزرعة</Text>
-            <Pressable style={styles.closeButton} onPress={onClose} hitSlop={10}>
+            <Pressable style={styles.closeButton} onPress={onClose} hitSlop={10} disabled={saving}>
               <Ionicons name="close" size={22} color="#334155" />
             </Pressable>
           </View>
@@ -94,18 +101,25 @@ export default function EditFarmModal({
           </View>
 
           <View style={styles.sheetActions}>
-            <Pressable style={styles.saveWrapper} onPress={handleSave}>
+            <Pressable style={styles.saveWrapper} onPress={handleSave} disabled={saving}>
               <LinearGradient
                 colors={['#00C853', '#00985A']}
                 start={{ x: 0, y: 0.5 }}
                 end={{ x: 1, y: 0.5 }}
                 style={styles.saveButton}
               >
-                <Text style={styles.saveText}>حفظ</Text>
+                {saving ? (
+                  <View style={styles.savingRow}>
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <Text style={styles.saveText}>جاري الحفظ...</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.saveText}>حفظ</Text>
+                )}
               </LinearGradient>
             </Pressable>
 
-            <Pressable style={styles.cancelButton} onPress={onClose}>
+            <Pressable style={styles.cancelButton} onPress={onClose} disabled={saving}>
               <Text style={styles.cancelText}>إلغاء</Text>
             </Pressable>
           </View>
@@ -190,6 +204,12 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  savingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
 
   saveText: {

@@ -102,13 +102,13 @@ export async function logout() {
 
 export type AuthUser = {
   id: string;
-  role: 'farmer' | 'buyer';
+  role: 'farmer' | 'buyer' | 'admin';
   name: string;
   email: string;
-  phone: string;
+  phone: string | null;
   farmName: string | null;
-  region: string;
-  city: string;
+  region: string | null;
+  city: string | null;
   address: string | null;
   registrationNumber: string | null;
 };

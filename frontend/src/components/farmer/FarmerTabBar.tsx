@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   account: 'person-outline',
@@ -21,11 +22,14 @@ const LABELS: Record<string, string> = {
 
 export default function FarmerTabBar({ state }: any) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const focusedRoute = state.routes[state.index];
   if (!ICONS[focusedRoute.name]) return null;
 
   return (
-    <View style={styles.wrapper}>
+    // 24px above the bottom edge on iPhones with a home bar (as before); the phone's
+    // real bottom inset is used so other phones get the right gap too.
+    <View style={[styles.wrapper, { bottom: insets.bottom > 0 ? insets.bottom - 10 : 16 }]}>
       <LinearGradient
         colors={['#0B2B1D', '#15682F', '#3FA86B']}
         start={{ x: 0, y: 0.5 }}
@@ -43,11 +47,23 @@ export default function FarmerTabBar({ state }: any) {
             };
 
           return (
-            <Pressable key={route.key} onPress={onPress} style={styles.tab}>
+            <Pressable
+              key={route.key}
+              onPress={onPress}
+              style={[styles.tab, isFocused && styles.tabActive]}
+            >
               {isFocused ? (
                 <View style={styles.activeCapsule}>
                   <Ionicons name={icon} size={22} color="#0B2B1D" />
-                  <Text style={styles.activeLabel}>{label}</Text>
+                  <Text
+                    style={styles.activeLabel}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    allowFontScaling={false}
+                  >
+                    {label}
+                  </Text>
                 </View>
               ) : (
                 <View style={styles.inactiveTab}>
@@ -57,7 +73,15 @@ export default function FarmerTabBar({ state }: any) {
                     color="#FFFFFF"
                     style={styles.inactiveIcon}
                   />
-                  <Text style={styles.inactiveLabel}>{label}</Text>
+                  <Text
+                    style={styles.inactiveLabel}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    allowFontScaling={false}
+                  >
+                    {label}
+                  </Text>
                 </View>
               )}
             </Pressable>
@@ -73,7 +97,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 16,
-    bottom: 24,
   },
 
   bar: {
@@ -93,15 +116,21 @@ const styles = StyleSheet.create({
 
   tab: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  tabActive: {
+    flex: 1.3,
   },
 
   activeCapsule: {
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
     paddingVertical: 8,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
+    alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,

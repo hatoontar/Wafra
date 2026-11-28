@@ -1,12 +1,20 @@
 {
-  "version": 1,
-  "max_recommendations": 3,
-  "fields_note": "Field names are the Weather model fields in result['weather'] (forecasting/weather.py DAILY_VARIABLES_TO_FIELDS). Units are set in the Open-Meteo request: celsius, kmh, mm. Temperatures are air at 2 m; wind is the daily maximum at 10 m.",
-  "sources_note": "type 'primary' = published by the issuing organization or authors; type 'secondary' = press reporting of an organization's guidance, used only as a supplementary source.",
+  "version": 2,
+  "fields_note": "Field names are the Weather model fields in result['weather'] (forecasting/weather.py DAILY_VARIABLES_TO_FIELDS). Units are set in the Open-Meteo request: celsius, kmh, mm. Values are daily values for today (timezone Asia/Riyadh): temperature_max and temperature_min are the daily maximum and minimum air temperature at 2 m; precipitation_mm is the daily total; wind_speed_kmh is the daily maximum wind speed at 10 m.",
+  "sources_note": "All four thresholds are adapted: each is taken from a source written for a narrower purpose, a different measurement, or a non-agricultural setting, and is applied here as a general daily screening level for field work. Each rule's evidence and limitations explain the adaptation. Source type 'primary' = the issuing body or the original study; 'secondary' = reporting or guidance that restates another body's figure.",
+  "messages": {
+    "suitable_ar": "لا توجد عوائق جوية أمام العمل الميداني اليوم. تابع الظروف خلال اليوم.",
+    "unknown_ar": "بيانات الطقس لليوم غير مكتملة، لذا تعذّر تقييم ملاءمة العمل الميداني. تابع الظروف في مزرعتك.",
+    "not_suitable_opening_ar": "الظروف الجوية اليوم غير مناسبة للعمل الميداني بسبب {reasons}."
+  },
+  "status_labels_ar": {
+    "suitable": "مناسب",
+    "not_suitable": "غير مناسب",
+    "unknown": "غير محدد"
+  },
   "rules": [
     {
       "id": "frost",
-      "category": "cold",
       "priority": 1,
       "conditions": [
         {
@@ -15,9 +23,10 @@
           "value": 0
         }
       ],
-      "message_ar": "تشير بيانات اليوم إلى احتمال صقيع (الصغرى صفر أو أقل). غطِّ النباتات الحساسة، وتابع تنبيهات المركز الوطني للأرصاد.",
-      "evidence": "FAO defines frost as air temperature at or below 0 °C and lists passive protection methods. MEWA describes NCM agrometeorology as providing early warning of weather hazards affecting crops.",
-      "limitations": "Uses today's daily minimum only. The minimum usually occurs around dawn, so the frost event may already have passed when the farmer opens the app. General awareness message, not crop-specific.",
+      "reason_ar": "انخفاض حاد في درجة الحرارة",
+      "advice_ar": "احرص على حماية المحاصيل الحساسة، وأجّل الحصاد حتى ترتفع درجة الحرارة.",
+      "evidence": "FAO describes the common practical definition of frost as an air temperature of 0 °C or lower. Penn State Extension advises that frozen fruit should not be touched or moved until fully thawed, which may take several hours after air temperature rises above freezing; WSU Tree Fruit summarises the same guidance.",
+      "limitations": "Adapted: the 0 °C value is a meteorological frost definition, and the harvest-handling guidance concerns fruit that is actually frozen, not a temperature trigger. 0 °C is a warning level, not a damage threshold: fruit tissue usually freezes slightly below 0 °C and sensitivity varies by crop and stage. The handling sources concern tree fruit (apples). The daily minimum gives no timing or duration.",
       "sources": [
         {
           "title": "FAO (2005) Frost Protection: fundamentals, practice and economics, Ch. 1",
@@ -25,99 +34,88 @@
           "type": "primary"
         },
         {
-          "title": "FAO (2005) Frost Protection, passive protection methods",
-          "url": "https://www.fao.org/4/y7223e/y7223e0e.htm",
+          "title": "Penn State Extension: Fruit Harvest - Handling of Frozen Apples",
+          "url": "https://extension.psu.edu/fruit-harvest-handling-of-frozen-apples",
           "type": "primary"
         },
         {
-          "title": "MEWA: role of agrometeorology (NCM) in reducing weather impacts on crops",
-          "url": "https://www.mewa.gov.sa/ar/MediaCenter/News/Pages/News10722020.aspx",
-          "type": "primary"
+          "title": "WSU Tree Fruit: Apple frost damage during harvest",
+          "url": "https://treefruit.wsu.edu/?p=16199",
+          "type": "secondary"
         }
       ]
     },
     {
-      "id": "heat_extreme",
-      "category": "heat",
+      "id": "heat",
       "priority": 2,
       "conditions": [
         {
           "field": "temperature_max",
           "operator": ">=",
-          "value": 40
+          "value": 35
         }
       ],
-      "message_ar": "حرارة مرتفعة اليوم (40°م أو أكثر). راقب نباتاتك من الإجهاد الحراري، ويُفضَّل الري صباحًا أو مساءً بما يناسب محصولك ونظام الري.",
-      "evidence": "Research reports adverse effects on flowering and fruit set above 35 °C in tomato and reduced fruit set under heat in fruiting vegetables. MEWA agricultural extension (secondary press report) advised farmers in several regions to avoid irrigating during high heat and to irrigate in the early morning or evening; a MEWA primary page gives the same timing advice for trees in summer.",
-      "limitations": "40 °C is a proposed alert threshold for this app, not a universal crop-damage threshold. Evidence on flowering and fruit set comes mainly from fruiting crops such as tomato. The irrigation-timing advice is general guidance, not a universal instruction for all crops or irrigation systems: the MEWA primary source concerns trees, and extension research suggests timing matters less for drip irrigation.",
+      "reason_ar": "ارتفاع درجة الحرارة في ساعات الذروة",
+      "advice_ar": "تجنّب العمل خلال ساعات الحرارة المرتفعة، ونفّذ الأعمال في الصباح الباكر أو المساء، مع توفير الماء والظل والاستراحات.",
+      "evidence": "Cal/OSHA Title 8 §3395 requires high-heat procedures when the temperature equals or exceeds 95 °F (35 °C); agriculture is one of the industries covered. The procedures include water, shade, rest and work-schedule adjustment.",
+      "limitations": "Adapted from an occupational heat-safety standard for outdoor workers, not a crop or agronomic threshold. It is a trigger for precautions, not a stop-work level: the concern is the peak heat hours, not the whole day. Air temperature only: no humidity, sun or workload, so no heat index. In much of Saudi Arabia this threshold is reached on most summer days.",
       "sources": [
         {
-          "title": "ICAR, Indian Journal of Agricultural Sciences: tomato under high temperature",
-          "url": "https://epubs.icar.org.in/index.php/IJAgS/article/download/38052/17085/87674",
+          "title": "Cal/OSHA: Title 8 §3395 Heat Illness Prevention in Outdoor Places of Employment",
+          "url": "https://www.dir.ca.gov/title8/3395.html",
           "type": "primary"
         },
         {
-          "title": "Frontiers in Plant Science (2021): heat stress tolerance in tomato (review)",
-          "url": "https://www.frontiersin.org/articles/10.3389/fpls.2021.786688/full",
-          "type": "primary"
-        },
-        {
-          "title": "Sabq newspaper (1 July 2024): secondary report of MEWA agricultural extension weather advice to farmers",
-          "url": "https://sabq.org/article/ojtRvmv",
-          "type": "secondary"
-        },
-        {
-          "title": "MEWA: summer irrigation in early morning or late evening",
-          "url": "https://www.mewa.gov.sa/en/MediaCenter/News/Pages/afforestation-environmental-sustainability-saudi.aspx",
-          "type": "primary"
-        },
-        {
-          "title": "Penn State Extension: Does it matter what time of day you irrigate with drip irrigation?",
-          "url": "https://extension.psu.edu/does-it-matter-what-time-of-day-you-irrigate-with-drip-irrigation",
+          "title": "Cal/OSHA: Frequently Asked Questions Related to Outdoor Heat Illness Prevention",
+          "url": "https://www.dir.ca.gov/DOSH/heatIllnessQA.html",
           "type": "primary"
         }
       ]
     },
     {
-      "id": "wind_spray",
-      "category": "wind",
+      "id": "wind",
       "priority": 3,
       "conditions": [
         {
           "field": "wind_speed_kmh",
-          "operator": ">",
-          "value": 16
+          "operator": ">=",
+          "value": 50
         }
       ],
-      "message_ar": "قد تشتد الرياح اليوم. تحقّق من سرعتها في المزرعة قبل رش المبيدات، وتجنّب الرش إذا تجاوزت نحو 16 كم/ساعة، والتزم بتعليمات ملصق المنتج.",
-      "evidence": "Extension and regulatory guidance identifies wind above 10 mph (about 16 km/h) as a main cause of spray drift and advises against spraying above it. MEWA agricultural extension (secondary press report) advised farmers to avoid pest control during windy periods. Product labels may set their own limits.",
-      "limitations": "The value is the daily maximum at 10 m, not the wind at spraying time or spray height. The message asks the farmer to check actual conditions; it does not prohibit spraying for the whole day.",
+      "reason_ar": "الرياح القوية",
+      "advice_ar": "أجّل العمل في المناطق المكشوفة حتى تهدأ الرياح، واحذر الغبار وتطاير المواد والأغطية.",
+      "evidence": "Saudi NCM alerts associate 50-59 km/h winds with near-zero horizontal visibility. US OSHA treats winds above 48.3 km/h (30 mph) as high wind when work involves material handling. Two independent sources agree at about 50 km/h.",
+      "limitations": "Adapted from meteorological alert levels and an occupational definition; no agricultural source defines a general field-work wind limit. NCM wording is not consistent: some alerts call 50-59 km/h 'strong' (شديدة), others use the same word for 40-49 km/h, so a day with a 40-49 km/h 'strong wind' alert is still shown as suitable. The NCM evidence comes from news reports of NCM alerts, not from an NCM page defining the levels. CFA Victoria advises stopping machine harvesting of dry crops at about 35 km/h because of fire risk; that stricter, activity-specific limit is not applied here. The value is the daily maximum at 10 m, with no timing or gusts.",
       "sources": [
         {
-          "title": "University of Kentucky: Pesticide drift (PSEP)",
-          "url": "https://www.uky.edu/Ag/Entomology/PSEP/pdfs/65drift.pdf",
-          "type": "primary"
-        },
-        {
-          "title": "Minnesota Department of Agriculture: herbicide drift management",
-          "url": "https://www.mda.state.mn.us/sites/default/files/docs/2026-04/herbdriftmgmt_0.pdf",
-          "type": "primary"
-        },
-        {
-          "title": "University of Minnesota Extension: Too windy to spray",
-          "url": "https://extension.umn.edu/herbicides/too-windy-to-spray",
-          "type": "primary"
-        },
-        {
-          "title": "Sabq newspaper (1 July 2024): secondary report of MEWA agricultural extension weather advice to farmers",
-          "url": "https://sabq.org/article/ojtRvmv",
+          "title": "Okaz: NCM alert, strong winds 50-59 km/h on Jeddah with near-zero visibility",
+          "url": "https://www.okaz.com.sa/ampArticle/2143161",
           "type": "secondary"
+        },
+        {
+          "title": "Okaz: NCM alert, strong winds 40-49 km/h on Hail",
+          "url": "https://www.okaz.com.sa/local/na/2236986",
+          "type": "secondary"
+        },
+        {
+          "title": "US eCFR: 29 CFR 1926.968 Definitions (high wind)",
+          "url": "https://www.ecfr.gov/current/title-29/subtitle-B/chapter-XVII/part-1926/subpart-V/section-1926.968",
+          "type": "primary"
+        },
+        {
+          "title": "Nevada OSHA: High Winds Guidance for Nevada Businesses",
+          "url": "https://dir.nv.gov/uploadedFiles/dirnvgov/content/OSHA/Guidance/High%20Winds%20Guidance.pdf",
+          "type": "secondary"
+        },
+        {
+          "title": "CFA Victoria: Harvest fire safety",
+          "url": "https://www.cfa.vic.gov.au/plan-prepare/how-to-prepare-your-property/farms/harvest-fire-safety",
+          "type": "primary"
         }
       ]
     },
     {
-      "id": "rain_irrigation",
-      "category": "rain",
+      "id": "rain",
       "priority": 4,
       "conditions": [
         {
@@ -126,28 +124,24 @@
           "value": 5
         }
       ],
-      "message_ar": "يُتوقع مطر اليوم (5 ملم أو أكثر). راجع جدول الري، فقد تحتاج إلى ري أقل بحسب كمية المطر الفعلية وحالة التربة.",
-      "evidence": "FAO: irrigation need equals crop water need minus effective rainfall, and effectiveness depends on climate, soil and root depth. Several methods in FAO's effective-rainfall paper disregard daily rain below about 5-6 mm. Saudi reference evapotranspiration averages about 5 mm/day in January and over 15 mm/day in July.",
-      "limitations": "ADAPTED threshold: 5 mm is taken from FAO-documented methods (mainly rice, outside Saudi Arabia). It is not a scientifically established universal threshold for Saudi farms. Reminder only: no automatic irrigation reduction is recommended.",
+      "reason_ar": "الأمطار المتوقعة",
+      "advice_ar": "أجّل الأعمال التي تتطلب دخول الآليات إلى الحقل حتى تجف التربة بما يكفي.",
+      "evidence": "Peer-reviewed Brazilian workable-day studies treat a day as suitable for field operations with machinery when daily rainfall is below 5 mm, together with soil moisture between 40 and 90% of available water; a UNESP sugarcane study also uses a rainfall-only criterion. Teagasc advises that field traffic is safe from irreversible compaction one or two days after rain, depending on intensity.",
+      "limitations": "Adapted: in the studies, 5 mm is used mainly together with soil moisture (not available here), for machinery work, in humid regions; here it is applied alone as a general field-work level. Arid sandy soils dry faster. The daily total gives no timing. Light rain below 5 mm can still wet produce and is not flagged.",
       "sources": [
         {
-          "title": "FAO Irrigation Water Management, Training Manual 3, Ch. 3: Effective rainfall",
-          "url": "https://www.fao.org/4/s2022e/s2022e03.htm",
+          "title": "Monteiro et al. (2014) Working days for soil management as a function of rainfall and soil moisture in different Brazilian regions, Rev. Ambiente & Água",
+          "url": "https://www.scielo.br/j/ambiagua/a/WHmBBRjbGDsFCpHDTCsvrpq/abstract/?lang=en",
           "type": "primary"
         },
         {
-          "title": "FAO Irrigation Water Management, Training Manual 3: irrigation water need",
-          "url": "https://www.fao.org/3/S2022E/s2022e08.htm",
+          "title": "UNESP repository: Number of workable days for sugarcane in Brazil considering the water balance",
+          "url": "https://educapes.capes.gov.br/handle/11449/299083",
           "type": "primary"
         },
         {
-          "title": "FAO Irrigation and Drainage Paper 25 (Dastane): Effective rainfall in irrigated agriculture",
-          "url": "https://www.fao.org/3/X5560E/x5560e03.htm",
-          "type": "primary"
-        },
-        {
-          "title": "KSU / ASABE (2010): Spatio-temporal variability of evapotranspiration over Saudi Arabia",
-          "url": "https://wrc.ksu.edu.sa/sites/awc.ksu.edu.sa/files/imce_images/spatio-temporal_variability_of_evapotranspiration_0.pdf",
+          "title": "Teagasc: Finding a suitable soil moisture range for safe field operations in grassland",
+          "url": "https://teagasc.ie/news--events/daily/finding-a-suitable-soil-moisture-range-for-safe-field-operations-in-grassland/",
           "type": "primary"
         }
       ]

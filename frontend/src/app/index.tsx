@@ -51,6 +51,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 32,
+    paddingBottom: 60, // lifts everything a little above the middle
   },
 
   logo: {
@@ -61,17 +62,18 @@ const styles = StyleSheet.create({
 
   welcome: {
     fontSize: 28,
-    color: '#009B63',
-    marginBottom: 55,
+    color: '#0A6641', // deep green, like the logo's lettering
+    marginTop: -18, // closer to the logo
+    marginBottom: 73, // keeps the buttons where they were
     textAlign: 'center',
   },
 
   createButton: {
     width: '100%',
     maxWidth: 390,
-    height: 64,
+    height: 58,
     backgroundColor: '#00B85A',
-    borderRadius: 17,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 18,
@@ -79,16 +81,16 @@ const styles = StyleSheet.create({
 
   createButtonText: {
     color: '#FFFFFF',
-    fontSize: 19,
+    fontSize: 18,
   },
 
   loginButton: {
     width: '100%',
     maxWidth: 390,
-    height: 64,
+    height: 58,
     borderWidth: 2,
     borderColor: '#00B85A',
-    borderRadius: 17,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 20,
@@ -96,7 +98,7 @@ const styles = StyleSheet.create({
 
   loginButtonText: {
     color: '#00A65A',
-    fontSize: 19,
+    fontSize: 18,
   },
 
   forgotPassword: {

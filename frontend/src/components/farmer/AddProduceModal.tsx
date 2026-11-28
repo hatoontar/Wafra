@@ -19,6 +19,7 @@ import ErrorModal from './ErrorModal';
 // The crop list (names, categories, order) comes from GET /api/crops.
 const VALIDATION_TITLE = 'بيانات غير صحيحة';
 const VALIDATION_MESSAGE = 'يرجى إدخال اسم المحصول والسعر والكمية بشكل صحيح';
+const READY_MESSAGE = 'السعر والكمية مطلوبان عندما يكون المحصول جاهزًا للبيع';
 const AVAILABILITY_OPTIONS = ['جاهز', 'غير جاهز'];
 // -------------------------------------------------------------------
 
@@ -96,16 +97,25 @@ export default function AddProduceModal({
     return !isNaN(n) && n > 0;
   };
 
+  const isReady = availability === 'جاهز';
+
   const handleAdd = async () => {
     if (submitting) return;
 
-    const priceOk = !price.trim() || isPositiveNumber(price);
-    const quantityOk = !quantity.trim() || isPositiveNumber(quantity);
+    // Price and quantity are required only when the crop is ready for sale.
+    const priceOk = isReady ? isPositiveNumber(price) : !price.trim() || isPositiveNumber(price);
+    const quantityOk = isReady
+      ? isPositiveNumber(quantity)
+      : !quantity.trim() || isPositiveNumber(quantity);
     const category = crops.find((crop) => crop.produce_name === cropName)?.category;
 
     if (!cropName || !category || !priceOk || !quantityOk) {
       setErrorTitle(VALIDATION_TITLE);
-      setErrorMessage(VALIDATION_MESSAGE);
+      setErrorMessage(
+        isReady && (!price.trim() || !quantity.trim())
+          ? READY_MESSAGE
+          : VALIDATION_MESSAGE
+      );
       setErrorVisible(true);
       return;
     }
@@ -237,7 +247,7 @@ export default function AddProduceModal({
             )}
 
             {/* Price */}
-            <Text style={styles.label}>السعر (اختياري)</Text>
+            <Text style={styles.label}>{isReady ? 'السعر *' : 'السعر (اختياري)'}</Text>
             <TextInput
               style={styles.textField}
               placeholder="مثال: 10 ريال / كجم"
@@ -249,7 +259,7 @@ export default function AddProduceModal({
             />
 
             {/* Quantity */}
-            <Text style={styles.label}>الكمية (اختياري)</Text>
+            <Text style={styles.label}>{isReady ? 'الكمية *' : 'الكمية (اختياري)'}</Text>
             <TextInput
               style={styles.textField}
               placeholder="مثال: 500 كجم"

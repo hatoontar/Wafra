@@ -1,10 +1,8 @@
 
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,8 +21,10 @@ import EditFarmModal, {
   FarmValues,
 } from '../../components/farmer/EditFarmModal';
 import EditPersonalModal from '../../components/farmer/EditPersonalModal';
+import Toast, { useToast } from '../../components/Toast';
 import LogoutModal from '../../components/farmer/LogoutModal';
 import { getCachedUser, logout } from '../../services/authApi';
+import FarmerHeader from '../../components/farmer/FarmerHeader';
 
 const initialProfile = {
   name: '',
@@ -37,15 +37,36 @@ const initialProfile = {
   registryNumber: '',
 };
 
+// The user already known from login, so the screen can show real data immediately
+// (the full profile is then loaded from the server and replaces it).
+function profileFromLogin() {
+  const user = getCachedUser();
+  if (!user) return initialProfile;
+  return {
+    name: user.name ?? '',
+    email: user.email ?? '',
+    phone: user.phone ?? '',
+    farmName: user.farmName ?? '',
+    region: user.region ?? '',
+    city: user.city ?? '',
+    address: user.address ?? '',
+    registryNumber: user.registrationNumber ?? '',
+  };
+}
+
 // --------------------------------------------------------------
 
 export default function AccountScreen() {
   const router = useRouter();
 
-  const [profile, setProfile] = useState(initialProfile);
+  const [profile, setProfile] = useState(profileFromLogin);
   const [personalVisible, setPersonalVisible] = useState(false);
   const [farmVisible, setFarmVisible] = useState(false);
   const [logoutVisible, setLogoutVisible] = useState(false);
+  const { toast, show, hide } = useToast();
+
+  const failureText = (error: unknown) =>
+    error instanceof Error ? error.message : 'حاول مرة أخرى';
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -54,7 +75,7 @@ export default function AccountScreen() {
         const email = getCachedUser()?.email ?? null;
 
         if (!email) {
-          Alert.alert('Notice', 'No logged-in account was found');
+          show({ type: 'error', title: 'لم يتم العثور على حساب مسجّل الدخول' });
           return;
         }
 
@@ -73,10 +94,7 @@ export default function AccountScreen() {
           registryNumber: data.agricultural_reg_no,
         });
       } catch (error) {
-        Alert.alert(
-          'Error',
-          error instanceof Error ? error.message : 'Failed to load profile'
-        );
+        show({ type: 'error', title: 'تعذر تحميل بياناتك', subtitle: failureText(error) });
       }
     };
 
@@ -95,12 +113,15 @@ export default function AccountScreen() {
 
     setPersonalVisible(false);
 
-    Alert.alert('Success', 'Phone number updated successfully');
+    show({
+      type: 'success',
+      title: 'تم تحديث رقم الجوال',
+      subtitle: 'تم حفظ التغييرات بنجاح',
+    });
   } catch (error) {
-    Alert.alert(
-      'Error',
-      error instanceof Error ? error.message : 'Failed to update phone number'
-    );
+    // Close the popup first: a message cannot show on top of an open popup.
+    setPersonalVisible(false);
+    show({ type: 'error', title: 'تعذر تحديث رقم الجوال', subtitle: failureText(error) });
   }
 };
 
@@ -119,12 +140,14 @@ const saveFarm = async (values: FarmValues) => {
 
     setFarmVisible(false);
 
-    Alert.alert('Success', 'Farm information updated successfully');
+    show({
+      type: 'success',
+      title: 'تم تحديث معلومات المزرعة',
+      subtitle: 'تم حفظ التغييرات بنجاح',
+    });
   } catch (error) {
-    Alert.alert(
-      'Error',
-      error instanceof Error ? error.message : 'Failed to update farm information'
-    );
+    setFarmVisible(false);
+    show({ type: 'error', title: 'تعذر تحديث معلومات المزرعة', subtitle: failureText(error) });
   }
 };
 
@@ -144,10 +167,8 @@ const saveFarm = async (values: FarmValues) => {
     // Navigate to the login screen
     router.replace('/login');
   } catch (error) {
-    Alert.alert(
-      'Error',
-      'Failed to log out. Please try again.'
-    );
+    setLogoutVisible(false);
+    show({ type: 'error', title: 'تعذر تسجيل الخروج', subtitle: 'حاول مرة أخرى' });
   }
 };
 
@@ -158,10 +179,9 @@ const saveFarm = async (values: FarmValues) => {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
       >
-        <LinearGradient colors={['#22C55E', '#0F4C24']} style={styles.header}>
-          <Text style={styles.headerTitle}>الحساب</Text>
-          <Text style={styles.headerSubtitle}>إدارة ملفك الشخصي</Text>
-        </LinearGradient>
+        <View style={styles.headerWrap}>
+          <FarmerHeader title="الحساب" subtitle="إدارة ملفك الشخصي" />
+        </View>
 
         {/* Farm banner */}
         <View style={styles.farmBanner}>
@@ -220,6 +240,8 @@ const saveFarm = async (values: FarmValues) => {
         </Pressable>
       </ScrollView>
 
+      <Toast toast={toast} onClose={hide} />
+
       <EditPersonalModal
         visible={personalVisible}
         phone={profile.phone}
@@ -273,25 +295,8 @@ const styles = StyleSheet.create({
     paddingBottom: 130, // keeps content clear of the floating tab bar
   },
 
-  header: {
-    paddingTop: 75,
-    paddingHorizontal: 20,
-    paddingBottom: 56,
-    alignItems: 'center',
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-  },
-
-  headerTitle: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginBottom: 4,
-  },
-
-  headerSubtitle: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.85)',
+  headerWrap: {
+    marginBottom: 16,
   },
 
   farmBanner: {
@@ -304,7 +309,6 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 16,
     marginHorizontal: 20,
-    marginTop: -34,
     marginBottom: 16,
     shadowColor: '#000',
     shadowOpacity: 0.08,

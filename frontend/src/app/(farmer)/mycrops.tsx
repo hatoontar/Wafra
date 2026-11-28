@@ -1,21 +1,24 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import {
-  Alert,
+  ActivityIndicator,
   FlatList,
+  Image,
   Pressable,
   StyleSheet,
   Text,
   View
 } from 'react-native';
 import AddProduceModal, { NewProduceInput } from '../../components/farmer/AddProduceModal';
+import Toast, { useToast } from '../../components/Toast';
+import FarmerHeader from '../../components/farmer/FarmerHeader';
 import CropCareModal from '../../components/farmer/CropCareModal';
 import DeleteConfirmModal from '../../components/farmer/DeleteConfirmModal';
 import EditProduceModal, { EditProduceInput } from '../../components/farmer/EditProduceModal';
 
 import { addFarmerProduce, deleteFarmerProduce, getFarmerProduce, updateFarmerProduce, } from '../../services/api';
 import { getCachedUser } from '../../services/authApi';
+import { getCropImage } from '../../utils/cropImages';
 
 type Produce = {
   id: string;
@@ -37,6 +40,12 @@ export default function MyCropsScreen() {
   const [deletingProduce, setDeletingProduce] = useState<Produce | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  // False until the first load has finished, so "no crops yet" is not flashed while loading.
+  const [loaded, setLoaded] = useState(false);
+  const { toast, show, hide } = useToast();
+
+  const failureText = (error: unknown) =>
+    error instanceof Error ? error.message : 'حاول مرة أخرى';
   useEffect(() => {
   const loadProduce = async () => {
     try {
@@ -44,7 +53,7 @@ export default function MyCropsScreen() {
       const email = getCachedUser()?.email ?? null;
 
       if (!email) {
-        Alert.alert('Notice', 'No logged-in account was found');
+        show({ type: 'error', title: 'لم يتم العثور على حساب مسجّل الدخول' });
         return;
       }
 
@@ -64,10 +73,9 @@ export default function MyCropsScreen() {
 
       setProduce(mappedProduce);
     } catch (error) {
-      Alert.alert(
-        'Error',
-        error instanceof Error ? error.message : 'Failed to load crops'
-      );
+      show({ type: 'error', title: 'تعذر تحميل محاصيلك', subtitle: failureText(error) });
+    } finally {
+      setLoaded(true);
     }
   };
 
@@ -90,6 +98,11 @@ const handleConfirmDelete = async () => {
 
     setProduce((prev) => prev.filter((p) => p.id !== deletingProduce.id));
     setDeletingProduce(null);
+    show({
+      type: 'success',
+      title: 'تم حذف المحصول',
+      subtitle: `${deletingProduce.name} - لم يعد ظاهرًا في قائمتك`,
+    });
   } catch (error) {
     // Show the problem inside the popup (an alert on top of a popup can fail on iPhone).
     setDeleteError(error instanceof Error ? error.message : 'تعذر حذف المحصول');
@@ -109,14 +122,14 @@ const handleSubmitEditProduce = async (
     const email = getCachedUser()?.email ?? null;
 
     if (!email) {
-      Alert.alert('Error', 'No logged-in account was found');
+      show({ type: 'error', title: 'لم يتم العثور على حساب مسجّل الدخول' });
       return;
     }
 
     const currentProduce = produce.find((p) => p.id === id);
 
     if (!currentProduce) {
-      Alert.alert('Error', 'Crop not found');
+      show({ type: 'error', title: 'المحصول غير موجود' });
       return;
     }
 
@@ -141,12 +154,15 @@ const handleSubmitEditProduce = async (
 
     setProduce(mappedProduce);
     setEditingProduce(null);
-
+    show({
+      type: 'success',
+      title: 'تم تحديث المحصول',
+      subtitle: `${currentProduce.name} - تم حفظ التغييرات بنجاح`,
+    });
   } catch (error) {
-    Alert.alert(
-      'Error',
-      error instanceof Error ? error.message : 'Failed to update crop'
-    );
+    // Close the popup first: a message cannot show on top of an open popup.
+    setEditingProduce(null);
+    show({ type: 'error', title: 'تعذر تحديث المحصول', subtitle: failureText(error) });
   }
 };
 
@@ -194,6 +210,11 @@ const handleCropCare = (item: Produce) => {
 
       setProduce(mappedProduce);
       setIsAddModalVisible(false);
+      show({
+        type: 'success',
+        title: 'تمت إضافة المحصول',
+        subtitle: `${data.cropName} - ظهر في قائمة محاصيلك`,
+      });
       return undefined;
     } catch (error) {
       return error instanceof Error ? error.message : 'تعذر إضافة المحصول';
@@ -209,19 +230,31 @@ const handleCropCare = (item: Produce) => {
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
-        ListHeaderComponent={
-          <LinearGradient colors={['#22C55E', '#0F4C24']} style={styles.header}>
-            <View style={styles.headerRow}>
-              <Pressable style={styles.addButton} onPress={handleAdd}>
-                <Ionicons name="add" size={26} color="#FFFFFF" />
-              </Pressable>
-
-              <View style={styles.headerTextBlock}>
-                <Text style={styles.headerTitle}>محاصيلي</Text>
-                <Text style={styles.headerSubtitle}>إدارة محاصيلك الزراعية</Text>
+        ListEmptyComponent={
+          loaded ? (
+            <View style={styles.emptyState}>
+              <View style={styles.emptyIcon}>
+                <Ionicons name="leaf-outline" size={44} color="#00A65A" />
               </View>
+              <Text style={styles.emptyTitle}>لا توجد محاصيل بعد</Text>
+              <Text style={styles.emptySubtitle}>
+                أضف أول محصول لك ليظهر هنا ويصل إلى المشترين
+              </Text>
+              <Pressable style={styles.emptyButton} onPress={handleAdd}>
+                <Ionicons name="add" size={20} color="#FFFFFF" />
+                <Text style={styles.emptyButtonText}>إضافة محصول</Text>
+              </Pressable>
             </View>
-          </LinearGradient>
+          ) : (
+            <View style={styles.emptyState}>
+              <ActivityIndicator color="#00B85A" />
+            </View>
+          )
+        }
+        ListHeaderComponent={
+          <View style={styles.headerWrap}>
+            <FarmerHeader title="محاصيلي" subtitle="إدارة محاصيلك الزراعية" />
+          </View>
         }
         renderItem={({ item }) => (
           <View style={styles.card}>
@@ -234,7 +267,15 @@ const handleCropCare = (item: Produce) => {
 
             <View style={styles.cardContentRow}>
               <View style={[styles.imagePlaceholder, { backgroundColor: item.iconBg }]}>
-                <Ionicons name="nutrition-outline" size={40} color={item.iconColor} />
+                {getCropImage(item.name) ? (
+                  <Image
+                    source={getCropImage(item.name)!}
+                    style={styles.cropPhoto}
+                    resizeMode="contain"
+                  />
+                ) : (
+                  <Ionicons name="nutrition-outline" size={40} color={item.iconColor} />
+                )}
               </View>
 
               <View style={styles.textColumn}>
@@ -277,6 +318,15 @@ const handleCropCare = (item: Produce) => {
         )}
       />
 
+      {/* Floating add button, above the tab bar (the empty state has its own button). */}
+      {produce.length > 0 && (
+        <Pressable style={styles.fab} onPress={handleAdd} accessibilityLabel="إضافة محصول">
+          <Ionicons name="add" size={30} color="#FFFFFF" />
+        </Pressable>
+      )}
+
+      <Toast toast={toast} onClose={hide} />
+
       <AddProduceModal
         visible={isAddModalVisible}
         onClose={() => setIsAddModalVisible(false)}
@@ -306,53 +356,82 @@ const handleCropCare = (item: Produce) => {
 }
 
 const styles = StyleSheet.create({
+  emptyState: {
+    alignItems: 'center',
+    paddingTop: 70,
+    paddingHorizontal: 40,
+  },
+
+  emptyIcon: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: '#E8FBF0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 18,
+  },
+
+  emptyTitle: {
+    fontSize: 19,
+    fontWeight: '600',
+    color: '#1F2937',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+
+  emptySubtitle: {
+    fontSize: 14,
+    lineHeight: 22,
+    color: '#64748B',
+    textAlign: 'center',
+    marginBottom: 22,
+  },
+
+  emptyButton: {
+    height: 46,
+    paddingHorizontal: 22,
+    borderRadius: 16,
+    backgroundColor: '#00B85A',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+
+  emptyButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+
   container: {
     flex: 1,
     backgroundColor: '#F4F7F5',
   },
 
   listContent: {
-    paddingBottom: 30,
+    paddingBottom: 190,
   },
 
-  header: {
-    paddingTop: 60,
-    paddingHorizontal: 20,
-    paddingBottom: 30,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+  headerWrap: {
     marginBottom: 16,
   },
 
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-
-  addButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+  fab: {
+    position: 'absolute',
+    left: 20,
+    bottom: 116,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#00B85A',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-
-  headerTextBlock: {
-    alignItems: 'flex-end',
-  },
-
-  headerTitle: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginBottom: 4,
-  },
-
-  headerSubtitle: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.85)',
+    shadowColor: '#000000',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
 
   card: {
@@ -390,6 +469,11 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  cropPhoto: {
+    width: 78,
+    height: 78,
   },
 
   textColumn: {

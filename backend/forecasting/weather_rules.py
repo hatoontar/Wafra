@@ -1,8 +1,8 @@
-"""Weather recommendations: general (not crop-specific) advice for today's weather.
+"""Field-work suitability: whether today's weather suits general field work.
 
-The rules are stored in weather_rules.json, next to this file. This module only
-reads them and checks them against one day's weather values. It never fetches
-weather and never touches the database.
+The rules and messages are stored in weather_rules.json, next to this file. This
+module only reads them and checks them against one day's weather values. It never
+fetches weather and never touches the database.
 """
 import json
 import logging
@@ -16,7 +16,7 @@ from .weather import DAILY_VARIABLES_TO_FIELDS
 logger = logging.getLogger(__name__)
 
 RULES_PATH = Path(__file__).with_name("weather_rules.json")
-SUPPORTED_RULES_VERSION = 1
+SUPPORTED_RULES_VERSION = 2
 
 # A rule may only test the stored Weather measurement fields.
 RULE_FIELDS = frozenset(DAILY_VARIABLES_TO_FIELDS.values())
@@ -29,9 +29,16 @@ OPERATORS = {
 }
 
 REQUIRED_RULE_KEYS = (
-    "id", "category", "priority", "conditions",
-    "message_ar", "evidence", "limitations", "sources",
+    "id", "priority", "conditions",
+    "reason_ar", "advice_ar", "evidence", "limitations", "sources",
 )
+
+# Texts in the "messages" object, and the placeholder the opening must contain.
+MESSAGE_KEYS = ("suitable_ar", "unknown_ar", "not_suitable_opening_ar")
+REASONS_PLACEHOLDER = "{reasons}"
+
+# The three statuses; each needs an Arabic label in "status_labels_ar".
+STATUSES = ("suitable", "not_suitable", "unknown")
 
 
 class RulesError(ValueError):
@@ -77,7 +84,7 @@ def _validate_rule(rule):
     rule_id = rule["id"]
     if not _is_text(rule_id):
         raise RulesError(f"invalid rule id: {rule_id!r}")
-    for key in ("category", "message_ar", "evidence", "limitations"):
+    for key in ("reason_ar", "advice_ar", "evidence", "limitations"):
         if not _is_text(rule[key]):
             raise RulesError(f"rule {rule_id!r}: {key} must be non-empty text")
     priority = rule["priority"]
@@ -98,18 +105,43 @@ def _validate_rule(rule):
 
     return {
         "id": rule_id,
-        "category": rule["category"],
         "priority": priority,
         "conditions": tuple(_validate_condition(rule_id, c) for c in conditions),
-        "message": rule["message_ar"],
+        "reason": rule["reason_ar"],
+        "advice": rule["advice_ar"],
     }
+
+
+def _validate_messages(data):
+    messages = data.get("messages")
+    if not isinstance(messages, dict):
+        raise RulesError("messages must be an object")
+    for key in MESSAGE_KEYS:
+        if not _is_text(messages.get(key)):
+            raise RulesError(f"messages.{key} must be non-empty text")
+    if messages["not_suitable_opening_ar"].count(REASONS_PLACEHOLDER) != 1:
+        raise RulesError(
+            f"messages.not_suitable_opening_ar must contain {REASONS_PLACEHOLDER} exactly once"
+        )
+    return {key: messages[key] for key in MESSAGE_KEYS}
+
+
+def _validate_labels(data):
+    labels = data.get("status_labels_ar")
+    if not isinstance(labels, dict):
+        raise RulesError("status_labels_ar must be an object")
+    for status in STATUSES:
+        if not _is_text(labels.get(status)):
+            raise RulesError(f"status_labels_ar.{status} must be non-empty text")
+    return {status: labels[status] for status in STATUSES}
 
 
 def validate_rules(data):
     """Check the decoded JSON and return the rules ready for use.
 
-    Returns {"max_recommendations": int, "rules": [rule, ...]} with the rules
-    sorted by priority. Raises RulesError on any problem; nothing partial is kept.
+    Returns {"messages": {...}, "labels": {...}, "rules": [rule, ...], "fields": frozenset}
+    with the rules sorted by priority. "fields" holds every field the rules test.
+    Raises RulesError on any problem; nothing partial is kept.
     """
     if not isinstance(data, dict):
         raise RulesError("the rules file must contain a JSON object")
@@ -118,10 +150,8 @@ def validate_rules(data):
             or version != SUPPORTED_RULES_VERSION):
         raise RulesError(f"unsupported rules version: {version!r}")
 
-    max_recommendations = data.get("max_recommendations")
-    if (isinstance(max_recommendations, bool) or not isinstance(max_recommendations, int)
-            or max_recommendations < 1):
-        raise RulesError("max_recommendations must be a positive integer")
+    messages = _validate_messages(data)
+    labels = _validate_labels(data)
 
     raw_rules = data.get("rules")
     if not isinstance(raw_rules, list) or not raw_rules:
@@ -137,7 +167,10 @@ def validate_rules(data):
         raise RulesError("rule priorities must be unique")
 
     rules.sort(key=lambda rule: rule["priority"])
-    return {"max_recommendations": max_recommendations, "rules": rules}
+    fields = frozenset(
+        field for rule in rules for (field, _op, _value) in rule["conditions"]
+    )
+    return {"messages": messages, "labels": labels, "rules": rules, "fields": fields}
 
 
 def load_rules(path=RULES_PATH):
@@ -151,25 +184,43 @@ def load_rules(path=RULES_PATH):
 
 
 def evaluate(weather, rules):
-    """Return the recommendations whose conditions all hold for this day's weather.
+    """Return the field-work suitability for this day's weather.
 
     weather: dict of Weather field values (result["weather"]).
-    A rule is skipped if any field it tests is missing or not a finite number.
-    At most rules["max_recommendations"] are returned, in priority order.
-    Each item: {"id", "category", "message"}.
+    Returns {"status", "label", "reasons", "message"} where status is:
+      - "not_suitable" if at least one rule matches (reasons = matched rule ids,
+        in priority order);
+      - "unknown" if no rule matches but a field the rules test is missing or not
+        a finite number (missing data never counts as suitable);
+      - "suitable" otherwise.
     """
     if not isinstance(weather, dict):
-        return []
+        weather = {}
 
-    recommendations = []
-    for rule in rules["rules"]:
-        if len(recommendations) >= rules["max_recommendations"]:
-            break
-        if all(_condition_holds(weather, condition) for condition in rule["conditions"]):
-            recommendations.append(
-                {"id": rule["id"], "category": rule["category"], "message": rule["message"]}
-            )
-    return recommendations
+    matched = [
+        rule for rule in rules["rules"]
+        if all(_condition_holds(weather, condition) for condition in rule["conditions"])
+    ]
+    messages = rules["messages"]
+
+    if matched:
+        status = "not_suitable"
+        reasons_text = " و".join(rule["reason"] for rule in matched)
+        opening = messages["not_suitable_opening_ar"].replace(REASONS_PLACEHOLDER, reasons_text)
+        message = " ".join([opening] + [rule["advice"] for rule in matched])
+    elif any(not _is_number(weather.get(field)) for field in rules["fields"]):
+        status = "unknown"
+        message = messages["unknown_ar"]
+    else:
+        status = "suitable"
+        message = messages["suitable_ar"]
+
+    return {
+        "status": status,
+        "label": rules["labels"][status],
+        "reasons": [rule["id"] for rule in matched],
+        "message": message,
+    }
 
 
 def _condition_holds(weather, condition):
@@ -197,15 +248,15 @@ def _get_rules():
         return _cached_rules
 
 
-def get_recommendations(weather):
-    """Recommendations for one day's weather. Never raises.
+def get_field_work(weather):
+    """Field-work suitability for one day's weather. Never raises.
 
-    If the rules file cannot be loaded, the error is logged and [] is returned,
+    If the rules file cannot be loaded, the error is logged and None is returned,
     so the weather itself is never affected.
     """
     try:
         rules = _get_rules()
     except RulesError as error:
         logger.error("Weather rules could not be loaded: %s", error)
-        return []
+        return None
     return evaluate(weather, rules)

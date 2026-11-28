@@ -6,4 +6,7 @@ from . import farmer_views
 urlpatterns = [
     path('profile', farmer_views.farmer_profile, name='farmer-profile'),
     path('produce', farmer_views.farmer_produce, name='farmer-produce'),
+    path('stats', farmer_views.farmer_stats, name='farmer-stats'),
+    path('requests', farmer_views.farmer_requests, name='farmer-requests'),
+    path('notifications', farmer_views.farmer_notifications, name='farmer-notifications'),
 ]
