@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -11,7 +10,10 @@ import {
     Text,
     View,
 } from 'react-native';
-import DeleteAccountModal from '../components/farmer/DeleteAccountModal';
+import { BackButton } from '../components/back-button';
+import { ConfirmDialog } from '../components/confirm-dialog';
+import { GradientHeader } from '../components/gradient-header';
+import { WafraColors, WafraRadius, WafraSpacing } from '../constants/wafra-colors';
 import {
   deleteFarmerAccount,
   getFarmerProfile,
@@ -98,22 +100,20 @@ export default function SettingsScreen() {
       contentContainerStyle={styles.listContent}
       showsVerticalScrollIndicator={false}
     >
-      <LinearGradient colors={['#22C55E', '#0F4C24']} style={styles.header}>
-        <Pressable
-          style={styles.titleRow}
-          onPress={() => router.back()}
-          hitSlop={10}
-        >
-          <Text style={styles.headerTitle}>الإعدادات</Text>
-          <Ionicons name="arrow-forward" size={22} color="#FFFFFF" />
-        </Pressable>
-        <Text style={styles.headerSubtitle}>إدارة طلبات المشترين</Text>
-      </LinearGradient>
+      {/* Same header as the buyer's Settings screen (back arrow next to the title) */}
+      <View style={styles.headerWrap}>
+        <GradientHeader
+          title="الإعدادات"
+          subtitle="إدارة حسابك"
+          backAction={<BackButton onPress={() => router.back()} />}
+        />
+      </View>
 
-      {/* Privacy */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>الخصوصية</Text>
+      {/* Privacy: heading above a card, like the account management section */}
+      <View style={styles.privacySection}>
+        <Text style={styles.sectionTitle}>الخصوصية</Text>
 
+        <View style={styles.card}>
         <View style={styles.infoBox}>
           <Text style={styles.infoHeading}>تحكم في ظهور معلوماتك للمشترين</Text>
 
@@ -152,32 +152,32 @@ export default function SettingsScreen() {
             </Text>
           </View>
         </View>
+        </View>
       </View>
 
-      {/* Account management */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>إدارة الحساب</Text>
+      {/* Account management: same as the buyer's Settings screen */}
+      <View style={styles.accountSection}>
+        <Text style={styles.sectionTitle}>إدارة الحساب</Text>
 
-        <View style={styles.divider} />
-
-        <Pressable style={styles.deleteRow} onPress={() => setDeleteVisible(true)}>
-          <Ionicons name="chevron-back" size={18} color="#F87171" />
-
-          <View style={styles.deleteLabelGroup}>
-            <Text style={styles.deleteText}>حذف الحساب</Text>
-            <View style={styles.deleteIcon}>
-              <Ionicons name="trash-outline" size={22} color="#DC2626" />
-            </View>
+        <Pressable style={styles.deleteCard} onPress={() => setDeleteVisible(true)}>
+          <View style={styles.deleteIconWrap}>
+            <Ionicons name="trash-outline" size={16} color={WafraColors.danger} />
           </View>
+          <Text style={styles.deleteLabel}>حذف الحساب</Text>
         </Pressable>
       </View>
     </ScrollView>
 
-    <DeleteAccountModal
-        visible={deleteVisible}
-        onClose={() => setDeleteVisible(false)}
-        onConfirm={handleConfirmDelete}
-      />
+    <ConfirmDialog
+      visible={deleteVisible}
+      icon="trash-outline"
+      title="حذف الحساب"
+      message="هل أنت متأكد أنك تريد حذف حسابك؟"
+      warningNote="لا يمكن التراجع عن هذا الإجراء"
+      confirmLabel="حذف الحساب"
+      onConfirm={handleConfirmDelete}
+      onCancel={() => setDeleteVisible(false)}
+    />
     </>
   );
 }
@@ -192,95 +192,64 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
 
-  header: {
-    paddingTop: 50,
-    paddingHorizontal: 24,
-    paddingBottom: 30,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+  headerWrap: {
     marginBottom: 20,
   },
 
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 14,
-    marginBottom: 6,
-  },
-
-  headerTitle: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-
-  headerSubtitle: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.85)',
-    textAlign: 'right',
+  // Privacy: the numbers are the same as the buyer's cards and the account section below.
+  privacySection: {
+    marginHorizontal: WafraSpacing.lg,
+    gap: WafraSpacing.md,
+    marginBottom: WafraSpacing.lg,
   },
 
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    padding: 18,
-    marginHorizontal: 8,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#EDF1EF',
+    backgroundColor: WafraColors.card,
+    borderRadius: WafraRadius.large,
+    padding: WafraSpacing.lg,
+    gap: WafraSpacing.md,
     shadowColor: '#000',
     shadowOpacity: 0.05,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
     elevation: 2,
   },
 
-  cardTitle: {
-    fontSize: 19,
-    fontWeight: '500',
-    color: '#111827',
-    textAlign: 'right',
-    marginBottom: 16,
-  },
-
   infoBox: {
-    backgroundColor: '#F0FBF4',
-    borderWidth: 1,
-    borderColor: '#D5F1DF',
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 16,
+    backgroundColor: WafraColors.primaryLight,
+    borderRadius: WafraRadius.medium,
+    padding: WafraSpacing.md,
   },
 
   infoHeading: {
-    fontSize: 16,
-    color: '#1F2937',
+    fontSize: 14,
+    fontWeight: '700',
+    color: WafraColors.text,
     textAlign: 'right',
-    marginBottom: 10,
+    marginBottom: WafraSpacing.sm,
   },
 
   infoBullet: {
-    fontSize: 13,
-    color: '#475569',
+    fontSize: 12,
+    color: WafraColors.textSecondary,
     textAlign: 'right',
-    lineHeight: 24,
-    marginBottom: 6,
+    lineHeight: 22,
+    marginBottom: WafraSpacing.xs,
   },
 
   infoBold: {
     fontWeight: '700',
-    color: '#1F2937',
+    color: WafraColors.text,
   },
 
   toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: WafraSpacing.md,
     borderWidth: 1,
-    borderColor: '#EDF1EF',
-    borderRadius: 18,
-    padding: 16,
+    borderColor: WafraColors.border,
+    borderRadius: WafraRadius.medium,
+    padding: WafraSpacing.md,
   },
 
   toggleTextBlock: {
@@ -288,50 +257,60 @@ const styles = StyleSheet.create({
   },
 
   toggleTitle: {
-    fontSize: 17,
-    fontWeight: '500',
-    color: '#111827',
+    fontSize: 14,
+    fontWeight: '600',
+    color: WafraColors.text,
     textAlign: 'right',
-    marginBottom: 6,
+    marginBottom: WafraSpacing.xs,
   },
 
   toggleDescription: {
-    fontSize: 13,
-    color: '#64748B',
+    fontSize: 12,
+    color: WafraColors.textSecondary,
     textAlign: 'right',
-    lineHeight: 22,
+    lineHeight: 20,
   },
 
-  divider: {
-    height: 1,
-    backgroundColor: '#F1F3F5',
-    marginBottom: 14,
+  // Account management: the numbers are the same as the buyer's Settings screen.
+  accountSection: {
+    marginHorizontal: WafraSpacing.lg,
+    gap: WafraSpacing.md,
   },
-
-  deleteRow: {
-    flexDirection: 'row',
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: WafraColors.text,
+    textAlign: 'right',
+    marginTop: WafraSpacing.xs,
+  },
+  deleteCard: {
+    flexDirection: 'row-reverse',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
+    gap: WafraSpacing.sm,
+    backgroundColor: WafraColors.card,
+    borderRadius: WafraRadius.large,
+    paddingVertical: WafraSpacing.md,
+    paddingHorizontal: WafraSpacing.lg,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
   },
-
-  deleteLabelGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-
-  deleteText: {
-    fontSize: 17,
-    fontWeight: '500',
-    color: '#DC2626',
-  },
-
-  deleteIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#FDE8E8',
+  deleteIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: WafraColors.dangerLight,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  deleteLabel: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: WafraColors.danger,
+    textAlign: 'right',
   },
 });

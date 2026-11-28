@@ -3,9 +3,9 @@
  * and Admin screens all look like one product. Taken from the SRS designs.
  */
 export const WafraColors = {
-  primary: '#4CAF50',
-  primaryDark: '#2E7D32',
-  primaryLight: '#E8F5E9',
+  primary: '#00B85A',
+  primaryDark: '#16A34A',
+  primaryLight: '#E8FBF0',
 
   background: '#F6F8F6',
   card: '#FFFFFF',
@@ -21,8 +21,8 @@ export const WafraColors = {
   warningLight: '#FFF4E5',
 } as const;
 
-// A green color that goes from light (top) to dark (bottom), used for the header and buttons.
-export const WafraGradient = [WafraColors.primary, WafraColors.primaryDark] as const;
+// Same green gradient as the farmer header (light at the top, dark at the bottom).
+export const WafraGradient = ['#22C55E', '#0F4C24'] as const;
 
 export const WafraRadius = {
   small: 8,

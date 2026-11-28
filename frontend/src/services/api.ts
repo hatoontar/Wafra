@@ -157,6 +157,7 @@ export type ApiRequest = {
   quantity: number;
   total_price: number;
   status: 'Pending' | 'Accepted' | 'Rejected';
+  has_agreement: boolean;
 };
 
 export async function getFarmerRequests() {
@@ -168,6 +169,15 @@ export async function decideFarmerRequest(requestId: string, status: 'Accepted' 
     method: 'PATCH',
     body: { request_id: requestId, status },
   });
+}
+
+// The farmer creates the agreement (التعهد) for an accepted request. The buyer is told, and
+// "عرض التعهد" on the buyer's side starts working, only after this.
+export async function createFarmerAgreement(requestId: string) {
+  return apiRequest<{ message: string; request_id: string; created: boolean; date: string }>(
+    '/farmer/agreements',
+    { method: 'POST', body: { request_id: requestId } }
+  );
 }
 
 // ---- home numbers: /api/farmer/stats ----

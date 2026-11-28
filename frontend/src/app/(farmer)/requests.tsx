@@ -11,7 +11,6 @@ import {
   View,
 } from 'react-native';
 import { decideFarmerRequest, getFarmerRequests, type ApiRequest } from '../../services/api';
-import { hasAgreement } from '../../services/mockAgreements';
 import FarmerHeader from '../../components/farmer/FarmerHeader';
 
 type RequestStatus = 'pending' | 'accepted' | 'rejected';
@@ -25,6 +24,7 @@ type OrderRequest = {
   phone: string;
   email: string;
   status: RequestStatus;
+  hasAgreement: boolean;
 };
 
 const STATUS_FROM_API: Record<ApiRequest['status'], RequestStatus> = {
@@ -43,6 +43,7 @@ function fromApi(item: ApiRequest): OrderRequest {
     phone: item.buyer_phone,
     email: item.buyer_email,
     status: STATUS_FROM_API[item.status] ?? 'pending',
+    hasAgreement: item.has_agreement === true,
   };
 }
 
@@ -273,7 +274,7 @@ export default function RequestsScreen() {
 
           {item.status === 'accepted' && (
             <View style={styles.bottomRow}>
-              {hasAgreement(item.id) ? (
+              {item.hasAgreement ? (
                 <Pressable
                   style={styles.viewAgreementButton}
                   onPress={() => handleViewAgreement(item.id)}
