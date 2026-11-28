@@ -4,8 +4,6 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
-
 const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   index: 'home',
   farms: 'storefront-outline',
@@ -20,11 +18,10 @@ const LABELS: Record<string, string> = {
   account: 'الحساب',
 };
 
-const INACTIVE_OPACITY = 0.7;
-
 /**
- * Green bottom tab bar for the buyer screens. Active tab is fully bright,
- * others are dimmed. Tabs are reversed so "Home" lands on the right,
+ * Green bottom tab bar for the buyer screens, styled exactly like the farmer's
+ * (FarmerTabBar): dark-to-light green bar, the active tab in a white capsule,
+ * the others dimmed. Tabs are reversed so "Home" lands on the right,
  * since the app reads right-to-left.
  *
  * `state.routes` only ever has the 4 real tabs, so no filtering is needed.
@@ -35,8 +32,12 @@ export function BuyerTabBar({ state, emitter, navigateToTab }: BottomTabBarProps
   const routes = [...state.routes].reverse();
 
   return (
-    <View style={[styles.wrapper, { paddingBottom: insets.bottom || WafraSpacing.md }]}>
-      <LinearGradient colors={WafraGradient} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.bar}>
+    <View style={[styles.wrapper, { bottom: insets.bottom > 0 ? insets.bottom - 10 : 16 }]}>
+      <LinearGradient
+        colors={['#0B2B1D', '#15682F', '#3FA86B']}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={styles.bar}>
         {routes.map((route) => {
           const index = state.routes.findIndex((r) => r.key === route.key);
           const focused = state.index === index;
@@ -58,9 +59,32 @@ export function BuyerTabBar({ state, emitter, navigateToTab }: BottomTabBarProps
             <Pressable
               key={route.key}
               onPress={onPress}
-              style={[styles.tab, !focused && styles.tabInactive]}>
-              <Ionicons name={icon} size={22} color={WafraColors.textOnPrimary} />
-              <Text style={styles.label}>{label}</Text>
+              style={[styles.tab, focused && styles.tabActive]}>
+              {focused ? (
+                <View style={styles.activeCapsule}>
+                  <Ionicons name={icon} size={22} color="#0B2B1D" />
+                  <Text
+                    style={styles.activeLabel}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    allowFontScaling={false}>
+                    {label}
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.inactiveTab}>
+                  <Ionicons name={icon} size={22} color="#FFFFFF" style={styles.inactiveIcon} />
+                  <Text
+                    style={styles.inactiveLabel}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    allowFontScaling={false}>
+                    {label}
+                  </Text>
+                </View>
+              )}
             </Pressable>
           );
         })}
@@ -72,35 +96,60 @@ export function BuyerTabBar({ state, emitter, navigateToTab }: BottomTabBarProps
 const styles = StyleSheet.create({
   wrapper: {
     position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: WafraSpacing.lg,
-    paddingTop: WafraSpacing.sm,
+    left: 16,
+    right: 16,
   },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
-    borderRadius: WafraRadius.pill,
-    paddingVertical: WafraSpacing.sm,
+    justifyContent: 'space-between',
+    height: 78,
+    borderRadius: 40,
+    paddingHorizontal: 10,
     shadowColor: '#000',
-    shadowOpacity: 0.15,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
     shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
+    elevation: 10,
   },
   tab: {
-    flexDirection: 'column',
+    flex: 1,
+    minWidth: 0,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabActive: {
+    flex: 1.3,
+  },
+  activeCapsule: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 2,
   },
-  tabInactive: {
-    opacity: INACTIVE_OPACITY,
+  activeLabel: {
+    color: '#0B2B1D',
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 2,
   },
-  label: {
-    color: WafraColors.textOnPrimary,
-    fontWeight: '600',
+  inactiveTab: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  inactiveIcon: {
+    opacity: 0.65,
+  },
+  inactiveLabel: {
+    color: '#FFFFFF',
     fontSize: 11,
+    fontWeight: '500',
+    opacity: 0.65,
+    marginTop: 2,
   },
 });

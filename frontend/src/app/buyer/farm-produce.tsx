@@ -65,7 +65,12 @@ export default function FarmProduceScreen() {
             <Text style={styles.emptyText}>لا توجد منتجات متاحة حاليًا لهذه المزرعة.</Text>
           ) : (
             produce.map((item) => (
-              <ProductCard key={item.id} produce={item} onOrderNow={handleOrderNow} />
+              <ProductCard
+                key={item.id}
+                produce={item}
+                onOrderNow={handleOrderNow}
+                priceLabel="السعر:"
+              />
             ))
           )}
         </View>

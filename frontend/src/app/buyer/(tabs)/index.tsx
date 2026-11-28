@@ -14,8 +14,6 @@ import { fetchProduceList } from '@/services/buyer-api';
 
 // Extra space at the bottom so the last product card is not hidden behind the tab bar.
 const TAB_BAR_CLEARANCE = 110;
-// How much the search bar overlaps (sits on top of) the green header below it.
-const SEARCH_BAR_OVERLAP = 32;
 
 export default function BuyerHomeScreen() {
   const router = useRouter();
@@ -65,10 +63,9 @@ export default function BuyerHomeScreen() {
               onPress={() => router.push('/buyer/notifications')}
             />
           }
-          extraBottomPadding={SEARCH_BAR_OVERLAP}
         />
 
-        <View style={[styles.section, { marginTop: -SEARCH_BAR_OVERLAP }]}>
+        <View style={[styles.section, styles.searchSection]}>
           <SearchBar value={query} onChangeText={setQuery} placeholder="ابحث عن منتجات..." />
         </View>
 
@@ -110,6 +107,9 @@ const styles = StyleSheet.create({
   },
   section: {
     paddingHorizontal: WafraSpacing.lg,
+  },
+  searchSection: {
+    marginTop: WafraSpacing.lg,
   },
   chipsSection: {
     marginTop: WafraSpacing.xl,

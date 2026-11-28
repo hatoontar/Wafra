@@ -6,7 +6,10 @@ import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constan
 import type { BuyerOrderRequest, BuyerOrderStatus } from '@/data/buyer-mock-data';
 
 // Width of the avatar + gap, so the rows below line up with the name text.
-const AVATAR_INSET = 38 + WafraSpacing.sm;
+const AVATAR_INSET = 38 + WafraSpacing.md;
+// Pending cards use a bigger avatar, so their rows line up with the name a bit further in.
+const PENDING_AVATAR = 56;
+const PENDING_INSET = PENDING_AVATAR + WafraSpacing.md;
 
 // Colors and text for each order status.
 const STATUS_STYLE: Record<BuyerOrderStatus, { label: string; bg: string; text: string }> = {
@@ -27,24 +30,29 @@ type OrderRequestCardProps = {
 export function OrderRequestCard({ order, onViewAgreement, onRate }: OrderRequestCardProps) {
   const statusStyle = STATUS_STYLE[order.status];
   const isPast = order.status !== 'pending';
+  const rated = order.myRating !== undefined;
 
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
-        <Text style={styles.timeText}>{order.relativeTime}</Text>
+        <Text style={[styles.timeText, !isPast && styles.timeTextPending]}>{order.relativeTime}</Text>
 
         <View style={styles.farmGroup}>
           <View style={styles.titleBlock}>
-            <Text style={styles.farmName}>{order.farmName}</Text>
+            <Text style={[styles.farmName, !isPast && styles.farmNamePending]}>{order.farmName}</Text>
             <Text style={styles.produceName}>{order.produceName}</Text>
           </View>
-          <View style={styles.avatar}>
-            <MaterialCommunityIcons name="sprout" size={20} color={WafraColors.primaryDark} />
+          <View style={[styles.avatar, !isPast && styles.avatarPending]}>
+            <MaterialCommunityIcons
+              name="sprout"
+              size={isPast ? 20 : 26}
+              color={WafraColors.primaryDark}
+            />
           </View>
         </View>
       </View>
 
-      <View style={styles.detailsRow}>
+      <View style={[styles.detailsRow, !isPast && styles.detailsRowPending]}>
         <View style={styles.detailBlock}>
           <Text style={styles.detailLabel}>الكمية</Text>
           <Text style={styles.quantityValue}>
@@ -53,14 +61,16 @@ export function OrderRequestCard({ order, onViewAgreement, onRate }: OrderReques
         </View>
         <View style={styles.detailBlock}>
           <Text style={styles.detailLabel}>السعر</Text>
-          <Text style={styles.priceValue}>{order.totalPrice} ريال</Text>
+          <Text style={styles.priceValue}>
+            {order.totalPrice} <Text style={styles.priceUnit}>ريال</Text>
+          </Text>
         </View>
       </View>
 
       {!isPast ? (
         // Pending orders only show the status badge — nothing else to do yet.
-        <View style={styles.statusBadgeWrapper}>
-          <StatusBadge style={statusStyle} />
+        <View style={[styles.statusBadgeWrapper, { paddingRight: PENDING_INSET }]}>
+          <StatusBadge style={statusStyle} large />
         </View>
       ) : (
         <>
@@ -78,7 +88,8 @@ export function OrderRequestCard({ order, onViewAgreement, onRate }: OrderReques
           </View>
 
           <View style={styles.actionsRow}>
-            {order.status === 'accepted' ? (
+            {order.status === 'accepted' && order.agreementDate ? (
+              // An agreement is optional: the button only shows once the farmer has created one.
               <Pressable style={styles.agreementButton} onPress={() => onViewAgreement?.(order)}>
                 <Text style={styles.agreementButtonText}>عرض التعهد</Text>
                 <Ionicons name="document-text-outline" size={15} color={WafraColors.text} />
@@ -96,8 +107,8 @@ export function OrderRequestCard({ order, onViewAgreement, onRate }: OrderReques
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.rateButton}>
-                <Text style={styles.rateButtonText}>قيم تجربتك</Text>
-                <Ionicons name="star-outline" size={16} color={WafraColors.textOnPrimary} />
+                <Text style={styles.rateButtonText}>{rated ? 'تعديل تقييمك' : 'قيم تجربتك'}</Text>
+                <Ionicons name={rated ? 'star' : 'star-outline'} size={16} color={WafraColors.textOnPrimary} />
               </LinearGradient>
             </Pressable>
           ) : null}
@@ -108,11 +119,19 @@ export function OrderRequestCard({ order, onViewAgreement, onRate }: OrderReques
 }
 
 /** The small pill showing "قيد المراجعة" / "تم القبول" / "مرفوض". */
-function StatusBadge({ style }: { style: { label: string; bg: string; text: string } }) {
+function StatusBadge({
+  style,
+  large = false,
+}: {
+  style: { label: string; bg: string; text: string };
+  large?: boolean;
+}) {
   return (
-    <View style={[styles.statusBadge, { backgroundColor: style.bg }]}>
+    <View style={[styles.statusBadge, large && styles.statusBadgeLarge, { backgroundColor: style.bg }]}>
       <View style={[styles.statusDot, { backgroundColor: style.text }]} />
-      <Text style={[styles.statusText, { color: style.text }]}>{style.label}</Text>
+      <Text style={[styles.statusText, large && styles.statusTextLarge, { color: style.text }]}>
+        {style.label}
+      </Text>
     </View>
   );
 }
@@ -121,8 +140,8 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: WafraColors.card,
     borderRadius: WafraRadius.large,
-    padding: WafraSpacing.lg,
-    gap: WafraSpacing.md,
+    padding: WafraSpacing.xl,
+    gap: WafraSpacing.lg,
     shadowColor: '#000',
     shadowOpacity: 0.05,
     shadowRadius: 10,
@@ -141,21 +160,46 @@ const styles = StyleSheet.create({
   farmGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: WafraSpacing.sm,
+    gap: WafraSpacing.md,
   },
   titleBlock: {
     alignItems: 'flex-end',
-    gap: 2,
+    gap: 4,
   },
   farmName: {
     fontSize: 15,
     fontWeight: '700',
     color: WafraColors.text,
   },
+  // Lighter than the farm name, like the design.
   produceName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: WafraColors.text,
+    fontSize: 17,
+    fontWeight: '500',
+    color: '#475569',
+  },
+  // ---- pending cards: bigger avatar, bolder farm name, lighter crop name, larger status pill ----
+  timeTextPending: {
+    fontSize: 12,
+  },
+  farmNamePending: {
+    fontSize: 17,
+    color: '#111827',
+  },
+  avatarPending: {
+    width: PENDING_AVATAR,
+    height: PENDING_AVATAR,
+    borderRadius: PENDING_AVATAR / 2,
+  },
+  // Pending cards have a bigger avatar, so their rows start a bit further in.
+  detailsRowPending: {
+    paddingRight: PENDING_INSET,
+  },
+  statusBadgeLarge: {
+    paddingHorizontal: WafraSpacing.xl,
+    paddingVertical: 10,
+  },
+  statusTextLarge: {
+    fontSize: 14,
   },
   avatar: {
     width: 38,
@@ -165,30 +209,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // paddingRight = AVATAR_INSET lines this up with the name text above.
+  // Quantity and price sit right under the names (paddingRight = AVATAR_INSET lines them up).
   detailsRow: {
     flexDirection: 'row-reverse',
     alignSelf: 'flex-end',
+    justifyContent: 'flex-start',
     paddingRight: AVATAR_INSET,
-    gap: WafraSpacing.lg,
+    gap: WafraSpacing.xl,
   },
   detailBlock: {
     alignItems: 'flex-end',
-    gap: 2,
+    gap: 4,
   },
   detailLabel: {
-    fontSize: 11,
+    fontSize: 13,
     color: WafraColors.textSecondary,
   },
   quantityValue: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
     color: WafraColors.text,
   },
   priceValue: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
     color: WafraColors.primary,
+  },
+  priceUnit: {
+    fontWeight: '500',
   },
   divider: {
     height: 1,
@@ -198,7 +246,7 @@ const styles = StyleSheet.create({
   contactBlock: {
     alignItems: 'flex-end',
     paddingRight: AVATAR_INSET,
-    gap: 4,
+    gap: 6,
   },
   contactRow: {
     flexDirection: 'row-reverse',
@@ -236,14 +284,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: WafraColors.text,
   },
+  // row-reverse puts the dot on the right of the text, for every status.
   statusBadge: {
-    flexDirection: 'row',
+    flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
     borderRadius: WafraRadius.pill,
     paddingHorizontal: WafraSpacing.lg,
-    paddingVertical: 6,
+    paddingVertical: 8,
   },
   statusDot: {
     width: 6,

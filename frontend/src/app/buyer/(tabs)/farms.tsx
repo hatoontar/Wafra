@@ -7,9 +7,9 @@ import { FarmProfileCard } from '@/components/buyer/farm-profile-card';
 import { GradientHeader } from '@/components/gradient-header';
 import { NotificationBell } from '@/components/notification-bell';
 import { WafraColors, WafraSpacing } from '@/constants/wafra-colors';
-import { FARM_REGIONS, type FarmProfile } from '@/data/buyer-mock-data';
+import { FARM_REGIONS, type FarmProfile, type FarmRegion } from '@/data/buyer-mock-data';
 import { useUnreadNotificationsCount } from '@/hooks/use-unread-notifications-count';
-import { fetchFarmsByRegion } from '@/services/buyer-api';
+import { fetchBuyerProfile, fetchFarmsByRegion } from '@/services/buyer-api';
 
 // Extra space at the bottom so the last farm card is not hidden behind the tab bar.
 const TAB_BAR_CLEARANCE = 110;
@@ -23,23 +23,49 @@ function formatFarmCount(count: number) {
   return `${count} مزرعة`;
 }
 
+// "منطقة الرياض" and "الرياض" are the same region, so compare them without the prefix.
+function sameRegion(a: string, b: string) {
+  const strip = (value: string) => value.replace(/^(المنطقة|منطقة)\s+/, '').trim();
+  return strip(a) === strip(b);
+}
+
+/** Puts the buyer's own region first; the other regions keep their order. */
+function buyerRegionFirst(regions: FarmRegion[], buyerRegion: string | undefined) {
+  const mine = buyerRegion ? regions.find((region) => sameRegion(region.label, buyerRegion)) : undefined;
+  return mine ? [mine, ...regions.filter((region) => region.id !== mine.id)] : regions;
+}
+
 // Browse all farms by region — different from Produce Sellers, which
 // only shows farms for ONE product.
 export default function FarmsScreen() {
   const router = useRouter();
-  const [selectedRegionId, setSelectedRegionId] = useState(FARM_REGIONS[0].id);
+  // The region pills. The buyer's own region comes first and is selected when the screen opens.
+  const [regions, setRegions] = useState<FarmRegion[]>(FARM_REGIONS);
+  const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
   const [farms, setFarms] = useState<FarmProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const unreadNotifications = useUnreadNotificationsCount();
 
   useEffect(() => {
+    // Find the buyer's region first. If it can't be loaded, keep the normal order.
+    fetchBuyerProfile()
+      .then((profile) => buyerRegionFirst(FARM_REGIONS, profile.region))
+      .catch(() => FARM_REGIONS)
+      .then((ordered) => {
+        setRegions(ordered);
+        setSelectedRegionId(ordered[0].id);
+      });
+  }, []);
+
+  useEffect(() => {
+    if (selectedRegionId === null) return;
     setLoading(true);
     fetchFarmsByRegion(selectedRegionId)
       .then(setFarms)
       .finally(() => setLoading(false));
   }, [selectedRegionId]);
 
-  const selectedRegion = FARM_REGIONS.find((region) => region.id === selectedRegionId);
+  const selectedRegion = regions.find((region) => region.id === selectedRegionId);
 
   const handleShowProduce = (farm: FarmProfile) => {
     router.push({
@@ -64,15 +90,15 @@ export default function FarmsScreen() {
 
         <View style={styles.chipsSection}>
           <CategoryChips
-            categories={FARM_REGIONS}
-            selectedId={selectedRegionId}
+            categories={regions}
+            selectedId={selectedRegionId ?? ''}
             onSelect={setSelectedRegionId}
           />
         </View>
 
         <View style={[styles.section, styles.sectionHeaderRow]}>
           <Text style={styles.countText}>{formatFarmCount(farms.length)}</Text>
-          <Text style={styles.sectionTitle}>مزارعو {selectedRegion?.label}</Text>
+          <Text style={styles.sectionTitle}>مزارعو {selectedRegion?.label ?? ''}</Text>
         </View>
 
         <View style={[styles.section, styles.list]}>

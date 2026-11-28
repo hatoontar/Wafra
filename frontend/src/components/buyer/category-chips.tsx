@@ -46,6 +46,10 @@ export function CategoryChips({ categories, selectedId, onSelect }: CategoryChip
 const styles = StyleSheet.create({
   content: {
     flexDirection: 'row-reverse',
+    // At least as wide as the screen, so when all the pills fit they start at the
+    // right edge instead of sitting on the left. When there are more pills than fit,
+    // the row scrolls and the scrollToEnd above shows the first pill on the right.
+    flexGrow: 1,
     gap: WafraSpacing.sm,
     paddingHorizontal: WafraSpacing.lg,
   },

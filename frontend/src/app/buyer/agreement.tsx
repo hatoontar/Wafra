@@ -12,7 +12,6 @@ import { GradientHeader } from '@/components/gradient-header';
 import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
 import type { BuyerOrderRequest } from '@/data/buyer-mock-data';
 import {
-  createSalesAgreement,
   fetchAgreementTemplate,
   fetchBuyerProfile,
   fetchOrderRequestById,
@@ -58,10 +57,6 @@ export default function AgreementScreen() {
         setBuyerOrgName(buyerProfile.companyName);
         if (fetchedTemplate) {
           setTerms(toAgreementTerms(fetchedTemplate));
-        }
-        // Creates the SalesAgreement row the first time the pledge is opened.
-        if (fetchedOrder) {
-          void createSalesAgreement(orderId);
         }
       })
       .finally(() => setLoading(false));

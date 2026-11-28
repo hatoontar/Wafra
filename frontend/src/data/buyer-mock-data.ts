@@ -288,6 +288,8 @@ export type BuyerOrderRequest = {
   email: string;
   /** Only set once a farmer accepts the order — that's when a pledge exists. */
   agreementDate?: string;
+  /** The buyer's current 1-5 star rating of this farm; undefined until they rate it. */
+  myRating?: number;
 };
 
 /** Mock profile for the Account tab — used only if the real fetch fails. */

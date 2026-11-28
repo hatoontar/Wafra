@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { OrderRequestCard } from '@/components/buyer/order-request-card';
@@ -28,11 +28,15 @@ export default function RequestsScreen() {
   const [ratingSuccessVisible, setRatingSuccessVisible] = useState(false);
   const unreadNotifications = useUnreadNotificationsCount();
 
-  useEffect(() => {
-    fetchBuyerOrderRequests()
-      .then(setOrders)
-      .finally(() => setLoading(false));
-  }, []);
+  // Reload every time this tab comes into view, so a request sent a moment ago shows up
+  // (the tab stays alive in the background, so loading once is not enough).
+  useFocusEffect(
+    useCallback(() => {
+      fetchBuyerOrderRequests()
+        .then(setOrders)
+        .finally(() => setLoading(false));
+    }, [])
+  );
 
   const visibleOrders = useMemo(() => {
     return orders.filter((order) =>
@@ -46,7 +50,15 @@ export default function RequestsScreen() {
 
   const handleSubmitRating = async (score: number) => {
     if (!ratingOrder) return;
-    await submitFarmRating({ farmName: ratingOrder.farmName, score });
+    await submitFarmRating({
+      farmName: ratingOrder.farmName,
+      farmerEmail: ratingOrder.email,
+      score,
+    });
+    // The server keeps one rating per farm (farmer), so every order from this farm shows the new stars.
+    setOrders((current) =>
+      current.map((o) => (o.email === ratingOrder.email ? { ...o, myRating: score } : o)),
+    );
     setRatingOrder(null);
     setRatingSuccessVisible(true);
   };
@@ -62,7 +74,10 @@ export default function RequestsScreen() {
               count={unreadNotifications}
               onPress={() => router.push('/buyer/notifications')}
             />
-          }>
+          }
+        />
+
+        <View style={styles.tabsCard}>
           <View style={styles.segmentedControl}>
             <Pressable
               style={[styles.segment, activeTab === 'pending' && styles.segmentActive]}
@@ -80,7 +95,7 @@ export default function RequestsScreen() {
               </Text>
             </Pressable>
           </View>
-        </GradientHeader>
+        </View>
 
         <View style={[styles.section, styles.list]}>
           {loading ? (
@@ -101,6 +116,7 @@ export default function RequestsScreen() {
       </ScrollView>
 
       <RateFarmModal
+        initialScore={ratingOrder?.myRating ?? 0}
         visible={ratingOrder !== null}
         onClose={() => setRatingOrder(null)}
         onSubmit={handleSubmitRating}
@@ -136,31 +152,40 @@ const styles = StyleSheet.create({
     color: WafraColors.textSecondary,
     marginTop: WafraSpacing.xl,
   },
-  // The two-option switcher inside the green header. The container is a
-  // darker, semi-transparent pill sitting on top of the gradient.
+  // The two-option switcher, in a white card below the header (same look as the farmer's
+  // Requests tabs: white card, green active pill).
+  tabsCard: {
+    marginHorizontal: WafraSpacing.lg,
+    marginTop: WafraSpacing.lg,
+    backgroundColor: WafraColors.card,
+    borderRadius: 18,
+    padding: 5,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
   segmentedControl: {
     flexDirection: 'row-reverse',
-    marginTop: WafraSpacing.lg,
-    backgroundColor: 'rgba(0, 0, 0, 0.15)',
-    borderRadius: WafraRadius.pill,
-    padding: 4,
   },
   segment: {
     flex: 1,
+    height: 44,
     alignItems: 'center',
-    paddingVertical: WafraSpacing.sm,
-    borderRadius: WafraRadius.pill,
+    justifyContent: 'center',
+    borderRadius: 14,
   },
   segmentActive: {
-    backgroundColor: WafraColors.card,
+    backgroundColor: WafraColors.primary,
   },
   segmentText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: WafraColors.textOnPrimary,
+    fontSize: 14,
+    fontWeight: '500',
+    color: WafraColors.textSecondary,
   },
   segmentTextActive: {
-    color: WafraColors.primaryDark,
-    fontWeight: '700',
+    color: WafraColors.textOnPrimary,
+    fontWeight: '600',
   },
 });

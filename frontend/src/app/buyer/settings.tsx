@@ -10,7 +10,7 @@ import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors
 import { logout } from '@/services/authApi';
 import { deleteBuyerAccount } from '@/services/buyer-api';
 
-// Just one section for now: account management.
+
 export default function SettingsScreen() {
   const router = useRouter();
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
@@ -26,7 +26,7 @@ export default function SettingsScreen() {
     <View style={styles.screen}>
       <GradientHeader
         title="الإعدادات"
-        subtitle="إدارة طلبات المشترين"
+        subtitle="إدارة حسابك"
         backAction={<BackButton onPress={() => router.back()} />}
       />
 

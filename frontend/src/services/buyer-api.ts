@@ -206,27 +206,33 @@ export async function fetchProduceForFarm(farmId: string): Promise<ProduceListin
 /** Sends a rating for a farm, after the buyer taps "إرسال التقييم" (Figure 88). */
 export async function submitFarmRating(input: {
   farmName: string;
+  farmerEmail: string;
   score: number;
 }): Promise<{ success: boolean }> {
   const { email, headers } = await requireBuyerSession();
+  let response: Response;
   try {
-    const response = await fetch(`${API_BASE_URL}/ratings/`, {
+    response = await fetch(`${API_BASE_URL}/ratings/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify({
         farm_name: input.farmName,
+        farmer_email: input.farmerEmail,
         score: input.score,
         buyer_email: email,
       }),
     });
-    await throwIfAuthError(response);
-    if (!response.ok) throw new Error(`Failed to submit rating: ${response.status}`);
-    return response.json();
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
+  } catch {
+    // The server can't be reached at all: demo mode, as before.
     console.log('[mock] submitting rating:', input);
     return mockNetworkDelay({ success: true });
   }
+  await throwIfAuthError(response);
+  if (!response.ok) {
+    // The server answered with an error: say so, don't pretend the rating was saved.
+    throw new ApiError('RATING_FAILED', response.status, 'تعذر إرسال التقييم، حاول مرة أخرى');
+  }
+  return response.json();
 }
 
 /** The shape `/orders/` and `/orders/<id>/` return for one order. */
@@ -242,6 +248,7 @@ type OrderDto = {
   phone: string;
   email: string;
   agreement_date: string | null;
+  my_rating?: number | null;
 };
 
 function toBuyerOrderRequest(dto: OrderDto): BuyerOrderRequest {
@@ -256,7 +263,9 @@ function toBuyerOrderRequest(dto: OrderDto): BuyerOrderRequest {
     status: dto.status as BuyerOrderRequest['status'],
     phone: dto.phone,
     email: dto.email,
-    agreementDate: dto.agreement_date ?? undefined,
+    // "2026-11-28T10:00:00+00:00" -> "2026/11/28", same style as the mock data.
+    myRating: dto.my_rating ?? undefined,
+    agreementDate: dto.agreement_date ? dto.agreement_date.slice(0, 10).replace(/-/g, '/') : undefined,
   };
 }
 
@@ -322,20 +331,24 @@ export async function updateBuyerProfile(
   input: UpdateBuyerProfileInput,
 ): Promise<{ success: boolean }> {
   const { email, headers } = await requireBuyerSession();
+  let response: Response;
   try {
-    const response = await fetch(`${API_BASE_URL}/buyers/me/`, {
+    response = await fetch(`${API_BASE_URL}/buyers/me/`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify({ ...input, buyer_email: email }),
     });
-    await throwIfAuthError(response);
-    if (!response.ok) throw new Error(`Failed to update buyer profile: ${response.status}`);
-    return response.json();
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
+  } catch {
+    // The server can't be reached at all: demo mode, as before.
     console.log('[mock] updating buyer profile:', input);
     return mockNetworkDelay({ success: true });
   }
+  await throwIfAuthError(response);
+  if (!response.ok) {
+    // The server answered with an error: say so, don't pretend it was saved.
+    throw new ApiError('UPDATE_FAILED', response.status, 'تعذر حفظ التغييرات، حاول مرة أخرى');
+  }
+  return response.json();
 }
 
 /** Deletes the buyer's account, from the "حذف الحساب" confirmation (Figure 76). */
@@ -388,29 +401,6 @@ export async function createOrderRequest(
   } catch (err) {
     if (err instanceof ApiError) throw err;
     console.log('[mock] creating order request:', input);
-    return mockNetworkDelay({ success: true });
-  }
-}
-
-/**
- * Creates the SalesAgreement for an order. Called automatically when the
- * buyer opens the pledge screen — the backend uses get_or_create, so
- * opening it again doesn't create a duplicate.
- */
-export async function createSalesAgreement(orderId: string): Promise<{ success: boolean }> {
-  const { headers } = await requireBuyerSession();
-  try {
-    const response = await fetch(`${API_BASE_URL}/agreements/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...headers },
-      body: JSON.stringify({ request_id: orderId }),
-    });
-    await throwIfAuthError(response);
-    if (!response.ok) throw new Error(`Failed to create agreement: ${response.status}`);
-    return response.json();
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
-    console.log('[mock] creating sales agreement for order:', orderId);
     return mockNetworkDelay({ success: true });
   }
 }

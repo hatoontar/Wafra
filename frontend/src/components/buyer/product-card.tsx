@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image as CropImage, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
+import { getCropImage } from '@/utils/cropImages';
 
 export type ProduceListing = {
   id: string;
@@ -11,16 +12,26 @@ export type ProduceListing = {
   category: string;
   averagePrice: number;
   unit: string;
-  /** Link to the product's photo. Later this will come from the backend instead. */
+  /** Stock photo link, only used when the crop has no photo of its own (see utils/cropImages.ts). */
   image: string;
 };
 
 type ProductCardProps = {
   produce: ProduceListing;
   onOrderNow: (produce: ProduceListing) => void;
+  /** The text before the price. The Home list shows the average price (as in the Figma design);
+   *  a single farm's own price should pass 'السعر:' instead. */
+  priceLabel?: string;
 };
 
-export function ProductCard({ produce, onOrderNow }: ProductCardProps) {
+export function ProductCard({
+  produce,
+  onOrderNow,
+  priceLabel = 'متوسط السعر:',
+}: ProductCardProps) {
+  // The same crop photos the farmer sees; crops without one keep the stock photo.
+  const cropImage = getCropImage(produce.name);
+
   return (
     <View style={styles.card}>
       <Pressable onPress={() => onOrderNow(produce)}>
@@ -37,16 +48,23 @@ export function ProductCard({ produce, onOrderNow }: ProductCardProps) {
       <View style={styles.details}>
         <Text style={styles.name}>{produce.name}</Text>
         <Text style={styles.price}>
-          {produce.averagePrice} ريال/{produce.unit}
+          {priceLabel} {produce.averagePrice} ريال / {produce.unit}
         </Text>
       </View>
 
-      <Image
-        source={{ uri: produce.image }}
-        style={styles.image}
-        contentFit="cover"
-        transition={150}
-      />
+      {/* Rounded square, same as the farmer's crop cards */}
+      <View style={styles.imageBox}>
+        {cropImage ? (
+          <CropImage source={cropImage} style={styles.cropPhoto} resizeMode="contain" />
+        ) : (
+          <Image
+            source={{ uri: produce.image }}
+            style={styles.stockPhoto}
+            contentFit="cover"
+            transition={150}
+          />
+        )}
+      </View>
     </View>
   );
 }
@@ -98,10 +116,22 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 13,
   },
-  image: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+  // Same sizes as the image box on the farmer's My Crops cards.
+  imageBox: {
+    width: 90,
+    height: 90,
+    borderRadius: 16,
     backgroundColor: WafraColors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  cropPhoto: {
+    width: 78,
+    height: 78,
+  },
+  stockPhoto: {
+    width: 90,
+    height: 90,
   },
 });
