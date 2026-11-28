@@ -1197,18 +1197,41 @@ def rolling_origin_evaluation(monthly, category, selected_model, clipping_rows):
 
 def rolling_horizon_metrics(rolling_df):
     """
-    Official horizon-specific RMSEs from rolling-origin expanding-window
-    backtesting. Use these RMSE_tons values for the professor's interval method.
+    Horizon-specific evaluation metrics from rolling-origin
+    expanding-window backtesting.
+
+    RMSE_tons is used for the prediction interval calculation.
+    MAPE and Accuracy are reported for each prediction horizon.
     """
-    rows=[]
+    rows = []
+
     if rolling_df.empty:
         return pd.DataFrame(rows)
-    valid=rolling_df.dropna(subset=["error"])
+
+    valid = rolling_df.dropna(subset=["error"])
+
     for (category, model, horizon), group in valid.groupby(
             ["category", "model", "horizon_months"], sort=False):
-        rmse=float(np.sqrt(np.mean(np.square(group["error"].to_numpy(dtype=float)))))
-        rows.append({"category":category,"model":model,"horizon_months":int(horizon),
-                     "n_observations":len(group),"RMSE_tons":rmse})
+
+        rmse = float(np.sqrt(np.mean(
+            np.square(group["error"].to_numpy(dtype=float))
+        )))
+
+        metrics = calculate_metrics(
+            group["actual"],
+            group["predicted"]
+        )
+
+        rows.append({
+            "category": category,
+            "model": model,
+            "horizon_months": int(horizon),
+            "n_observations": len(group),
+            "RMSE_tons": rmse,
+            "MAPE": metrics["MAPE"],
+            "Accuracy": metrics["Accuracy"]
+        })
+
     return pd.DataFrame(rows)
 
 
