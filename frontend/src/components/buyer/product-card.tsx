@@ -11,8 +11,11 @@ export type ProduceListing = {
   category: string;
   averagePrice: number;
   unit: string;
-  /** Link to the product's photo. Later this will come from the backend instead. */
-  image: string;
+  /**
+   * The product's photo: a remote URL, a bundled local asset (the number
+   * `require('...')` returns), or '' for the neutral placeholder.
+   */
+  image: string | number;
 };
 
 type ProductCardProps = {
@@ -42,7 +45,7 @@ export function ProductCard({ produce, onOrderNow }: ProductCardProps) {
       </View>
 
       <Image
-        source={{ uri: produce.image }}
+        source={typeof produce.image === 'number' ? produce.image : { uri: produce.image }}
         style={styles.image}
         contentFit="cover"
         transition={150}
