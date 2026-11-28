@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -189,6 +190,16 @@ def produce_list(request):
     return JsonResponse([_serialize_produce(item) for item in items], safe=False)
 
 
+def _region_variants(region):
+    """Every way a farmer's region can be stored for the region the app asks about. The
+    official list (GET /api/weather/locations) writes "منطقة الرياض" / "المنطقة الشرقية", but
+    the Farms tab asks for the bare name ("الرياض"), and older rows may hold the bare name.
+    So the Farms tab finds farmers whichever way their region was saved."""
+    region = region.strip()
+    bare = re.sub(r'^(المنطقة|منطقة)\s+', '', region)
+    return {region, bare, f'منطقة {bare}', f'المنطقة {bare}'}
+
+
 def farms_list(request):
     """GET /api/farms/ — one endpoint, two filters:
 
@@ -200,7 +211,9 @@ def farms_list(request):
     produce_name = request.GET.get('produce_name')
 
     try:
-        farmers = list(Farmer.objects.filter(region=region) if region else Farmer.objects.all())
+        farmers = list(
+            Farmer.objects.filter(region__in=_region_variants(region)) if region else Farmer.objects.all()
+        )
     except DatabaseError:
         return JsonResponse({'detail': 'Farmer table not available.'}, status=503)
 
@@ -229,12 +242,17 @@ def farms_list(request):
             })
         return JsonResponse(results, safe=False)
 
+    # One query for every farm's crops, not one query per farm.
+    produce_by_email = {}
+    try:
+        for p in Produce.objects.filter(farmer_email__in=[f.email for f in farmers]):
+            produce_by_email.setdefault(p.farmer_email, []).append(p)
+    except DatabaseError:
+        produce_by_email = {}
+
     results = []
     for farmer in farmers:
-        try:
-            produce_for_farmer = list(Produce.objects.filter(farmer_email=farmer.email))
-        except DatabaseError:
-            produce_for_farmer = []
+        produce_for_farmer = produce_by_email.get(farmer.email, [])
         specialties = sorted({CATEGORY_LABELS.get(p.category, p.category) for p in produce_for_farmer})
         results.append({
             'farm_id': farmer.email,
@@ -262,33 +280,67 @@ def farm_produce(request, farmer_email):
     return JsonResponse([_serialize_produce(item) for item in items], safe=False)
 
 
-def _serialize_order(order):
-    try:
-        farmer = Farmer.objects.filter(email=order.farmer_email).first()
-    except DatabaseError:
-        farmer = None
-    try:
-        produce = Produce.objects.filter(produce_id=order.produce_id).first()
-    except DatabaseError:
-        produce = None
-    try:
-        agreement = SalesAgreement.objects.filter(request_id=order.request_id).first()
-    except DatabaseError:
-        agreement = None
+def _serialize_orders(orders):
+    """Order cards for the buyer. The farmers, crops and agreements of all the orders are
+    loaded together (3 queries in total), not 3 queries per order: every query is a trip to
+    the remote database, so a list of 20 orders used to mean about 60 trips."""
+    if not orders:
+        return []
 
-    return {
-        'id': order.request_id,
-        'farm_name': farmer.farm_name if farmer else order.farmer_email,
-        'produce_name': produce.produce_name if produce else order.produce_id,
-        'quantity': order.quantity,
-        'unit': DEFAULT_UNIT,
-        'total_price': float(order.total_price),
-        'relative_time': _relative_time_ar(order.date_created),
-        'status': order.status.lower(),
-        'phone': farmer.phone_num if farmer else '',
-        'email': farmer.email if farmer else order.farmer_email,
-        'agreement_date': agreement.date.isoformat() if agreement else None,
-    }
+    try:
+        farmers = {}
+        for farmer in Farmer.objects.filter(email__in={o.farmer_email for o in orders}):
+            farmers.setdefault(farmer.email, farmer)
+    except DatabaseError:
+        farmers = {}
+    try:
+        crops = {}
+        for produce in Produce.objects.filter(produce_id__in={o.produce_id for o in orders}):
+            crops.setdefault(produce.produce_id, produce)
+    except DatabaseError:
+        crops = {}
+    try:
+        agreements = {}
+        for agreement in SalesAgreement.objects.filter(request_id__in=[o.request_id for o in orders]):
+            agreements.setdefault(agreement.request_id, agreement)
+    except DatabaseError:
+        agreements = {}
+
+    try:
+        my_ratings = {}
+        for rating in Rating.objects.filter(
+            buyer_email=orders[0].buyer_email,
+            farmer_email__in={o.farmer_email for o in orders},
+        ):
+            my_ratings.setdefault(rating.farmer_email, int(rating.score))
+    except DatabaseError:
+        my_ratings = {}
+
+    cards = []
+    for order in orders:
+        farmer = farmers.get(order.farmer_email)
+        produce = crops.get(order.produce_id)
+        agreement = agreements.get(order.request_id)
+        cards.append({
+            'id': order.request_id,
+            'farm_name': farmer.farm_name if farmer else order.farmer_email,
+            'produce_name': produce.produce_name if produce else order.produce_id,
+            'quantity': order.quantity,
+            'unit': DEFAULT_UNIT,
+            'total_price': float(order.total_price),
+            'relative_time': _relative_time_ar(order.date_created),
+            'status': order.status.lower(),
+            'phone': farmer.phone_num if farmer else '',
+            'email': farmer.email if farmer else order.farmer_email,
+            'agreement_date': agreement.date.isoformat() if agreement else None,
+            # This buyer's current star rating of the farm (None until they rate it).
+            'my_rating': my_ratings.get(order.farmer_email),
+        })
+    return cards
+
+
+def _serialize_order(order):
+    return _serialize_orders([order])[0]
 
 
 @csrf_exempt
@@ -362,7 +414,7 @@ def orders_collection(request):
     except DatabaseError:
         return JsonResponse({'detail': 'OrderRequest table not available.'}, status=503)
 
-    return JsonResponse([_serialize_order(order) for order in orders], safe=False)
+    return JsonResponse(_serialize_orders(orders), safe=False)
 
 
 def order_detail(request, request_id):
@@ -388,11 +440,9 @@ def order_detail(request, request_id):
 
 @csrf_exempt
 def agreements_create(request):
-    """POST /api/agreements/ — records a real SalesAgreement for an order.
-
-    Called automatically whenever the buyer opens the pledge screen, so it
-    uses get_or_create keyed on request_id — opening the same pledge more
-    than once must not create a second agreement row for the same order.
+    """POST /api/agreements/ — checks that the farmer has created the agreement for this
+    buyer's order. It no longer creates one: the farmer does that with
+    POST /api/farmer/agreements, so an agreement exists only once the farmer made it.
     """
     if request.method != 'POST':
         return JsonResponse({'detail': 'Method not allowed.'}, status=405)
@@ -422,27 +472,16 @@ def agreements_create(request):
             {'detail': "Cannot create an agreement for another buyer's order."}, status=403
         )
 
+    # The farmer creates the agreement (POST /api/farmer/agreements), not the buyer. Opening
+    # "عرض التعهد" only checks that it exists.
     try:
-        template = AgreementTemplate.objects.order_by('-agreement_template_id').first()
-    except DatabaseError:
-        template = None
-
-    try:
-        agreement, created = SalesAgreement.objects.get_or_create(
-            request_id=order.request_id,
-            defaults={
-                'buyer_email': order.buyer_email,
-                'farmer_email': order.farmer_email,
-                'agreement_template_id': template.agreement_template_id if template else '',
-            },
-        )
+        agreement = SalesAgreement.objects.filter(request_id=order.request_id).first()
     except DatabaseError:
         return JsonResponse({'detail': 'SalesAgreement table not available.'}, status=503)
+    if agreement is None:
+        return JsonResponse({'detail': 'The farmer has not created this agreement yet.'}, status=404)
 
-    return JsonResponse(
-        {'success': True, 'date': agreement.date.isoformat(), 'created': created},
-        status=201 if created else 200,
-    )
+    return JsonResponse({'success': True, 'date': agreement.date.isoformat(), 'created': False})
 
 
 @csrf_exempt
@@ -461,23 +500,44 @@ def ratings_create(request):
         return JsonResponse({'detail': 'Invalid JSON body.'}, status=400)
 
     farm_name = payload.get('farm_name')
+    farmer_email = payload.get('farmer_email')
     score = payload.get('score')
 
     mismatch = _forbidden_if_other_buyer(buyer_email, payload.get('buyer_email'))
     if mismatch:
         return mismatch
 
-    if not farm_name or score is None:
+    if not (farmer_email or farm_name) or score is None:
         return JsonResponse({'detail': 'Missing required fields.'}, status=400)
 
     try:
-        farmer = Farmer.objects.filter(farm_name=farm_name).first()
+        score = int(score)
+    except (TypeError, ValueError):
+        return JsonResponse({'detail': 'score must be a whole number from 1 to 5.'}, status=400)
+    if not 1 <= score <= 5:
+        return JsonResponse({'detail': 'score must be a whole number from 1 to 5.'}, status=400)
+
+    # The farmer's email is the exact key; the farm name is only a fallback (names could repeat).
+    try:
+        if farmer_email:
+            farmer = Farmer.objects.filter(email=farmer_email).first()
+        else:
+            farmer = Farmer.objects.filter(farm_name=farm_name).first()
     except DatabaseError:
         return JsonResponse({'detail': 'Farmer table not available.'}, status=503)
     if farmer is None:
-        return JsonResponse({'detail': f'No farm found named "{farm_name}".'}, status=404)
+        return JsonResponse({'detail': 'No such farm.'}, status=404)
 
+    # One rating per buyer per farm: rating again replaces the old score.
     try:
+        existing = list(Rating.objects.filter(buyer_email=buyer_email, farmer_email=farmer.email))
+        if existing:
+            existing[0].score = score
+            existing[0].save(update_fields=['score'])
+            # Older duplicates (from before this rule) would still count in the average.
+            for duplicate in existing[1:]:
+                duplicate.delete()
+            return JsonResponse({'success': True, 'score': score}, status=200)
         Rating.objects.create(
             rating_id=_new_id(),
             score=score,
@@ -487,7 +547,7 @@ def ratings_create(request):
     except DatabaseError:
         return JsonResponse({'detail': 'Rating table not available.'}, status=503)
 
-    return JsonResponse({'success': True}, status=201)
+    return JsonResponse({'success': True, 'score': score}, status=201)
 
 
 def _serialize_buyer(buyer):
@@ -553,7 +613,7 @@ def buyer_detail(request):
     return JsonResponse(_serialize_buyer(buyer))
 
 
-NOTIFICATION_DAYS = 30   # how far back the list goes
+NOTIFICATION_DAYS = 7    # how far back the list goes
 NOTIFICATION_LIMIT = 50  # most orders turned into notifications at once
 
 
@@ -573,6 +633,18 @@ def _order_notifications(order, farm_name, produce_name, agreement):
         'rejected': ('تم رفض طلبك', f'اعتذر {farm_name} عن طلبك ({detail}).'),
     }
     cards = []
+    # Newest first: the agreement is created after the order is accepted, so its card goes
+    # above the "accepted" card.
+    if agreement is not None:
+        cards.append({
+            'id': f'{order.request_id}:agreement-created',
+            'type': 'agreement-created',
+            'title': 'تم إنشاء التعهد',
+            'description': f'أنشأ {farm_name} تعهد طلبك ({detail}).',
+            'relativeTime': '',
+            'day': _day_bucket_ar(agreement.date),
+            'read': False,
+        })
     if status in texts:
         title, description = texts[status]
         cards.append({
@@ -582,16 +654,6 @@ def _order_notifications(order, farm_name, produce_name, agreement):
             'description': description,
             'relativeTime': '',
             'day': day,
-            'read': False,
-        })
-    if agreement is not None:
-        cards.append({
-            'id': f'{order.request_id}:agreement-created',
-            'type': 'agreement-created',
-            'title': 'تم إنشاء التعهد',
-            'description': f'تم إنشاء تعهد طلبك ({detail}) مع {farm_name}.',
-            'relativeTime': '',
-            'day': _day_bucket_ar(agreement.date),
             'read': False,
         })
     return cards
