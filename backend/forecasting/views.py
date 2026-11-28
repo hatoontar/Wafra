@@ -44,6 +44,8 @@ CATEGORY_LABELS = {
     'Herbs': 'ورقيات',
     'Dates': 'تمور',
     'Legumes': 'بقوليات',
+    'Leafy Greens': 'ورقيات',
+    'Grains and Legumes': 'الحبوب والبقوليات',
 }
 
 # The platform's official approved crop list, grouped by the same 5

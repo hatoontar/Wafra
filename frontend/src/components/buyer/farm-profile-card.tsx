@@ -132,21 +132,28 @@ const styles = StyleSheet.create({
     color: WafraColors.text,
   },
   tagsRow: {
-    flexDirection: 'row',
+    // row-reverse so the first specialty reads on the right, like the
+    // rest of this card's RTL rows (ratingBlock, locationRow, contactRow).
+    flexDirection: 'row-reverse',
     flexWrap: 'wrap',
     alignSelf: 'flex-start',
-    gap: WafraSpacing.xs,
+    gap: WafraSpacing.sm,
   },
   tag: {
     backgroundColor: WafraColors.primaryLight,
     borderRadius: WafraRadius.pill,
     paddingHorizontal: WafraSpacing.sm,
-    paddingVertical: 4,
+    paddingVertical: 5,
+    // Bounds a long label (e.g. "الحبوب والبقوليات") so it wraps inside its
+    // own pill instead of stretching past the name/location block on the right.
+    maxWidth: 150,
+    flexShrink: 1,
   },
   tagText: {
     fontSize: 11,
     fontWeight: '600',
     color: WafraColors.primaryDark,
+    textAlign: 'right',
   },
   // Right group: the sprout icon sits right next to the name/owner/location block.
   rightGroup: {
