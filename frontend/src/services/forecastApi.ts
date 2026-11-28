@@ -66,3 +66,35 @@ export async function getCategoryForecast(category: ForecastCategory, months: nu
     `/forecasting/categories?category=${encodeURIComponent(category)}&months=${months}`
   );
 }
+
+// ---- harvest recommendation: GET /api/forecasting/harvest-recommendation?category=... ----
+// The best month to sell one category, taken from the highest expected demand in the next
+// three months. It does NOT depend on the chosen forecast period, and it is NOT a crop
+// readiness date. The server returns 404 (code RECOMMENDATION_NOT_AVAILABLE) when a category
+// has none (for example Feed). Show the Arabic texts exactly as the server sends them.
+
+export type PerformanceBand = 'Excellent' | 'Good' | 'Acceptable' | 'Poor';
+
+export type HarvestRecommendationResponse = {
+  category: ForecastCategory;
+  recommendation_id: string;
+  selling_window: {
+    month: string; // "YYYY-MM", the recommended selling month
+    start: string; // "YYYY-MM-DD"
+    end: string; // "YYYY-MM-DD"
+  };
+  expected_demand_index: number; // 1 = the historical monthly average, 0.76 = 24% below it
+  confidence_score: number; // 0 to 1
+  performance_band: PerformanceBand;
+  performance_band_ar: string; // ممتاز / جيد / مقبول / ضعيف
+  low_confidence: boolean;
+  caution_ar: string | null; // only set when the confidence is low
+  window_note_ar: string;
+  generated_at: string;
+};
+
+export async function getHarvestRecommendation(category: ForecastCategory) {
+  return apiRequest<HarvestRecommendationResponse>(
+    `/forecasting/harvest-recommendation?category=${encodeURIComponent(category)}`
+  );
+}
