@@ -41,10 +41,8 @@ DEFAULT_UNIT = 'كجم'
 CATEGORY_LABELS = {
     'Fruits': 'فواكه',
     'Vegetables': 'خضروات',
-    'Herbs': 'ورقيات',
-    'Dates': 'تمور',
-    'Legumes': 'بقوليات',
     'Leafy Greens': 'ورقيات',
+    'Dates': 'تمور',
     'Grains and Legumes': 'الحبوب والبقوليات',
 }
 

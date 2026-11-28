@@ -8,6 +8,16 @@ import type { FarmProfile } from '@/data/buyer-mock-data';
 // Width of the avatar + gap, so other rows line up with the name/location.
 const AVATAR_INSET = 44 + WafraSpacing.sm;
 
+/** "N محصول/محاصيل" with correct Arabic number-noun agreement. */
+function formatCropCount(count: number): string {
+  if (count === 0) return '0 محصول';
+  if (count === 1) return '1 محصول';
+  if (count === 2) return '2 محصول';
+  const lastTwoDigits = count % 100;
+  if (lastTwoDigits >= 3 && lastTwoDigits <= 10) return `${count} محاصيل`;
+  return `${count} محصول`;
+}
+
 type FarmProfileCardProps = {
   farm: FarmProfile;
   onShowProduce: (farm: FarmProfile) => void;
@@ -21,7 +31,7 @@ export function FarmProfileCard({ farm, onShowProduce }: FarmProfileCardProps) {
         {/* Left side: rating + crop count on top, category tags right below. */}
         <View style={styles.leftColumn}>
           <View style={styles.statsRow}>
-            <Text style={styles.cropCountText}>{farm.cropCount} محصول</Text>
+            <Text style={styles.cropCountText}>{formatCropCount(farm.cropCount)}</Text>
             <View style={styles.ratingBlock}>
               <FontAwesome name="star" size={14} color={WafraColors.warning} />
               <Text style={styles.ratingText}>{farm.rating.toFixed(1)}</Text>
@@ -105,11 +115,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
+    gap: WafraSpacing.md,
   },
-  // Left column: rating/crop-count line, then tags line below it.
+  // Left column: rating/crop-count line, then tags line below it. Capped
+  // width so a long tag list wraps onto its own lines instead of pushing
+  // into the name/avatar column on the right.
   leftColumn: {
+    flexShrink: 1,
+    maxWidth: '48%',
     alignItems: 'flex-start',
-    gap: WafraSpacing.xs,
+    gap: WafraSpacing.sm,
   },
   statsRow: {
     flexDirection: 'row',
@@ -143,11 +158,7 @@ const styles = StyleSheet.create({
     backgroundColor: WafraColors.primaryLight,
     borderRadius: WafraRadius.pill,
     paddingHorizontal: WafraSpacing.sm,
-    paddingVertical: 5,
-    // Bounds a long label (e.g. "الحبوب والبقوليات") so it wraps inside its
-    // own pill instead of stretching past the name/location block on the right.
-    maxWidth: 150,
-    flexShrink: 1,
+    paddingVertical: 6,
   },
   tagText: {
     fontSize: 11,
@@ -155,13 +166,17 @@ const styles = StyleSheet.create({
     color: WafraColors.primaryDark,
     textAlign: 'right',
   },
-  // Right group: the sprout icon sits right next to the name/owner/location block.
+  // Right group: the sprout icon sits right next to the name/owner/location
+  // block. Capped width so long names wrap instead of squeezing the avatar.
   rightGroup: {
     flexDirection: 'row',
+    flexShrink: 1,
+    maxWidth: '52%',
     alignItems: 'flex-start',
     gap: WafraSpacing.sm,
   },
   titleBlock: {
+    flexShrink: 1,
     alignItems: 'flex-end',
     gap: 4,
   },
@@ -184,7 +199,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: WafraColors.textSecondary,
   },
+  // flexShrink: 0 so the avatar always keeps its full circle, even when the
+  // name/owner/location text next to it is long.
   avatar: {
+    flexShrink: 0,
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -195,7 +213,7 @@ const styles = StyleSheet.create({
   divider: {
     height: 1,
     backgroundColor: WafraColors.border,
-    marginVertical: WafraSpacing.sm,
+    marginVertical: WafraSpacing.md,
   },
   contactBlock: {
     alignItems: 'flex-end',
