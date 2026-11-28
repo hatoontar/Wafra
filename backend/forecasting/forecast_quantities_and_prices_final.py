@@ -1287,12 +1287,28 @@ def create_dataset3_plots(
                 TEST_DATES[0], linestyle=":", linewidth=1.5,
                 label="Forecast evaluation starts"
             )
+            category_labels = {
+                "التمور": "Dates",
+                "الخضراوات": "Vegetables",
+                "فاكهه": "Fruits",
+                "الاعلاف": "Feed",
+            }
+
+            strategy_labels = {
+                "expanding_window": "Expanding Window",
+                "fixed_12_month": "Fixed 12-Month",
+            }
+
+            category_label = category_labels.get(category, category)
+            strategy_label = strategy_labels.get(
+                strategy_name, strategy_name
+            )
+
             ax.set_title(
-                f"{category} — Actual vs. Forecast "
-                f"({strategy_name.replace('_', ' ')})"
+                f"Actual vs. Forecast ({strategy_label}) — {category_label}"
             )
             ax.set_xlabel("Month")
-            ax.set_ylabel("Monthly quantity")
+            ax.set_ylabel("Monthly Sales Quantity (tons)")
             ax.grid(True, alpha=0.3)
             ax.legend(loc="best", fontsize=8)
             fig.autofmt_xdate()
@@ -1457,7 +1473,12 @@ def tick_label(display_name, extra=None):
 
 def plot_before_after_chart(before_after_df, path):
     """Grouped bars: best model before improvement vs selected model after."""
-    df = before_after_df.reset_index(drop=True)
+    df = before_after_df.copy()
+    order = {"Dates": 0, "Vegetables": 1, "Fruits": 2, "Feed": 3}
+    df = df.sort_values(
+        "produce_category",
+        key=lambda s: s.str.split(" (", regex=False).str[0].map(order).fillna(4)
+    ).reset_index(drop=True)
     x = np.arange(len(df))
     width = 0.36
 
@@ -1465,12 +1486,12 @@ def plot_before_after_chart(before_after_df, path):
     before_bars = ax.bar(
         x - width / 2, df["before_accuracy"], width,
         color="#9ecae1", edgecolor="#4a7ea8",
-        label="Before: best of Naive / ARIMA/ARIMAX(1,1,1) / Holt (fixed 12-month)",
+        label="Before: 3 Candidate Models (Fixed 12-Month)",
     )
     after_bars = ax.bar(
         x + width / 2, df["after_accuracy"], width,
         color="#31a354", edgecolor="#1c6b34",
-        label="After: selected model, 5 candidates (expanding window)",
+        label="After: 5 Candidate Models (Expanding Window)",
     )
 
     low = min(0.0, float(np.nanmin(
@@ -1516,25 +1537,15 @@ def plot_before_after_chart(before_after_df, path):
     )
 
     fig.suptitle(
-        "Best-Model Accuracy by Category: Before vs. After Improvement",
+        "Best-Model Forecasting Accuracy: Before vs. After",
         fontsize=14, fontweight="bold", y=0.985,
     )
     ax.set_title(
-        f"{CHART_DATASET_LABEL}, test months September–November 2023, "
+        f"Monthly Category-Level Sales Dataset, test months September–November 2023, "
         "accuracy = 100 − MAPE.",
         fontsize=10,
     )
-    fig.text(
-        0.5, 0.01,
-        "Note: Before = best of 3 models (Naive, ARIMA/ARIMAX(1,1,1), Holt) under fixed 12-month evaluation. "
-        "After = selected model among 5 candidates\n"
-        "(adds XGBoost and Tuned ARIMA with p, d, q ≤ 1) under expanding-window evaluation, "
-        "negative forecasts set to 0. Different model sets and evaluation designs.\n"
-        f"{SELECTION_BASIS_NOTE} Not evidence of statistical superiority. "
-        "Mean gives each category equal weight.",
-        ha="center", va="bottom", fontsize=8.5, color="#444444",
-    )
-    fig.tight_layout(rect=(0, 0.12, 1, 0.9))
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
     fig.savefig(path, dpi=200, bbox_inches="tight")
     if SHOW_PLOTS:
         plt.show()
@@ -1543,7 +1554,12 @@ def plot_before_after_chart(before_after_df, path):
 
 def plot_naive_vs_selected_chart(line_df, path):
     """Grouped bars: Naive baseline vs. selected best model per category."""
-    df = line_df.reset_index(drop=True)
+    df = line_df.copy()
+    order = {"Dates": 0, "Vegetables": 1, "Fruits": 2, "Feed": 3}
+    df = df.sort_values(
+        "produce_category",
+        key=lambda s: s.str.split(" (", regex=False).str[0].map(order).fillna(4)
+    ).reset_index(drop=True)
     x = np.arange(len(df))
     width = 0.36
 
@@ -1588,21 +1604,15 @@ def plot_naive_vs_selected_chart(line_df, path):
     )
 
     fig.suptitle(
-        "Naive Baseline vs. Selected Best Model by Produce Category",
+        "Naive Baseline vs. Selected Best Model",
         fontsize=14, fontweight="bold", y=0.985,
     )
     ax.set_title(
-        f"{CHART_DATASET_LABEL}, test months September–November 2023, "
+        f"Monthly Category-Level Sales Dataset, test months September–November 2023, "
         "accuracy = 100 − MAPE.",
         fontsize=10,
     )
-    fig.text(
-        0.5, 0.01,
-        "Expanding-window evaluation (repeated one-month-ahead forecasts); negative forecasts set to 0.\n"
-        f"{SELECTION_BASIS_NOTE} Not evidence of statistical superiority.",
-        ha="center", va="bottom", fontsize=8.5, color="#444444",
-    )
-    fig.tight_layout(rect=(0, 0.07, 1, 0.9))
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
     fig.savefig(path, dpi=200, bbox_inches="tight")
     if SHOW_PLOTS:
         plt.show()
