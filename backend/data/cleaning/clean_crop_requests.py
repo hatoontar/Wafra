@@ -221,6 +221,11 @@ def clean_dataset(input_file=INPUT_FILE, output_file=OUTPUT_FILE,
     df["crop"] = df["crop"].astype(str).str.strip()
     if df["crop"].eq("").any():
         raise ValueError("Missing crop name.")
+
+    if not df["crop"].map(
+        lambda name: any(char.isalpha() for char in name)
+    ).all():
+        raise ValueError("Invalid crop name. Crop names must contain letters.")
     years = pd.to_numeric(df["year"], errors="coerce")
     if not np.isfinite(years).all() or (years % 1 != 0).any() or not years.between(1, 9998).all():
         raise ValueError("Years must be valid whole calendar years.")
