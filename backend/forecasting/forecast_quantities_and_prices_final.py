@@ -83,10 +83,10 @@ EXPANDING = "expanding_window"
 FIXED = "fixed_12_month"
 
 # Models that existed before the improvement round (used for the "Before" bars).
-BEFORE_MODELS = ["Naive", "ARIMA(1,1,1)", "Holt"]
+BEFORE_MODELS = ["Naive", "ARIMA(1,1,1)", "ARIMAX(1,1,1)", "Holt"]
 
 # Ties in accuracy are resolved in favour of the simpler model (this order).
-MODEL_PRIORITY = ["Naive", "ARIMA(1,1,1)", "Holt", "XGBoost", "Tuned ARIMA"]
+MODEL_PRIORITY = ["Naive", "ARIMA(1,1,1)", "ARIMAX(1,1,1)", "Holt", "XGBoost", "Tuned ARIMA"]
 ACCURACY_TIE_TOLERANCE = 1e-6  # percentage points
 
 # Dataset name written in the chart subtitles.
@@ -340,12 +340,12 @@ def should_use_rutab_exog(history):
 
 def fit_arima_and_forecast(history, order, future_is_rutab, future_date):
     """
-    Fit ARIMA. Include is_rutab as exogenous input only when it varies
-    in the training history. Future is_rutab uses the same calendar month from the previous year.
+    Fit ARIMAX only when is_rutab varies in training and the previous-year
+    flag is available. Otherwise, fit plain ARIMA.
     """
     values = history["actual"].astype(float)
 
-    if should_use_rutab_exog(history):
+    if future_is_rutab is not None and should_use_rutab_exog(history):
         exog_train = history[["is_rutab"]].astype(float)
         exog_future = pd.DataFrame(
             {"is_rutab": [int(future_is_rutab)]},
@@ -384,6 +384,8 @@ def interpret_arima_order(order, rutab_exog_used):
         )
 
     if order == (0, 0, 0):
+        if rutab_exog_used:
+            return "ARIMAX(0,0,0): constant plus Rutab effect; NOT Naive."
         return (
             "Mean/constant-type model (default constant, no differencing): "
             "NOT Naive."
@@ -400,8 +402,8 @@ def tune_arima_order(history, category, forecast_date, clipping_rows=None,
     """
     Compare the 8 orders (p, d, q <= 1) using expanding-window validation.
     Only history available before forecast_date is used.
-    Historical validation uses the observed is_rutab value for each
-    validation month. Negative validation predictions are clipped to zero
+    Historical validation uses the previous-year flag when available;
+    otherwise plain ARIMA is used. Negative validation predictions are clipped to zero
     before MAPE.
     Ties are resolved in favor of the simpler order (lower p+d+q).
     """
@@ -420,9 +422,14 @@ def tune_arima_order(history, category, forecast_date, clipping_rows=None,
         ):
             inner_train = history.iloc[:validation_index]
             actual = float(history["actual"].iloc[validation_index])
-            # Historical validation month: use its observed is_rutab value.
-            # The previous-month value is not a substitute for the target month's flag.
-            future_flag = int(history["is_rutab"].iloc[validation_index])
+            # Use only flags available at the validation origin.
+            validation_date = history.index[validation_index]
+            prior_date = validation_date - pd.DateOffset(years=1)
+            future_flag = (
+                int(inner_train.loc[prior_date, "is_rutab"])
+                if prior_date in inner_train.index
+                else None
+            )
 
             try:
                 prediction = fit_arima_and_forecast(
@@ -580,8 +587,9 @@ def forecast_product(monthly, product_name):
             f"{product_name}: expected 12 training and 3 test observations."
         )
 
+    arima_name = "ARIMAX(1,1,1)" if should_use_rutab_exog(history) else "ARIMA(1,1,1)"
     model_names = [
-        "Naive", "ARIMA(1,1,1)", "Holt", "XGBoost", "Tuned ARIMA"
+        "Naive", arima_name, "Holt", "XGBoost", "Tuned ARIMA"
     ]
     predictions = {name: [] for name in model_names}
     fallback_flags = {name: [] for name in model_names}
@@ -591,9 +599,8 @@ def forecast_product(monthly, product_name):
     clipping_rows = []
 
     for test_date in TEST_DATES:
-        # Historical test month: use its observed is_rutab value.
-        # Do not carry forward the previous month's flag.
-        future_flag = int(test.loc[test_date, "is_rutab"])
+        # Use the same calendar month from the previous year.
+        future_flag = prior_year_flags(history, [test_date])[0]
 
         # Naive
         predictions["Naive"].append(validate_forecast(
@@ -605,15 +612,15 @@ def forecast_product(monthly, product_name):
 
         # Fixed ARIMA(1,1,1): negative -> 0; Naive fallback only on genuine failure.
         pred, used_fallback = forecast_with_fallback(
-            "ARIMA(1,1,1)",
+            arima_name,
             lambda: fit_arima_and_forecast(
                 history, (1, 1, 1), future_flag, test_date
             ),
             history, failure_rows, product_name, test_date,
             clipping_rows, EXPANDING
         )
-        predictions["ARIMA(1,1,1)"].append(pred)
-        fallback_flags["ARIMA(1,1,1)"].append(used_fallback)
+        predictions[arima_name].append(pred)
+        fallback_flags[arima_name].append(used_fallback)
 
         # Holt: negative -> 0; Naive fallback only on genuine failure.
         pred, used_fallback = forecast_with_fallback(
@@ -792,8 +799,9 @@ def forecast_product_fixed_window(monthly, product_name):
     # from one year earlier, rather than carrying forward the last flag.
     future_flags = prior_year_flags(monthly, TEST_DATES)
 
+    arima_name = "ARIMAX(1,1,1)" if should_use_rutab_exog(history) else "ARIMA(1,1,1)"
     model_names = [
-        "Naive", "ARIMA(1,1,1)", "Holt", "XGBoost", "Tuned ARIMA"
+        "Naive", arima_name, "Holt", "XGBoost", "Tuned ARIMA"
     ]
     predictions = {}
     fallback_flags = {}
@@ -830,16 +838,16 @@ def forecast_product_fixed_window(monthly, product_name):
 
         if len(raw) != 3 or not np.isfinite(raw).all():
             raise ValueError(f"Invalid fixed ARIMA forecasts: {raw}")
-        predictions["ARIMA(1,1,1)"] = clip_forecast_path(
-            raw, history, clipping_rows, product_name, "ARIMA(1,1,1)", FIXED
+        predictions[arima_name] = clip_forecast_path(
+            raw, history, clipping_rows, product_name, arima_name, FIXED
         )
-        fallback_flags["ARIMA(1,1,1)"] = [False] * 3
+        fallback_flags[arima_name] = [False] * 3
     except Exception as exc:
-        predictions["ARIMA(1,1,1)"] = [naive_forecast(history)] * 3
-        fallback_flags["ARIMA(1,1,1)"] = [True] * 3
+        predictions[arima_name] = [naive_forecast(history)] * 3
+        fallback_flags[arima_name] = [True] * 3
         failure_rows.append({
             "category": product_name, "forecast_date": "all_test_months",
-            "model": "ARIMA(1,1,1)", "error": str(exc),
+            "model": arima_name, "error": str(exc),
             "fallback": "Naive for all 3 horizons",
         })
 
@@ -1087,10 +1095,10 @@ def forecast_multi_step_for_rolling(model_name, history, future_dates, future_fl
     elif model_name == "Holt":
         fit = ExponentialSmoothing(values, trend="add", seasonal=None).fit()
         raw = np.asarray(fit.forecast(h), dtype=float)
-    elif model_name in ("ARIMA(1,1,1)", "Dates ARIMA(1,1,1) without is_rutab",
+    elif model_name in ("ARIMA(1,1,1)", "ARIMAX(1,1,1)", "Dates ARIMA(1,1,1) without is_rutab",
                         "Dates ARIMAX(1,1,1) with is_rutab"):
         use_exog = (model_name == "Dates ARIMAX(1,1,1) with is_rutab") or (
-            model_name == "ARIMA(1,1,1)" and should_use_rutab_exog(history))
+            model_name in ("ARIMA(1,1,1)", "ARIMAX(1,1,1)") and should_use_rutab_exog(history))
         if use_exog:
             fit = ARIMA(values, order=(1, 1, 1),
                         exog=history[["is_rutab"]].astype(float)).fit()
@@ -1258,7 +1266,7 @@ def create_dataset3_plots(
             )
 
             for model_name in [
-                "Naive", "ARIMA(1,1,1)", "Holt", "XGBoost", "Tuned ARIMA"
+                "Naive", "ARIMA(1,1,1)", "ARIMAX(1,1,1)", "Holt", "XGBoost", "Tuned ARIMA"
             ]:
                 model_rows = category_predictions[
                     category_predictions["model"] == model_name
@@ -1316,9 +1324,14 @@ def create_dataset3_plots(
         if eligible.empty:
             continue
 
+        eligible = eligible.copy()
+        eligible["model"] = eligible["model"].replace(
+            {"ARIMA(1,1,1)": "ARIMA/ARIMAX(1,1,1)",
+             "ARIMAX(1,1,1)": "ARIMA/ARIMAX(1,1,1)"}
+        )
         summary = eligible.groupby("model", as_index=False)["MAPE"].mean()
         model_order = [
-            "Naive", "ARIMA(1,1,1)", "Holt", "XGBoost", "Tuned ARIMA"
+            "Naive", "ARIMA/ARIMAX(1,1,1)", "Holt", "XGBoost", "Tuned ARIMA"
         ]
         summary["model"] = pd.Categorical(
             summary["model"], categories=model_order, ordered=True
@@ -1452,7 +1465,7 @@ def plot_before_after_chart(before_after_df, path):
     before_bars = ax.bar(
         x - width / 2, df["before_accuracy"], width,
         color="#9ecae1", edgecolor="#4a7ea8",
-        label="Before: best of Naive / ARIMA(1,1,1) / Holt (fixed 12-month)",
+        label="Before: best of Naive / ARIMA/ARIMAX(1,1,1) / Holt (fixed 12-month)",
     )
     after_bars = ax.bar(
         x + width / 2, df["after_accuracy"], width,
@@ -1513,7 +1526,7 @@ def plot_before_after_chart(before_after_df, path):
     )
     fig.text(
         0.5, 0.01,
-        "Note: Before = best of 3 models (Naive, ARIMA(1,1,1), Holt) under fixed 12-month evaluation. "
+        "Note: Before = best of 3 models (Naive, ARIMA/ARIMAX(1,1,1), Holt) under fixed 12-month evaluation. "
         "After = selected model among 5 candidates\n"
         "(adds XGBoost and Tuned ARIMA with p, d, q ≤ 1) under expanding-window evaluation, "
         "negative forecasts set to 0. Different model sets and evaluation designs.\n"

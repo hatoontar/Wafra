@@ -17,18 +17,18 @@ expanding_window,الاعلاف,2023-11-01,Tuned ARIMA,43239.0,38816.61458535275
 expanding_window,التمور,2023-09-01,Naive,10381.5,13972.7,False
 expanding_window,التمور,2023-10-01,Naive,11822.1,10381.5,False
 expanding_window,التمور,2023-11-01,Naive,9464.5,11822.1,False
-expanding_window,التمور,2023-09-01,"ARIMA(1,1,1)",10381.5,13001.686868793906,False
-expanding_window,التمور,2023-10-01,"ARIMA(1,1,1)",11822.1,10710.498094018747,False
-expanding_window,التمور,2023-11-01,"ARIMA(1,1,1)",9464.5,11608.677189346796,False
+expanding_window,التمور,2023-09-01,"ARIMAX(1,1,1)",10381.5,9880.472575088093,False
+expanding_window,التمور,2023-10-01,"ARIMAX(1,1,1)",11822.1,7616.347199896348,False
+expanding_window,التمور,2023-11-01,"ARIMAX(1,1,1)",9464.5,8513.547147457899,False
 expanding_window,التمور,2023-09-01,Holt,10381.5,12677.359047728683,False
 expanding_window,التمور,2023-10-01,Holt,11822.1,12352.69982970457,False
 expanding_window,التمور,2023-11-01,Holt,9464.5,12506.910929715394,False
-expanding_window,التمور,2023-09-01,XGBoost,10381.5,13903.1328125,False
-expanding_window,التمور,2023-10-01,XGBoost,11822.1,11929.55859375,False
-expanding_window,التمور,2023-11-01,XGBoost,9464.5,13914.9248046875,False
-expanding_window,التمور,2023-09-01,Tuned ARIMA,10381.5,13353.795781665494,False
-expanding_window,التمور,2023-10-01,Tuned ARIMA,11822.1,12363.034587706985,False
-expanding_window,التمور,2023-11-01,Tuned ARIMA,9464.5,12227.803080460213,False
+expanding_window,التمور,2023-09-01,XGBoost,10381.5,6751.6044921875,False
+expanding_window,التمور,2023-10-01,XGBoost,11822.1,9665.5517578125,False
+expanding_window,التمور,2023-11-01,XGBoost,9464.5,9645.048828125,False
+expanding_window,التمور,2023-09-01,Tuned ARIMA,10381.5,9564.892881832846,False
+expanding_window,التمور,2023-10-01,Tuned ARIMA,11822.1,9564.89025437365,False
+expanding_window,التمور,2023-11-01,Tuned ARIMA,9464.5,9564.881120736769,False
 expanding_window,الخضراوات,2023-09-01,Naive,42253.5,52599.0,False
 expanding_window,الخضراوات,2023-10-01,Naive,55947.26,42253.5,False
 expanding_window,الخضراوات,2023-11-01,Naive,54963.84,55947.26,False

@@ -1,0 +1,305 @@
+﻿crop,year,model,actual,prediction,abs_error,status,failed,fallback_used,failure_reason,not_eligible_reason,clipped_to_zero,selected_order,validation_mae,n_valid_candidates,n_training_observations,training_start_year,training_end_year,is_imputed,used_in_metrics
+إكليل الجبل,2023,Naive,3.0,5.0,2.0,forecast,False,False,,,False,,,,4,2019,2022,False,True
+إكليل الجبل,2024,Naive,3.0,3.0,,forecast,False,False,,,False,,,,5,2019,2023,True,False
+إكليل الجبل,2025,Naive,2.0,3.0,1.0,forecast,False,False,,,False,,,,6,2019,2024,False,True
+الاعشاب الطبية والعطرية Medical Herbs,2024,Naive,2.0,3.0,1.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+الاعشاب الطبية والعطرية Medical Herbs,2025,Naive,4.0,2.0,2.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+التوت الاسود,2023,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,4,2019,2022,False,True
+التوت الاسود,2024,Naive,1.0,1.0,,forecast,False,False,,,False,,,,5,2019,2023,True,False
+التوت الاسود,2025,Naive,7.0,1.0,6.0,forecast,False,False,,,False,,,,6,2019,2024,False,True
+الحبة السوداء / حبة البركة,2022,Naive,1.0,5.0,4.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+الحبة السوداء / حبة البركة,2023,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+الحبة السوداء / حبة البركة,2024,Naive,1.0,1.0,,forecast,False,False,,,False,,,,6,2018,2023,True,False
+الحبة السوداء / حبة البركة,2025,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+الفل,2024,Naive,2.0,1.0,1.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+الفل,2025,Naive,2.0,2.0,0.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+اللوز,2024,Naive,6.0,2.0,4.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+اللوز,2025,Naive,2.0,6.0,4.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+اوريجانوا,2023,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,4,2019,2022,False,True
+اوريجانوا,2024,Naive,1.0,1.0,,forecast,False,False,,,False,,,,5,2019,2023,True,False
+اوريجانوا,2025,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,6,2019,2024,False,True
+بابايا,2022,Naive,8.0,4.0,4.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+بابايا,2023,Naive,4.0,8.0,4.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+بابايا,2024,Naive,4.0,4.0,0.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+بابايا,2025,Naive,8.0,4.0,4.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+بازلاء,2022,Naive,2.0,2.0,0.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+بازلاء,2023,Naive,2.0,2.0,,forecast,False,False,,,False,,,,5,2018,2022,True,False
+بازلاء,2024,Naive,2.0,2.0,,forecast,False,False,,,False,,,,6,2018,2023,True,False
+بازلاء,2025,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+باميه,2022,Naive,10.0,11.0,1.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+باميه,2023,Naive,11.0,10.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+باميه,2024,Naive,4.0,11.0,7.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+باميه,2025,Naive,7.0,4.0,3.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+برتقال,2022,Naive,19.0,16.0,3.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+برتقال,2023,Naive,13.0,19.0,6.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+برتقال,2024,Naive,22.0,13.0,9.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+برتقال,2025,Naive,21.0,22.0,1.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+برسيم,2022,Naive,5.0,9.0,4.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+برسيم,2023,Naive,10.0,5.0,5.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+برسيم,2024,Naive,7.0,10.0,3.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+برسيم,2025,Naive,6.0,7.0,1.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+برسيم حجازي,2022,Naive,9.0,7.0,2.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+برسيم حجازي,2023,Naive,9.0,9.0,0.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+برسيم حجازي,2024,Naive,6.0,9.0,3.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+برسيم حجازي,2025,Naive,5.0,6.0,1.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+برسيم مصري,2024,Naive,1.0,4.0,3.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+برسيم مصري,2025,Naive,2.0,1.0,1.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+برقوق,2023,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,4,2019,2022,False,True
+برقوق,2024,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,5,2019,2023,False,True
+برقوق,2025,Naive,5.0,1.0,4.0,forecast,False,False,,,False,,,,6,2019,2024,False,True
+بروكلي,2022,Naive,4.0,9.0,5.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+بروكلي,2023,Naive,3.0,4.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+بروكلي,2024,Naive,1.0,3.0,2.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+بروكلي,2025,Naive,3.0,1.0,2.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+بصل,2022,Naive,5.0,11.0,6.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+بصل,2023,Naive,2.0,5.0,3.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+بصل,2024,Naive,6.0,2.0,4.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+بصل,2025,Naive,5.0,6.0,1.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+بطاطا حلوه,2022,Naive,3.0,1.0,2.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+بطاطا حلوه,2023,Naive,3.0,3.0,,forecast,False,False,,,False,,,,5,2018,2022,True,False
+بطاطا حلوه,2024,Naive,3.0,3.0,,forecast,False,False,,,False,,,,6,2018,2023,True,False
+بطاطا حلوه,2025,Naive,1.0,3.0,2.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+بقلة الماء watercress,2023,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,4,2019,2022,False,True
+بقلة الماء watercress,2024,Naive,1.0,1.0,,forecast,False,False,,,False,,,,5,2019,2023,True,False
+بقلة الماء watercress,2025,Naive,2.0,1.0,1.0,forecast,False,False,,,False,,,,6,2019,2024,False,True
+بن,2023,Naive,53.0,29.0,24.0,forecast,False,False,,,False,,,,4,2019,2022,False,True
+بن,2024,Naive,17.0,53.0,36.0,forecast,False,False,,,False,,,,5,2019,2023,False,True
+بن,2025,Naive,43.0,17.0,26.0,forecast,False,False,,,False,,,,6,2019,2024,False,True
+ترنج,2025,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,4,2021,2024,False,True
+تفاح,2024,Naive,7.0,11.0,4.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+تفاح,2025,Naive,19.0,7.0,12.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+توت,2022,Naive,17.0,8.0,9.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+توت,2023,Naive,16.0,17.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+توت,2024,Naive,15.0,16.0,1.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+توت,2025,Naive,22.0,15.0,7.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+تين شوكي,2022,Naive,8.0,4.0,4.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+تين شوكي,2023,Naive,12.0,8.0,4.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+تين شوكي,2024,Naive,8.0,12.0,4.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+تين شوكي,2025,Naive,13.0,8.0,5.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+جريب فروت,2024,Naive,1.0,3.0,2.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+جريب فروت,2025,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+جوافه,2022,Naive,13.0,8.0,5.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+جوافه,2023,Naive,20.0,13.0,7.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+جوافه,2024,Naive,17.0,20.0,3.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+جوافه,2025,Naive,21.0,17.0,4.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+حبق,2022,Naive,4.0,3.0,1.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+حبق,2023,Naive,5.0,4.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+حبق,2024,Naive,4.0,5.0,1.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+حبق,2025,Naive,3.0,4.0,1.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+حلبه,2022,Naive,3.0,4.0,1.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+حلبه,2023,Naive,1.0,3.0,2.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+حلبه,2024,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+حلبه,2025,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+حميض,2024,Naive,2.0,1.0,1.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+حميض,2025,Naive,2.0,2.0,,forecast,False,False,,,False,,,,5,2020,2024,True,False
+حنا,2024,Naive,5.0,4.0,1.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+حنا,2025,Naive,5.0,5.0,0.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+خوخ,2023,Naive,30.0,28.0,2.0,forecast,False,False,,,False,,,,4,2019,2022,False,True
+خوخ,2024,Naive,29.0,30.0,1.0,forecast,False,False,,,False,,,,5,2019,2023,False,True
+خوخ,2025,Naive,41.0,29.0,12.0,forecast,False,False,,,False,,,,6,2019,2024,False,True
+دخن,2022,Naive,5.0,3.0,2.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+دخن,2023,Naive,8.0,5.0,3.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+دخن,2024,Naive,6.0,8.0,2.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+دخن,2025,Naive,9.0,6.0,3.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+دوار الشمس,2022,Naive,2.0,2.0,0.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+دوار الشمس,2023,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+دوار الشمس,2024,Naive,2.0,1.0,1.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+دوار الشمس,2025,Naive,2.0,2.0,,forecast,False,False,,,False,,,,7,2018,2024,True,False
+ذرة رفيعة,2022,Naive,14.0,3.0,11.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+ذرة رفيعة,2023,Naive,13.0,14.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+ذرة رفيعة,2024,Naive,10.0,13.0,3.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+ذرة رفيعة,2025,Naive,15.0,10.0,5.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+ذرة صفرة,2022,Naive,5.0,2.0,3.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+ذرة صفرة,2023,Naive,4.0,5.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+ذرة صفرة,2024,Naive,1.0,4.0,3.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+ذرة صفرة,2025,Naive,5.0,1.0,4.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+رجلة,2023,Naive,1.0,4.0,3.0,forecast,False,False,,,False,,,,4,2019,2022,False,True
+رجلة,2024,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,5,2019,2023,False,True
+رجلة,2025,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,6,2019,2024,False,True
+رشاد,2024,Naive,1.0,1.0,,forecast,False,False,,,False,,,,4,2020,2023,True,False
+رشاد,2025,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+ريحان,2022,Naive,7.0,5.0,2.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+ريحان,2023,Naive,2.0,7.0,5.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+ريحان,2024,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+ريحان,2025,Naive,5.0,1.0,4.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+زهرة,2024,Naive,1.0,1.0,,forecast,False,False,,,False,,,,4,2020,2023,True,False
+زهرة,2025,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+زيت المورنجا,2024,Naive,1.0,5.0,4.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+زيت المورنجا,2025,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+زيت زيتون,2024,Naive,2.0,2.0,,forecast,False,False,,,False,,,,4,2020,2023,True,False
+زيت زيتون,2025,Naive,2.0,2.0,0.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+زيتون,2022,Naive,25.0,14.0,11.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+زيتون,2023,Naive,26.0,25.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+زيتون,2024,Naive,27.0,26.0,1.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+زيتون,2025,Naive,27.0,27.0,0.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+سبانخ,2022,Naive,5.0,11.0,6.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+سبانخ,2023,Naive,3.0,5.0,2.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+سبانخ,2024,Naive,2.0,3.0,1.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+سبانخ,2025,Naive,2.0,2.0,0.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+سدر,2022,Naive,14.0,9.0,5.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+سدر,2023,Naive,10.0,14.0,4.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+سدر,2024,Naive,13.0,10.0,3.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+سدر,2025,Naive,10.0,13.0,3.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+سلق,2022,Naive,2.0,5.0,3.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+سلق,2023,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+سلق,2024,Naive,1.0,1.0,,forecast,False,False,,,False,,,,6,2018,2023,True,False
+سلق,2025,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+سمسم,2022,Naive,9.0,4.0,5.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+سمسم,2023,Naive,10.0,9.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+سمسم,2024,Naive,6.0,10.0,4.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+سمسم,2025,Naive,8.0,6.0,2.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+شاي اخضر Green Tea,2023,Naive,2.0,3.0,1.0,forecast,False,False,,,False,,,,4,2019,2022,False,True
+شاي اخضر Green Tea,2024,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,5,2019,2023,False,True
+شاي اخضر Green Tea,2025,Naive,1.0,1.0,,forecast,False,False,,,False,,,,6,2019,2024,True,False
+شبث/ شبت,2022,Naive,8.0,11.0,3.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+شبث/ شبت,2023,Naive,7.0,8.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+شبث/ شبت,2024,Naive,2.0,7.0,5.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+شبث/ شبت,2025,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+شتلات خضار,2025,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,4,2021,2024,False,True
+شتلات فاكهة,2024,Naive,3.0,6.0,3.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+شتلات فاكهة,2025,Naive,3.0,3.0,0.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+شعير,2022,Naive,8.0,6.0,2.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+شعير,2023,Naive,4.0,8.0,4.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+شعير,2024,Naive,2.0,4.0,2.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+شعير,2025,Naive,7.0,2.0,5.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+شمر,2022,Naive,2.0,4.0,2.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+شمر,2023,Naive,2.0,2.0,,forecast,False,False,,,False,,,,5,2018,2022,True,False
+شمر,2024,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+شمر,2025,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+طماطم شيري,2022,Naive,6.0,7.0,1.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+طماطم شيري,2023,Naive,3.0,6.0,3.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+طماطم شيري,2024,Naive,3.0,3.0,,forecast,False,False,,,False,,,,6,2018,2023,True,False
+طماطم شيري,2025,Naive,2.0,3.0,1.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+عسل زهور,2024,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+عسل زهور,2025,Naive,8.0,1.0,7.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+عسل سدر,2024,Naive,6.0,3.0,3.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+عسل سدر,2025,Naive,19.0,6.0,13.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+عسل سدر بري,2025,Naive,20.0,5.0,15.0,forecast,False,False,,,False,,,,4,2021,2024,False,True
+عسل سمره,2024,Naive,6.0,9.0,3.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+عسل سمره,2025,Naive,39.0,6.0,33.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+عسل طلح بري,2024,Naive,4.0,2.0,2.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+عسل طلح بري,2025,Naive,7.0,4.0,3.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+عنب,2022,Naive,46.0,32.0,14.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+عنب,2023,Naive,40.0,46.0,6.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+عنب,2024,Naive,31.0,40.0,9.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+عنب,2025,Naive,44.0,31.0,13.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+فاصوليا,2022,Naive,9.0,13.0,4.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+فاصوليا,2023,Naive,7.0,9.0,2.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+فاصوليا,2024,Naive,3.0,7.0,4.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+فاصوليا,2025,Naive,5.0,3.0,2.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+فجل,2022,Naive,8.0,11.0,3.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+فجل,2023,Naive,3.0,8.0,5.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+فجل,2024,Naive,2.0,3.0,1.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+فجل,2025,Naive,2.0,2.0,,forecast,False,False,,,False,,,,7,2018,2024,True,False
+فجل أبيض,2024,Naive,1.0,1.0,,forecast,False,False,,,False,,,,4,2020,2023,True,False
+فجل أبيض,2025,Naive,2.0,1.0,1.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+فجل أحمر,2024,Naive,1.0,3.0,2.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+فجل أحمر,2025,Naive,2.0,1.0,1.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+فراولة,2024,Naive,1.0,4.0,3.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+فراولة,2025,Naive,3.0,1.0,2.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+فسائل نخيل,2024,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+فسائل نخيل,2025,Naive,3.0,1.0,2.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+فلفل,2025,Naive,1.0,3.0,2.0,forecast,False,False,,,False,,,,4,2021,2024,False,True
+فلفل بارد,2022,Naive,6.0,15.0,9.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+فلفل بارد,2023,Naive,12.0,6.0,6.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+فلفل بارد,2024,Naive,6.0,12.0,6.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+فلفل بارد,2025,Naive,13.0,6.0,7.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+فلفل حار,2022,Naive,16.0,21.0,5.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+فلفل حار,2023,Naive,15.0,16.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+فلفل حار,2024,Naive,14.0,15.0,1.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+فلفل حار,2025,Naive,9.0,14.0,5.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+فول اخضر,2022,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+فول اخضر,2023,Naive,4.0,1.0,3.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+فول اخضر,2024,Naive,2.0,4.0,2.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+فول اخضر,2025,Naive,2.0,2.0,0.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+قرع,2022,Naive,2.0,7.0,5.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+قرع,2023,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+قرع,2024,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+قرع,2025,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+قرع اخضر هندي,2024,Naive,1.0,1.0,,forecast,False,False,,,False,,,,4,2020,2023,True,False
+قرع اخضر هندي,2025,Naive,2.0,1.0,1.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+قرع امريكي,2022,Naive,4.0,7.0,3.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+قرع امريكي,2023,Naive,2.0,4.0,2.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+قرع امريكي,2024,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+قرع امريكي,2025,Naive,2.0,1.0,1.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+قرع عسلي,2022,Naive,2.0,2.0,0.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+قرع عسلي,2023,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+قرع عسلي,2024,Naive,1.0,1.0,,forecast,False,False,,,False,,,,6,2018,2023,True,False
+قرع عسلي,2025,Naive,3.0,1.0,2.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+قرنبيط,2022,Naive,3.0,3.0,0.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+قرنبيط,2023,Naive,3.0,3.0,,forecast,False,False,,,False,,,,5,2018,2022,True,False
+قرنبيط,2024,Naive,1.0,3.0,2.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+قرنبيط,2025,Naive,2.0,1.0,1.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+قشطة,2024,Naive,5.0,4.0,1.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+قشطة,2025,Naive,5.0,5.0,0.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+كرفس,2022,Naive,4.0,5.0,1.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+كرفس,2023,Naive,3.0,4.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+كرفس,2024,Naive,3.0,3.0,,forecast,False,False,,,False,,,,6,2018,2023,True,False
+كرفس,2025,Naive,2.0,3.0,1.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+كركديه,2022,Naive,3.0,3.0,0.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+كركديه,2023,Naive,3.0,3.0,,forecast,False,False,,,False,,,,5,2018,2022,True,False
+كركديه,2024,Naive,2.0,3.0,1.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+كركديه,2025,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+كرنب,2022,Naive,2.0,2.0,0.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+كرنب,2023,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+كرنب,2024,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+كرنب,2025,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+كزبرة,2022,Naive,11.0,13.0,2.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+كزبرة,2023,Naive,9.0,11.0,2.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+كزبرة,2024,Naive,5.0,9.0,4.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+كزبرة,2025,Naive,6.0,5.0,1.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+كنار (سدر),2025,Naive,1.0,3.0,2.0,forecast,False,False,,,False,,,,4,2021,2024,False,True
+كيل kale,2023,Naive,2.0,3.0,1.0,forecast,False,False,,,False,,,,4,2019,2022,False,True
+كيل kale,2024,Naive,2.0,2.0,,forecast,False,False,,,False,,,,5,2019,2023,True,False
+كيل kale,2025,Naive,2.0,2.0,,forecast,False,False,,,False,,,,6,2019,2024,True,False
+لافندر,2022,Naive,1.0,1.0,0.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+لافندر,2023,Naive,1.0,1.0,,forecast,False,False,,,False,,,,5,2018,2022,True,False
+لافندر,2024,Naive,1.0,1.0,,forecast,False,False,,,False,,,,6,2018,2023,True,False
+لافندر,2025,Naive,3.0,1.0,2.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+لوبيا,2022,Naive,2.0,4.0,2.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+لوبيا,2023,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+لوبيا,2024,Naive,2.0,1.0,1.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+لوبيا,2025,Naive,2.0,2.0,0.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+لوز,2022,Naive,18.0,11.0,7.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+لوز,2023,Naive,27.0,18.0,9.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+لوز,2024,Naive,26.0,27.0,1.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+لوز,2025,Naive,25.0,26.0,1.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+لوز بجلي,2025,Naive,12.0,9.0,3.0,forecast,False,False,,,False,,,,4,2021,2024,False,True
+ليمون,2022,Naive,38.0,21.0,17.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+ليمون,2023,Naive,38.0,38.0,0.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+ليمون,2024,Naive,29.0,38.0,9.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+ليمون,2025,Naive,40.0,29.0,11.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+ليمون اضاليا,2024,Naive,2.0,2.0,0.0,forecast,False,False,,,False,,,,4,2020,2023,False,True
+ليمون اضاليا,2025,Naive,2.0,2.0,0.0,forecast,False,False,,,False,,,,5,2020,2024,False,True
+مانجو,2022,Naive,22.0,12.0,10.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+مانجو,2023,Naive,24.0,22.0,2.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+مانجو,2024,Naive,21.0,24.0,3.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+مانجو,2025,Naive,40.0,21.0,19.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+مرميه Sage,2023,Naive,2.0,3.0,1.0,forecast,False,False,,,False,,,,4,2019,2022,False,True
+مرميه Sage,2024,Naive,1.0,2.0,1.0,forecast,False,False,,,False,,,,5,2019,2023,False,True
+مرميه Sage,2025,Naive,1.0,1.0,,forecast,False,False,,,False,,,,6,2019,2024,True,False
+مشمش,2023,Naive,16.0,19.0,3.0,forecast,False,False,,,False,,,,4,2019,2022,False,True
+مشمش,2024,Naive,18.0,16.0,2.0,forecast,False,False,,,False,,,,5,2019,2023,False,True
+مشمش,2025,Naive,30.0,18.0,12.0,forecast,False,False,,,False,,,,6,2019,2024,False,True
+ملفوف,2022,Naive,6.0,8.0,2.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+ملفوف,2023,Naive,3.0,6.0,3.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+ملفوف,2024,Naive,4.0,3.0,1.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+ملفوف,2025,Naive,2.0,4.0,2.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+مورينجا,2022,Naive,9.0,14.0,5.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+مورينجا,2023,Naive,8.0,9.0,1.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+مورينجا,2024,Naive,11.0,8.0,3.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+مورينجا,2025,Naive,13.0,11.0,2.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+موز,2023,Naive,16.0,14.0,2.0,forecast,False,False,,,False,,,,4,2019,2022,False,True
+موز,2024,Naive,6.0,16.0,10.0,forecast,False,False,,,False,,,,5,2019,2023,False,True
+موز,2025,Naive,20.0,6.0,14.0,forecast,False,False,,,False,,,,6,2019,2024,False,True
+نخيل,2022,Naive,43.0,37.0,6.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+نخيل,2023,Naive,36.0,43.0,7.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+نخيل,2024,Naive,39.0,36.0,3.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+نخيل,2025,Naive,37.0,39.0,2.0,forecast,False,False,,,False,,,,7,2018,2024,False,True
+ورد طائفي,2023,Naive,3.0,5.0,2.0,forecast,False,False,,,False,,,,4,2019,2022,False,True
+ورد طائفي,2024,Naive,2.0,3.0,1.0,forecast,False,False,,,False,,,,5,2019,2023,False,True
+ورد طائفي,2025,Naive,3.0,2.0,1.0,forecast,False,False,,,False,,,,6,2019,2024,False,True
+يوسفي,2022,Naive,15.0,9.0,6.0,forecast,False,False,,,False,,,,4,2018,2021,False,True
+يوسفي,2023,Naive,15.0,15.0,0.0,forecast,False,False,,,False,,,,5,2018,2022,False,True
+يوسفي,2024,Naive,12.0,15.0,3.0,forecast,False,False,,,False,,,,6,2018,2023,False,True
+يوسفي,2025,Naive,14.0,12.0,2.0,forecast,False,False,,,False,,,,7,2018,2024,False,True

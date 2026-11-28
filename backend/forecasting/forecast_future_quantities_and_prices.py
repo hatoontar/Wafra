@@ -7,7 +7,7 @@ uses the models and strategies you already selected:
 
     Feed        Holt            expanding window
     Fruits      XGBoost         expanding window
-    Dates       ARIMA(1,1,1)    expanding window
+    Dates       Tuned ARIMA     expanding window
     Vegetables  Tuned ARIMA     expanding window
 
 What it does
@@ -143,7 +143,7 @@ SELECTED = {
     },
     "Dates": {
         "aliases": CATEGORY_CATALOG["Dates"]["aliases"],
-        "model": "ARIMA(1,1,1)", "strategy": "expanding",
+        "model": "Tuned ARIMA", "strategy": "expanding",
     },
     "Vegetables": {
         "aliases": CATEGORY_CATALOG["Vegetables"]["aliases"],
@@ -393,11 +393,11 @@ def arima_multi(y, x, horizon, order=(1, 1, 1), future_flags=None):
 
 
 def arima_one_step(y, x, order, validation_flag):
-    """One-step ARIMA forecast using the observed historical validation-month is_rutab."""
+    """One-step ARIMA forecast using the prior-year flag, or plain ARIMA if unavailable."""
 
     exog_fit = exog_future = None
 
-    if uses_exog(x):
+    if validation_flag is not None and uses_exog(x):
 
         exog_fit = x.to_frame("is_rutab").astype(float)
 
@@ -431,7 +431,10 @@ def select_arima_order(y, x):
 
             for i in range(INITIAL_VALIDATION_SIZE, len(y)):
 
-                prediction = arima_one_step(y.iloc[:i], x.iloc[:i], order, int(x.iloc[i]))
+                prior_date = y.index[i] - pd.DateOffset(years=1)
+                x_hist = x.iloc[:i]
+                validation_flag = int(x_hist.loc[prior_date]) if prior_date in x_hist.index else None
+                prediction = arima_one_step(y.iloc[:i], x_hist, order, validation_flag)
 
                 if not np.isfinite(prediction):
                     raise ValueError("Invalid forecast value.")
@@ -726,10 +729,10 @@ def replicate_evaluation(name, label, info, y, x):
             y_hist = y.iloc[:N_EVAL_TRAIN + k]
             x_hist = x.iloc[:N_EVAL_TRAIN + k]
 
-            actual_test_flag = [float(x.iloc[N_EVAL_TRAIN + k])]
+            assumed_test_flag = future_rutab_flags(x_hist, 1)
             step_forecast, _, _ = forecast_with_model(
                 info["model"], y_hist, x_hist, 1,
-                future_flags=actual_test_flag,
+                future_flags=assumed_test_flag,
             )
 
             predicted.append(float(step_forecast[0]))
