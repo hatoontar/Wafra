@@ -46,8 +46,8 @@ def clean_dataset(input_file=DEFAULT_INPUT_FILE, output_file=DEFAULT_OUTPUT_FILE
     }
     if len(df.columns) != len(set(df.columns)) or set(df.columns) != expected_source_columns:
         raise ValueError(
-            f"Unsupported source structure. Missing: {sorted(expected_source_columns - set(df.columns))}; "
-            f"Unexpected: {sorted(set(df.columns) - expected_source_columns)}"
+            f"بنية المصدر غير مدعومة. أعمدة ناقصة: {sorted(expected_source_columns - set(df.columns))}؛ "
+            f"أعمدة غير متوقعة: {sorted(set(df.columns) - expected_source_columns)}"
         )
 
 
@@ -87,7 +87,7 @@ def clean_dataset(input_file=DEFAULT_INPUT_FILE, output_file=DEFAULT_OUTPUT_FILE
     ]
 
     if missing_columns:
-        raise ValueError(f"Missing columns: {missing_columns}")
+        raise ValueError(f"أعمدة ناقصة: {missing_columns}")
 
 
     # --------------------------------------------------
@@ -131,9 +131,9 @@ def clean_dataset(input_file=DEFAULT_INPUT_FILE, output_file=DEFAULT_OUTPUT_FILE
         df[column] = pd.to_numeric(df[column], errors="coerce")
 
     if not np.isfinite(df[["year", "month"]].to_numpy(dtype=float)).all():
-        raise ValueError("Missing or invalid year/month values.")
+        raise ValueError("قيم السنة أو الشهر مفقودة أو غير صالحة.")
     if (df[["year", "month"]] % 1 != 0).any().any():
-        raise ValueError("Year and month must be integers.")
+        raise ValueError("يجب أن تكون السنة والشهر أعدادًا صحيحة.")
 
     df["year"] = df["year"].astype(int)
     df["month"] = df["month"].astype(int)
@@ -142,16 +142,16 @@ def clean_dataset(input_file=DEFAULT_INPUT_FILE, output_file=DEFAULT_OUTPUT_FILE
     df["quantity"] = pd.to_numeric(raw_quantity, errors="coerce")
     invalid = raw_quantity.notna() & raw_quantity.astype(str).str.strip().ne("") & df["quantity"].isna()
     if invalid.any() or np.isinf(df["quantity"]).any():
-        raise ValueError("Invalid numeric quantity values.")
+        raise ValueError("قيم الكمية الرقمية غير صالحة.")
     if (df["quantity"].dropna() < 0).any():
-        raise ValueError("Negative quantity values found.")
+        raise ValueError("تم العثور على قيم كمية سالبة.")
 
 
     # --------------------------------------------------
     # Validate month values
     # --------------------------------------------------
     if not df["month"].between(1, 12).all():
-        raise ValueError("Invalid month values found.")
+        raise ValueError("تم العثور على قيم شهر غير صالحة.")
 
 
     # --------------------------------------------------
@@ -167,7 +167,7 @@ def clean_dataset(input_file=DEFAULT_INPUT_FILE, output_file=DEFAULT_OUTPUT_FILE
     )
 
     if df["Date"].isna().any():
-        raise ValueError("Invalid dates found in the dataset.")
+        raise ValueError("تم العثور على تواريخ غير صالحة في مجموعة البيانات.")
 
 
     # --------------------------------------------------
@@ -184,10 +184,10 @@ def clean_dataset(input_file=DEFAULT_INPUT_FILE, output_file=DEFAULT_OUTPUT_FILE
     # Validate remaining data
     # --------------------------------------------------
     if df.empty:
-        raise ValueError("No data remains after applying the filters.")
+        raise ValueError("لم تتبقَّ أي بيانات بعد تطبيق الفلاتر.")
 
     if df["category"].isna().any():
-        raise ValueError("Missing category names found.")
+        raise ValueError("تم العثور على أسماء فئات مفقودة.")
 
 
     # --------------------------------------------------
@@ -215,7 +215,7 @@ def clean_dataset(input_file=DEFAULT_INPUT_FILE, output_file=DEFAULT_OUTPUT_FILE
     MISSING_THRESHOLD = 5.0
     categories = ["الاعلاف", "التمور", "الخضراوات", "فاكهه"]
     if not set(df["category"]).issubset(categories):
-        raise ValueError("Unexpected forecasting category.")
+        raise ValueError("فئة تنبؤ غير متوقعة.")
 
     df["Date"] = pd.to_datetime(dict(year=df["year"], month=df["month"], day=1))
     months = pd.date_range(df["Date"].min(), df["Date"].max(), freq="MS")
@@ -231,12 +231,12 @@ def clean_dataset(input_file=DEFAULT_INPUT_FILE, output_file=DEFAULT_OUTPUT_FILE
     for category in categories:
         print(f"{category}: {100 * missing.xs(category, level='category').mean():.2f}% missing")
     if missing_percentage >= MISSING_THRESHOLD:
-        raise ValueError("Missing-value threshold reached or exceeded.")
+        raise ValueError("تم الوصول إلى حد القيم المفقودة المسموح به أو تجاوزه.")
 
     # Trim leading months until all categories have an actual observation.
     complete = monthly.unstack("category").notna().all(axis=1)
     if not complete.any():
-        raise ValueError("No complete starting month exists.")
+        raise ValueError("لا يوجد شهر بداية مكتمل البيانات.")
     start = complete[complete].index[0]
     trimmed = months[months < start]
     print("Trimmed starting months:", [str(m.date()) for m in trimmed])
