@@ -19,6 +19,12 @@ const DATASET_TYPE_LABELS: Record<string, string> = {
   crop: 'طلبات المحاصيل',
 };
 
+/** The subtitle under the dropzone's file name — the picked file's own extension. */
+function fileExtensionLabel(fileName: string): string {
+  const ext = fileName.split('.').pop();
+  return ext ? ext.toUpperCase() : 'ملف';
+}
+
 type UploadDatasetModalProps = {
   visible: boolean;
   onClose: () => void;
@@ -76,8 +82,16 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
       if (result.success) {
         setUploadSucceeded(true);
         setDetectedType(result.dataset_type ?? null);
+      } else {
+        // Expected rejection (e.g. 422 unsupported headers) — not a dev
+        // error, so no console.error here.
+        setFileError({
+          title: 'تعذر رفع الملف',
+          message: result.message || 'تعذر التحقق من مجموعة البيانات، يرجى التأكد من صحة الملف.',
+        });
       }
     } catch (err) {
+      // Only real network/connection failures land here now.
       console.error('Dataset upload request failed:', err);
       setFileError({
         title: 'تعذر رفع الملف',
@@ -108,7 +122,9 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
               <Text style={styles.dropzoneTitle} numberOfLines={1}>
                 {selectedFile ? selectedFile.name : 'اضغط لاختيار ملف'}
               </Text>
-              <Text style={styles.dropzoneSubtitle}>CSV</Text>
+              <Text style={styles.dropzoneSubtitle}>
+                {selectedFile ? fileExtensionLabel(selectedFile.name) : 'CSV'}
+              </Text>
             </Pressable>
 
             <Pressable

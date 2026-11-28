@@ -80,7 +80,7 @@ export type PickedDatasetFile = {
  */
 export async function uploadDataset(
   file: PickedDatasetFile,
-): Promise<{ success: boolean; dataset_type?: string }> {
+): Promise<{ success: boolean; dataset_type?: string; stage?: string; message?: string }> {
   // No mock fallback: an admin upload is a real write with real
   // consequences (forecasts get regenerated from it), so a failed or
   // unreachable request must be reported as a failure, never shown to the
@@ -99,8 +99,15 @@ export async function uploadDataset(
     body: formData,
   });
   await throwIfAuthError(response);
-  if (!response.ok) throw new Error(`Failed to upload dataset: ${response.status}`);
-  return response.json();
+
+  // A failed validation/pipeline run still answers with a real JSON body
+  // (success/dataset_type/stage/message) on 422 — only throw a generic
+  // error if the body isn't that shape (a real network/server failure).
+  const data = await response.json().catch(() => null);
+  if (data === null || typeof data.success !== 'boolean') {
+    throw new Error(`Failed to upload dataset: ${response.status}`);
+  }
+  return data;
 }
 
 export type CropCareInstructionsInput = {

@@ -34,16 +34,17 @@ DATASET_PIPELINES = {
     'crop': run_crop_pipeline,
 }
 
-# DataSet.frequency only ever holds "Monthly" or "Yearly" elsewhere in this
-# app (see load_category_forecasts.py / load_crop_forecasts.py) — never the
-# dataset_type string itself. "category" reports monthly, "crop" yearly;
-# "Unknown" (type not even detected) defaults to "Monthly" since there's no
-# real frequency to report and nothing downstream reads it for valid=False
-# rows anyway.
+# DataSet.frequency is NOT NULL with no default or choices (see the SRS:
+# Frequency VARCHAR(50), Null = No) — it must always get an explicit value,
+# but that value must still be honest. "category"/"crop" report their real
+# frequency (Monthly/Yearly, see load_category_forecasts.py /
+# load_crop_forecasts.py); a file whose type couldn't even be detected has
+# no real frequency to report, so it's recorded as "Unknown" rather than
+# forcing "Monthly" on it.
 DATASET_FREQUENCY = {
     'category': 'Monthly',
     'crop': 'Yearly',
-    'Unknown': 'Monthly',
+    'Unknown': 'Unknown',
 }
 
 # Produce/OrderRequest have no "unit" column in the database yet — every
@@ -82,7 +83,7 @@ def _require_admin(request):
     except ApiError as err:
         return JsonResponse({'detail': err.message}, status=err.status)
     if role != 'admin':
-        return JsonResponse({'detail': 'Admin access required.'}, status=403)
+        return JsonResponse({'detail': 'صلاحية المشرف مطلوبة.'}, status=403)
     return None
 
 
@@ -722,7 +723,7 @@ def _record_failed_upload(dataset_type, admin_email, stage, message):
     try:
         DataSet.objects.create(
             dataset_id=_new_id(),
-            frequency=DATASET_FREQUENCY.get(dataset_type, 'Monthly'),
+            frequency=DATASET_FREQUENCY.get(dataset_type, 'Unknown'),
             type='Demand',
             start_date=now,
             end_date=now,
@@ -757,7 +758,7 @@ def dataset_upload(request):
     dataset.
     """
     if request.method != 'POST':
-        return JsonResponse({'detail': 'Method not allowed.'}, status=405)
+        return JsonResponse({'detail': 'الطريقة غير مسموحة.'}, status=405)
 
     auth_error = _require_admin(request)
     if auth_error:
@@ -765,7 +766,7 @@ def dataset_upload(request):
 
     uploaded = request.FILES.get('file')
     if uploaded is None:
-        return JsonResponse({'detail': 'file is required.'}, status=400)
+        return JsonResponse({'detail': 'الملف مطلوب.'}, status=400)
 
     admin_email = request.POST.get('admin_email', '')
 
