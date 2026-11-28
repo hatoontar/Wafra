@@ -94,8 +94,8 @@ def group_leafy_vegetables(df):
 
     if absent:
         raise ValueError(
-            f"Leafy crops missing from the cleaned data: {absent}. "
-            "They may have been removed by an earlier step."
+            f"محاصيل ورقية مفقودة من البيانات بعد التنظيف: {absent}. "
+            "قد تكون أُزيلت في خطوة سابقة."
         )
 
     members = df[df["crop"].isin(leafy_names)]
@@ -123,8 +123,8 @@ def group_leafy_vegetables(df):
 
     if leafy_sum.empty:
         raise ValueError(
-            "No year has records for all six leafy crops, so "
-            f"{LEAFY_NAME} cannot be created."
+            "لا توجد سنة تحتوي على سجلات لجميع المحاصيل الورقية الستة، لذا "
+            f"يتعذر إنشاء {LEAFY_NAME}."
         )
 
     if (leafy_sum % 1 == 0).all():
@@ -138,7 +138,7 @@ def group_leafy_vegetables(df):
     )
 
     if not (check.reindex(leafy_sum.index) == leafy_sum).all():
-        raise ValueError("Leafy sum check failed.")
+        raise ValueError("فشل التحقق من مجموع المحاصيل الورقية.")
 
     # Audit table (English column names, one row per year).
     audit = table.rename(columns=LEAFY_CROPS).copy()
@@ -178,8 +178,8 @@ def group_leafy_vegetables(df):
 
     if included_years != expected_years:
         raise ValueError(
-            f"{LEAFY_NAME} has a gap in its included years: {included_years}. "
-            "Check the audit table before continuing."
+            f"توجد فجوة في سنوات {LEAFY_NAME} المُدرجة: {included_years}. "
+            "يرجى مراجعة جدول التدقيق قبل المتابعة."
         )
 
     leafy_rows = pd.DataFrame({
@@ -214,27 +214,27 @@ def clean_dataset(input_file=INPUT_FILE, output_file=OUTPUT_FILE,
     df.columns = df.columns.str.strip()
     columns = {"السنة": "year", "اسم المحصول": "crop", "عدد الطلبات": "requests"}
     if len(df.columns) != len(columns) or set(df.columns) != set(columns):
-        raise ValueError("Invalid crop dataset format: expected the three original source columns.")
+        raise ValueError("صيغة ملف المحاصيل غير صالحة: يُتوقع وجود أعمدة المصدر الأصلية الثلاثة.")
     if df.empty:
-        raise ValueError("The dataset is empty.")
+        raise ValueError("مجموعة البيانات فارغة.")
     df = df.rename(columns=columns)
     df["crop"] = df["crop"].astype(str).str.strip()
     if df["crop"].eq("").any():
-        raise ValueError("Missing crop name.")
+        raise ValueError("اسم المحصول مفقود.")
 
     if not df["crop"].map(
         lambda name: any(char.isalpha() for char in name)
     ).all():
-        raise ValueError("Invalid crop name. Crop names must contain letters.")
+        raise ValueError("اسم المحصول غير صالح. يجب أن يحتوي على حروف.")
     years = pd.to_numeric(df["year"], errors="coerce")
     if not np.isfinite(years).all() or (years % 1 != 0).any() or not years.between(1, 9998).all():
-        raise ValueError("Years must be valid whole calendar years.")
+        raise ValueError("يجب أن تكون السنوات أعدادًا صحيحة صالحة للتقويم.")
     df["year"] = years.astype(int)
     raw_requests = df["requests"].astype(str).str.strip()
     requests = pd.to_numeric(raw_requests, errors="coerce")
     invalid = raw_requests.ne("") & ~np.isfinite(requests)
     if invalid.any() or (requests < 0).any():
-        raise ValueError("Request counts must be numeric, finite and non-negative, or blank if missing.")
+        raise ValueError("يجب أن تكون أعداد الطلبات رقمية ومنتهية وغير سالبة، أو فارغة في حال عدم توفرها.")
     df["requests"] = requests
     end_year = int(df["year"].max())
 
@@ -245,7 +245,7 @@ def clean_dataset(input_file=INPUT_FILE, output_file=OUTPUT_FILE,
     supported = df[df["crop"].isin(SELECTED_CROPS)]
     absent = sorted(set(SELECTED_CROPS) - set(supported.loc[supported["requests"].notna(), "crop"]))
     if absent:
-        raise ValueError(f"Supported crops without valid observations: {absent}")
+        raise ValueError(f"محاصيل مدعومة بلا قيم رصد صالحة: {absent}")
     series_by_crop = {}
     expected_count = missing_count = 0
     for crop, group in supported.groupby("crop"):
@@ -257,7 +257,7 @@ def clean_dataset(input_file=INPUT_FILE, output_file=OUTPUT_FILE,
     fraction = missing_count / expected_count
     print(f"Missing observations: {missing_count}/{expected_count} ({fraction:.2%})")
     if fraction >= MISSING_THRESHOLD:
-        raise ValueError("Missing observations reach or exceed the 5% threshold.")
+        raise ValueError("نسبة القيم المفقودة تصل إلى الحد المسموح به (5%) أو تتجاوزه.")
     cleaned, audit = [], []
     for crop, series in series_by_crop.items():
         filled = series.ffill()
@@ -273,7 +273,7 @@ def clean_dataset(input_file=INPUT_FILE, output_file=OUTPUT_FILE,
         cleaned["requests"] = cleaned["requests"].astype(int)
     grouped, leafy_audit = group_leafy_vegetables(cleaned)
     if not grouped.groupby("crop")["year"].max().eq(end_year).all():
-        raise ValueError("Grouped crops do not share the common ending year.")
+        raise ValueError("المحاصيل المجمّعة لا تشترك في نفس سنة النهاية.")
     # Unsupported crops are cleaned separately and never enter the supported
     # missing-value threshold or the database loader inputs.
     extra_rows = []

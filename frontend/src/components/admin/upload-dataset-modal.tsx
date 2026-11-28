@@ -5,20 +5,18 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
-import { uploadDataset, type DatasetType, type PickedDatasetFile, type UploadDatasetResult } from '@/services/admin-api';
+import { uploadDataset, type PickedDatasetFile } from '@/services/admin-api';
 
 type FileError = { title: string; message: string };
 
 /**
  * Turns a failed pipeline response into an Arabic message the admin can
- * actually act on, while the full technical detail (stage + raw message)
- * still goes to the console for debugging. Never says nothing was saved —
- * the original file is always kept and registered as an invalid dataset.
+ * act on. Never says nothing was saved — the original file is always kept
+ * and registered as an invalid dataset.
  */
-function describeUploadFailure(result: Extract<UploadDatasetResult, { success: false }>): FileError {
-  console.error('Dataset upload failed:', result.dataset_type, result.stage, result.message);
-
+function describeUploadFailure(result: { stage?: string; message?: string }): FileError {
   if (result.stage === 'validation') {
+    // Expected rejection (e.g. unsupported headers) — not a dev error, so no console.error here.
     return {
       title: 'تعذر التحقق من مجموعة البيانات',
       message: `الملف لا يطابق الصيغة المطلوبة: ${result.message}`,
@@ -28,6 +26,7 @@ function describeUploadFailure(result: Extract<UploadDatasetResult, { success: f
   // Any other stage (evaluation, forecasting, database_storage,
   // harvest_recommendations, ...) is a processing failure, not a problem
   // with the file itself — all handled the same way, no per-stage logic.
+  console.error('Dataset upload failed:', result.stage, result.message);
   return {
     title: 'تعذرت معالجة مجموعة البيانات',
     message:
@@ -39,10 +38,17 @@ function describeUploadFailure(result: Extract<UploadDatasetResult, { success: f
 const UPLOAD_BUTTON_GREEN = WafraColors.primaryDark;
 const UPLOAD_BUTTON_DISABLED_GRAY = '#B9BDB9';
 
-const DATASET_TYPE_OPTIONS: { value: DatasetType; label: string }[] = [
-  { value: 'category', label: 'الكميات والأسعار' },
-  { value: 'crop', label: 'طلبات المحاصيل' },
-];
+// Arabic label for the dataset type the backend auto-detects on success.
+const DATASET_TYPE_LABELS: Record<string, string> = {
+  category: 'الكميات والأسعار',
+  crop: 'طلبات المحاصيل',
+};
+
+/** The subtitle under the dropzone's file name — the picked file's own extension. */
+function fileExtensionLabel(fileName: string): string {
+  const ext = fileName.split('.').pop();
+  return ext ? ext.toUpperCase() : 'ملف';
+}
 
 type UploadDatasetModalProps = {
   visible: boolean;
@@ -52,21 +58,21 @@ type UploadDatasetModalProps = {
 /** The "رفع مجموعة البيانات" bottom sheet (Figure 95), opened from the Admin Home Page. */
 export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps) {
   const insets = useSafeAreaInsets();
-  const [datasetType, setDatasetType] = useState<DatasetType | null>(null);
   const [selectedFile, setSelectedFile] = useState<PickedDatasetFile | null>(null);
   const [uploading, setUploading] = useState(false);
   const [fileError, setFileError] = useState<FileError | null>(null);
   const [uploadSucceeded, setUploadSucceeded] = useState(false);
+  const [detectedType, setDetectedType] = useState<string | null>(null);
 
   // A pipeline run can take close to 95 seconds (crop-requests dataset) —
   // closing the modal or picking a different file mid-run must not be
   // possible, since that would let the admin start an overlapping upload.
   const handleClose = () => {
     if (uploading) return;
-    setDatasetType(null);
     setSelectedFile(null);
     setFileError(null);
     setUploadSucceeded(false);
+    setDetectedType(null);
     onClose();
   };
 
@@ -90,24 +96,33 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
   };
 
   const handleUpload = async () => {
-    if (!selectedFile || !datasetType) return;
+    if (!selectedFile) return;
 
     if (!selectedFile.name.toLowerCase().endsWith('.csv')) {
       setFileError({ title: 'تعذر رفع الملف', message: 'يرجى التأكد من اختيار الملف بصيغة CSV' });
       return;
     }
 
+    // No content-based check here: the backend auto-detects the dataset
+    // type from the file's real column structure (see dataset_detection.py)
+    // and is the only place that can actually tell a valid dataset from an
+    // invalid one. A file that doesn't match either known schema still
+    // needs to reach the backend, which saves it and records it as a
+    // failed upload — rejecting it here first would hide that from the
+    // backend entirely.
     setUploading(true);
     try {
       // No artificial request timeout is set for this (see admin-api.ts),
       // since the pipeline itself can take close to 95 seconds.
-      const result = await uploadDataset(selectedFile, datasetType);
+      const result = await uploadDataset(selectedFile);
       if (result.success) {
         setUploadSucceeded(true);
+        setDetectedType(result.dataset_type ?? null);
       } else {
         setFileError(describeUploadFailure(result));
       }
     } catch (err) {
+      // Only real network/connection failures land here now.
       console.error('Dataset upload request failed:', err);
       setFileError({
         title: 'تعذر رفع الملف',
@@ -137,40 +152,22 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
               </Pressable>
             </View>
 
-            <View style={styles.typeRow}>
-              {DATASET_TYPE_OPTIONS.map((option) => {
-                const selected = datasetType === option.value;
-                return (
-                  <Pressable
-                    key={option.value}
-                    style={[styles.typeChip, selected && styles.typeChipSelected]}
-                    disabled={uploading}
-                    onPress={() => setDatasetType(option.value)}>
-                    <Text style={[styles.typeChipLabel, selected && styles.typeChipLabelSelected]}>
-                      {option.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
             <Pressable style={styles.dropzone} disabled={uploading} onPress={handlePickFile}>
               <Ionicons name="arrow-up-outline" size={28} color={WafraColors.primary} />
               <Text style={styles.dropzoneTitle} numberOfLines={1}>
                 {selectedFile ? selectedFile.name : 'اضغط لاختيار ملف'}
               </Text>
-              <Text style={styles.dropzoneSubtitle}>CSV</Text>
+              <Text style={styles.dropzoneSubtitle}>
+                {selectedFile ? fileExtensionLabel(selectedFile.name) : 'CSV'}
+              </Text>
             </Pressable>
 
             <Pressable
               style={[
                 styles.uploadButton,
-                {
-                  backgroundColor:
-                    selectedFile && datasetType ? UPLOAD_BUTTON_GREEN : UPLOAD_BUTTON_DISABLED_GRAY,
-                },
+                { backgroundColor: selectedFile ? UPLOAD_BUTTON_GREEN : UPLOAD_BUTTON_DISABLED_GRAY },
               ]}
-              disabled={!selectedFile || !datasetType || uploading}
+              disabled={!selectedFile || uploading}
               onPress={handleUpload}>
               <Text style={styles.uploadButtonText}>{uploading ? 'جاري المعالجة...' : 'رفع الملف'}</Text>
             </Pressable>
@@ -201,6 +198,11 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
               </View>
               <View style={styles.errorCardBody}>
                 <Text style={styles.errorCardMessage}>تم رفع مجموعة البيانات بنجاح.</Text>
+                {detectedType ? (
+                  <Text style={styles.detectedTypeText}>
+                    نوع البيانات المكتشف: {DATASET_TYPE_LABELS[detectedType] ?? detectedType}
+                  </Text>
+                ) : null}
                 <Pressable style={styles.errorCardButton} onPress={handleClose}>
                   <Text style={styles.errorCardButtonText}>حسنًا</Text>
                 </Pressable>
@@ -250,31 +252,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3F4F6',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  typeRow: {
-    flexDirection: 'row-reverse',
-    gap: WafraSpacing.sm,
-  },
-  typeChip: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: WafraSpacing.sm,
-    borderRadius: WafraRadius.pill,
-    backgroundColor: '#F3F4F6',
-    borderWidth: 1,
-    borderColor: WafraColors.border,
-  },
-  typeChipSelected: {
-    backgroundColor: WafraColors.primary,
-    borderColor: WafraColors.primary,
-  },
-  typeChipLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: WafraColors.text,
-  },
-  typeChipLabelSelected: {
-    color: WafraColors.textOnPrimary,
   },
   dropzone: {
     borderWidth: 1.5,
@@ -351,6 +328,12 @@ const styles = StyleSheet.create({
   errorCardMessage: {
     fontSize: 13,
     color: WafraColors.text,
+    textAlign: 'center',
+  },
+  detectedTypeText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: WafraColors.primaryDark,
     textAlign: 'center',
   },
   errorCardButton: {

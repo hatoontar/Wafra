@@ -68,7 +68,7 @@ def detect_dataset_type(file_path):
 
     if is_crop and is_category:
         raise ValueError(
-            "Ambiguous dataset structure."
+            "بنية الملف غامضة؛ يطابق أكثر من نوع بيانات معتمد."
         )
 
     if is_crop:
@@ -78,6 +78,6 @@ def detect_dataset_type(file_path):
         return "category"
 
     raise ValueError(
-        "Unsupported dataset structure. "
-        "The CSV does not match any supported source format."
+        "بنية الملف غير مدعومة؛ "
+        "لا يطابق ملف CSV أي صيغة مصدر معتمدة."
     )
