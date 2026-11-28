@@ -1,4 +1,5 @@
 import json
+import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -23,6 +24,8 @@ from .models import (
     Rating,
     SalesAgreement,
 )
+
+logger = logging.getLogger(__name__)
 
 # Where admin-uploaded dataset files are kept — named uniquely per upload
 # (see dataset_upload below) so one admin's upload never overwrites another,
@@ -55,9 +58,9 @@ DEFAULT_UNIT = 'كجم'
 CATEGORY_LABELS = {
     'Fruits': 'فواكه',
     'Vegetables': 'خضروات',
-    'Herbs': 'ورقيات',
+    'Leafy Greens': 'ورقيات',
     'Dates': 'تمور',
-    'Legumes': 'بقوليات',
+    'Grains and Legumes': 'الحبوب والبقوليات',
 }
 
 # The platform's official approved crop list, grouped by the same 5
@@ -75,16 +78,18 @@ CROP_CATALOG = {
 
 
 def _require_admin(request):
-    """Returns a JsonResponse to send back if the caller isn't a logged-in
-    admin, or None if the request may proceed. Reuses the same Bearer-token
-    check as GET /api/auth/me — see accounts/views.py."""
+    """Returns (admin_email, None) for a logged-in admin, or (None,
+    JsonResponse) with a 401/403 to send back otherwise. admin_email here is
+    always the authenticated account's own email, never a client-supplied
+    one. Reuses the same Bearer-token check as GET /api/auth/me — see
+    accounts/views.py."""
     try:
-        role, _account = account_from_request(request)
+        role, account = account_from_request(request)
     except ApiError as err:
-        return JsonResponse({'detail': err.message}, status=err.status)
+        return None, JsonResponse({'detail': err.message}, status=err.status)
     if role != 'admin':
-        return JsonResponse({'detail': 'صلاحية المشرف مطلوبة.'}, status=403)
-    return None
+        return None, JsonResponse({'detail': 'صلاحية المشرف مطلوبة.'}, status=403)
+    return account.email, None
 
 
 def _require_buyer(request):
@@ -676,7 +681,7 @@ def crop_care_create(request):
     if request.method != 'POST':
         return JsonResponse({'detail': 'Method not allowed.'}, status=405)
 
-    auth_error = _require_admin(request)
+    _admin_email, auth_error = _require_admin(request)
     if auth_error:
         return auth_error
 
@@ -718,6 +723,11 @@ def _record_failed_upload(dataset_type, admin_email, stage, message):
     the pipeline's own `transaction.atomic()` rollback around its
     database_storage stage. Never touches any other DataSet row, so a
     failed upload can't mark previously valid historical data as invalid.
+
+    If this write itself fails, that's logged rather than silently ignored
+    — the professor's requirement is that a failed upload still ends up
+    recorded as invalid, so losing that record silently would itself be a
+    bug worth seeing in the logs.
     """
     now = datetime.now(timezone.utc)
     try:
@@ -733,13 +743,16 @@ def _record_failed_upload(dataset_type, admin_email, stage, message):
             admin_email=admin_email,
         )
     except DatabaseError:
-        pass
+        logger.exception(
+            "Failed to record the failed %s dataset upload (stage=%s, message=%s).",
+            dataset_type, stage, message,
+        )
 
 
 @csrf_exempt
 def dataset_upload(request):
     """POST /api/datasets/upload/ — receives the admin's original CSV (as
-    multipart/form-data: "file", "admin_email"), saves it, auto-detects
+    multipart/form-data: "file"), saves it, auto-detects
     which dataset it is from its own column structure (see
     dataset_detection.py), and runs the matching forecasting pipeline on it:
 
@@ -760,15 +773,13 @@ def dataset_upload(request):
     if request.method != 'POST':
         return JsonResponse({'detail': 'الطريقة غير مسموحة.'}, status=405)
 
-    auth_error = _require_admin(request)
+    admin_email, auth_error = _require_admin(request)
     if auth_error:
         return auth_error
 
     uploaded = request.FILES.get('file')
     if uploaded is None:
         return JsonResponse({'detail': 'الملف مطلوب.'}, status=400)
-
-    admin_email = request.POST.get('admin_email', '')
 
     # Saved under its own unique name so it's never overwritten by another
     # upload, and stays on disk even if detection or the pipeline below
