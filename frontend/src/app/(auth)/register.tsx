@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  LayoutChangeEvent,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -17,6 +18,15 @@ import LocationFields from '../../components/LocationFields';
 import { register } from '../../services/authApi';
 import { isStrongPassword } from '../../utils/validation';
 
+// Same rule as the server (05XXXXXXXX, 5XXXXXXXX, +9665XXXXXXXX, 9665XXXXXXXX).
+const SAUDI_MOBILE = /^(?:\+?966|0)?5[0-9]{8}$/;
+
+// Arabic-Indic digits are accepted by the server too.
+const cleanPhone = (value: string) =>
+  value
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+    .replace(/[\s\-()]/g, '');
+
 export default function RegisterScreen() {
   const router = useRouter();
 
@@ -24,6 +34,11 @@ export default function RegisterScreen() {
   const [errorVisible, setErrorVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorText, setErrorText] = useState({ title: '', message: ''});
+  // Problems shown under each field (key = field name, value = message).
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const scrollRef = useRef<ScrollView>(null);
+  const fieldY = useRef<Record<string, number>>({});
+  const formY = useRef(0);
 
   const showError = (title: string, message: string) => {
     setErrorText({ title, message });
@@ -45,52 +60,81 @@ const [form, setForm] = useState({
   confirmPassword: '',
 });
 
-const setField = (key: keyof typeof form) => (value: string) =>
+const clearError = (key: string) =>
+  setErrors((prev) => {
+    if (!(key in prev)) return prev;
+    const { [key]: _removed, ...rest } = prev;
+    return rest;
+  });
+
+const setField = (key: keyof typeof form) => (value: string) => {
   setForm((prev) => ({ ...prev, [key]: value }));
+  clearError(key);
+  if (key === 'password') clearError('confirmPassword');
+  // A password mismatch marks both fields; fixing either one clears the red border on the other.
+  if (key === 'confirmPassword' && errors.password === '') clearError('password');
+};
+
+const rememberY = (key: string) => (event: LayoutChangeEvent) => {
+  fieldY.current[key] = event.nativeEvent.layout.y;
+};
 
 // Region and city always come from the server's list, exactly as received.
-const setLocation = ({ region, city }: { region: string; city: string }) =>
+const setLocation = ({ region, city }: { region: string; city: string }) => {
   setForm((prev) => ({ ...prev, region, city }));
+  if (region && city) clearError('location');
+};
 
 const handleCreate = async () => {
   if (loading) return;
 
-  const required =
-    userType === 'farmer'
-      ? [
-          form.fullName,
-          form.email,
-          form.phone,
-          form.farmName,
-          form.city,
-          form.region,
-          form.password,
-          form.confirmPassword,
-        ]
-      : [
-          form.company,
-          form.email,
-          form.phone,
-          form.city,
-          form.region,
-          form.password,
-          form.confirmPassword,
-        ];
+  const found: Record<string, string> = {};
+  const missing = 'هذا الحقل مطلوب';
 
-  if (required.some((v) => !v.trim())) {
-    showError(
-      'تعذر إنشاء الحساب',
-      'يرجى التحقق من البيانات المدخلة\nوتعبئة جميع الحقول المطلوبة'
-    );
+  if (userType === 'farmer') {
+    if (!form.fullName.trim()) found.fullName = missing;
+    if (!form.farmName.trim()) found.farmName = missing;
+  } else if (!form.company.trim()) {
+    found.company = missing;
+  }
+
+  if (!form.email.trim()) found.email = missing;
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+    found.email = 'البريد الإلكتروني غير صحيح';
+  }
+
+  if (!form.phone.trim()) found.phone = missing;
+  else if (!SAUDI_MOBILE.test(cleanPhone(form.phone))) {
+    found.phone = 'رقم الجوال غير صحيح، مثال: 05XXXXXXXX';
+  }
+
+  if (!form.region || !form.city) found.location = 'يرجى اختيار المنطقة والمدينة';
+
+  if (!form.password) found.password = missing;
+  else if (!isStrongPassword(form.password)) {
+    found.password = 'كلمة المرور لا تستوفي المتطلبات أدناه';
+  }
+
+  if (!form.confirmPassword) found.confirmPassword = missing;
+  else if (form.password !== form.confirmPassword) {
+    found.confirmPassword = 'كلمتا المرور غير متطابقتين';
+    // Empty message = red border only, so the text isn't shown twice.
+    if (!found.password) found.password = '';
+  }
+
+  setErrors(found);
+
+  // Scroll to the first field with a problem (top to bottom order of the form).
+  const order = [
+    'fullName', 'company', 'email', 'phone', 'farmName',
+    'location', 'password', 'confirmPassword',
+  ];
+  const first = order.find((key) => found[key]);
+  if (first) {
+    const y = formY.current + (fieldY.current[first] ?? 0);
+    scrollRef.current?.scrollTo({ y: Math.max(0, y - 120), animated: true });
     return;
   }
-  if (!isStrongPassword(form.password)) {
-  showError(
-    'كلمة المرور ضعيفة',
-    'يرجى اختيار كلمة مرور تستوفي متطلبات الأمان'
-  );
-  return;
-}
 
   setLoading(true);
   try {
@@ -129,6 +173,7 @@ const handleCreate = async () => {
   return (
     <SafeAreaView style={styles.safeArea}> 
     <ScrollView
+      ref={scrollRef}
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
@@ -194,20 +239,26 @@ const handleCreate = async () => {
       </View>
 
     {/* Form */}
-    <View style={styles.formContainer}>
+    <View style={styles.formContainer} onLayout={(e) => { formY.current = e.nativeEvent.layout.y; }}>
       {userType === 'farmer' ? (
         <Input
+          key="fullName"
           placeholder="الاسم الكامل *"
           icon="person-outline"
           value={form.fullName}
           onChangeText={setField('fullName')}
+        error={errors.fullName}
+        onLayout={rememberY('fullName')}
         />
       ) : (
         <Input
+          key="company"
           placeholder="اسم الشركة *"
           icon="business-outline"
           value={form.company}
           onChangeText={setField('company')}
+        error={errors.company}
+        onLayout={rememberY('company')}
         />
       )}
 
@@ -217,6 +268,8 @@ const handleCreate = async () => {
         keyboardType="email-address"
         value={form.email}
         onChangeText={setField('email')}
+        error={errors.email}
+        onLayout={rememberY('email')}
       />
 
       <Input
@@ -225,6 +278,8 @@ const handleCreate = async () => {
         keyboardType="phone-pad"
         value={form.phone}
         onChangeText={setField('phone')}
+        error={errors.phone}
+        onLayout={rememberY('phone')}
       />
 
       {userType === 'farmer' && (
@@ -234,13 +289,18 @@ const handleCreate = async () => {
             icon="business-outline"
             value={form.farmName}
             onChangeText={setField('farmName')}
+        error={errors.farmName}
+        onLayout={rememberY('farmName')}
           />
 
-          <LocationFields
-            region={form.region}
-            city={form.city}
-            onChange={setLocation}
-          />
+          <View onLayout={rememberY('location')}>
+            <LocationFields
+              region={form.region}
+              city={form.city}
+              onChange={setLocation}
+            />
+            {errors.location ? <Text style={styles.fieldError}>{errors.location}</Text> : null}
+          </View>
 
           <Input
             placeholder="العنوان"
@@ -260,11 +320,14 @@ const handleCreate = async () => {
 
       {userType === 'buyer' && (
         <>
-          <LocationFields
-            region={form.region}
-            city={form.city}
-            onChange={setLocation}
-          />
+          <View onLayout={rememberY('location')}>
+            <LocationFields
+              region={form.region}
+              city={form.city}
+              onChange={setLocation}
+            />
+            {errors.location ? <Text style={styles.fieldError}>{errors.location}</Text> : null}
+          </View>
 
           <Input
             placeholder="رقم السجل التجاري"
@@ -281,6 +344,8 @@ const handleCreate = async () => {
         secureTextEntry
         value={form.password}
         onChangeText={setField('password')}
+        error={errors.password}
+        onLayout={rememberY('password')}
       />
 
       <Input
@@ -289,6 +354,8 @@ const handleCreate = async () => {
         secureTextEntry
         value={form.confirmPassword}
         onChangeText={setField('confirmPassword')}
+        error={errors.confirmPassword}
+        onLayout={rememberY('confirmPassword')}
       />
 
         {/* Password requirements */}
@@ -345,6 +412,8 @@ type InputProps = {
   secureTextEntry?: boolean;
   value: string;
   onChangeText: (text: string) => void;
+  error?: string;
+  onLayout?: (event: LayoutChangeEvent) => void;
 };
 
 function Input({
@@ -354,12 +423,15 @@ function Input({
   secureTextEntry = false,
   value, 
   onChangeText,
+  error,
+  onLayout,
 }: InputProps) {
   // Password fields get an eye button on the left to show / hide what was typed.
   const [passwordVisible, setPasswordVisible] = useState(false);
 
   return (
-    <View style={styles.inputContainer}>
+    <View onLayout={onLayout}>
+    <View style={[styles.inputContainer, error !== undefined ? styles.inputInvalid : null]}>
       {secureTextEntry && (
         <Pressable onPress={() => setPasswordVisible((prev) => !prev)} hitSlop={8}>
           <Ionicons
@@ -387,6 +459,8 @@ function Input({
         color="#9AA5B5"
         style={styles.inputIcon}
       />
+    </View>
+    {error ? <Text style={styles.fieldError}>{error}</Text> : null}
     </View>
   );
 }
@@ -518,6 +592,20 @@ container: {
     alignItems: 'center',
     marginBottom: 10,
     paddingHorizontal: 16,
+  },
+
+  inputInvalid: {
+    borderColor: '#D92D20',
+    backgroundColor: '#FFF6F5',
+  },
+
+  fieldError: {
+    color: '#D92D20',
+    fontSize: 12.5,
+    textAlign: 'right',
+    marginTop: -4,
+    marginBottom: 8,
+    paddingHorizontal: 12,
   },
 
   input: {

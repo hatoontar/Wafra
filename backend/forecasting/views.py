@@ -219,6 +219,18 @@ def _region_variants(region):
     return {region, bare, f'منطقة {bare}', f'المنطقة {bare}'}
 
 
+def _average_ratings(farmer_emails):
+    """{farmer_email: average score} from the RATING table, one query."""
+    totals = {}
+    try:
+        for row in Rating.objects.filter(farmer_email__in=farmer_emails):
+            total, count = totals.get(row.farmer_email, (0.0, 0))
+            totals[row.farmer_email] = (total + float(row.score), count + 1)
+    except DatabaseError:
+        return {}
+    return {email: round(total / count, 1) for email, (total, count) in totals.items()}
+
+
 def farms_list(request):
     """GET /api/farms/ — one endpoint, two filters:
 
@@ -503,6 +515,13 @@ def agreements_create(request):
     return JsonResponse({'success': True, 'date': agreement.date.isoformat(), 'created': False})
 
 
+def _store_farmer_average(farmer):
+    """Keep FARMER.rating equal to the average of the farm's RATING rows."""
+    average = _average_ratings([farmer.email]).get(farmer.email, 0)
+    farmer.rating = average
+    farmer.save(update_fields=['rating'])
+
+
 @csrf_exempt
 def ratings_create(request):
     """POST /api/ratings/ — the buyer's rating for a farm, after an order."""
@@ -556,6 +575,7 @@ def ratings_create(request):
             # Older duplicates (from before this rule) would still count in the average.
             for duplicate in existing[1:]:
                 duplicate.delete()
+            _store_farmer_average(farmer)
             return JsonResponse({'success': True, 'score': score}, status=200)
         Rating.objects.create(
             rating_id=_new_id(),
@@ -563,6 +583,7 @@ def ratings_create(request):
             buyer_email=buyer_email,
             farmer_email=farmer.email,
         )
+        _store_farmer_average(farmer)
     except DatabaseError:
         return JsonResponse({'detail': 'Rating table not available.'}, status=503)
 

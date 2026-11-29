@@ -8,7 +8,7 @@ import type { BuyerOrderRequest, BuyerOrderStatus } from '@/data/buyer-mock-data
 // Width of the avatar + gap, so the rows below line up with the name text.
 const AVATAR_INSET = 38 + WafraSpacing.md;
 // Pending cards use a bigger avatar, so their rows line up with the name a bit further in.
-const PENDING_AVATAR = 56;
+const PENDING_AVATAR = 46;
 const PENDING_INSET = PENDING_AVATAR + WafraSpacing.md;
 
 // Colors and text for each order status.
@@ -45,7 +45,7 @@ export function OrderRequestCard({ order, onViewAgreement, onRate }: OrderReques
           <View style={[styles.avatar, !isPast && styles.avatarPending]}>
             <MaterialCommunityIcons
               name="sprout"
-              size={isPast ? 20 : 26}
+              size={isPast ? 20 : 22}
               color={WafraColors.primaryDark}
             />
           </View>
@@ -195,11 +195,11 @@ const styles = StyleSheet.create({
     paddingRight: PENDING_INSET,
   },
   statusBadgeLarge: {
-    paddingHorizontal: WafraSpacing.xl,
-    paddingVertical: 10,
+    paddingHorizontal: WafraSpacing.lg,
+    paddingVertical: 7,
   },
   statusTextLarge: {
-    fontSize: 14,
+    fontSize: 13,
   },
   avatar: {
     width: 38,
@@ -227,12 +227,12 @@ const styles = StyleSheet.create({
   },
   quantityValue: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '600',
     color: WafraColors.text,
   },
   priceValue: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '600',
     color: WafraColors.primary,
   },
   priceUnit: {

@@ -330,6 +330,7 @@ const handleCropCare = (item: Produce) => {
       <AddProduceModal
         visible={isAddModalVisible}
         onClose={() => setIsAddModalVisible(false)}
+        existingNames={produce.map((item) => item.name)}
         onSubmit={handleSubmitNewProduce}
         />
       <EditProduceModal

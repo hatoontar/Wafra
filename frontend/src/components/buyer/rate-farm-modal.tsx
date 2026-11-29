@@ -86,6 +86,10 @@ export function RateFarmModal({ visible, initialScore = 0, onClose, onSubmit }: 
               ))}
             </View>
 
+            {showRatingRequiredError ? (
+              <Text style={styles.failedText}>يرجى اختيار تقييم قبل الإرسال</Text>
+            ) : null}
+
             {submitFailed ? (
               <Text style={styles.failedText}>تعذر إرسال التقييم، حاول مرة أخرى</Text>
             ) : null}
@@ -114,23 +118,6 @@ export function RateFarmModal({ visible, initialScore = 0, onClose, onSubmit }: 
           </View>
         </View>
 
-        {showRatingRequiredError ? (
-          <View style={[StyleSheet.absoluteFill, styles.errorOverlay]}>
-            <View style={styles.errorCard}>
-              <View style={styles.errorCardHeader}>
-                <Text style={styles.errorCardTitle}>التقييم مطلوب</Text>
-              </View>
-              <View style={styles.errorCardBody}>
-                <Text style={styles.errorCardMessage}>يرجى اختيار تقييم قبل الإرسال</Text>
-                <Pressable
-                  style={styles.errorCardButton}
-                  onPress={() => setShowRatingRequiredError(false)}>
-                  <Text style={styles.errorCardButtonText}>حسنًا</Text>
-                </Pressable>
-              </View>
-            </View>
-          </View>
-        ) : null}
       </View>
     </Modal>
   );
@@ -183,7 +170,7 @@ const styles = StyleSheet.create({
   failedText: {
     textAlign: 'center',
     fontSize: 13,
-    color: '#EF4444',
+    color: '#D92D20',
   },
   buttonDisabled: {
     opacity: 0.6,
@@ -220,54 +207,5 @@ const styles = StyleSheet.create({
     color: WafraColors.textSecondary,
     fontWeight: '700',
     fontSize: 14,
-  },
-  // The "rating required" error card, drawn on top of the rating form.
-  errorOverlay: {
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: WafraSpacing.xl,
-    zIndex: 9999,
-    elevation: 10,
-  },
-  errorCard: {
-    width: '100%',
-    maxWidth: 300,
-    borderRadius: WafraRadius.large,
-    overflow: 'hidden',
-    elevation: 10,
-  },
-  errorCardHeader: {
-    backgroundColor: '#EF4444',
-    paddingVertical: WafraSpacing.md,
-    alignItems: 'center',
-  },
-  errorCardTitle: {
-    color: WafraColors.textOnPrimary,
-    fontWeight: '700',
-    fontSize: 15,
-  },
-  errorCardBody: {
-    backgroundColor: WafraColors.card,
-    alignItems: 'center',
-    gap: WafraSpacing.md,
-    paddingVertical: WafraSpacing.lg,
-    paddingHorizontal: WafraSpacing.lg,
-  },
-  errorCardMessage: {
-    fontSize: 13,
-    color: WafraColors.text,
-    textAlign: 'center',
-  },
-  errorCardButton: {
-    backgroundColor: '#F3F4F6',
-    borderRadius: WafraRadius.pill,
-    paddingVertical: WafraSpacing.sm,
-    paddingHorizontal: WafraSpacing.xxl,
-  },
-  errorCardButtonText: {
-    color: WafraColors.text,
-    fontWeight: '600',
-    fontSize: 13,
   },
 });

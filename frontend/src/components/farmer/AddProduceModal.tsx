@@ -17,9 +17,6 @@ import { CropOption, getCropOptions } from '../../services/api';
 import ErrorModal from './ErrorModal';
 
 // The crop list (names, categories, order) comes from GET /api/crops.
-const VALIDATION_TITLE = 'بيانات غير صحيحة';
-const VALIDATION_MESSAGE = 'يرجى إدخال اسم المحصول والسعر والكمية بشكل صحيح';
-const READY_MESSAGE = 'السعر والكمية مطلوبان عندما يكون المحصول جاهزًا للبيع';
 const AVAILABILITY_OPTIONS = ['جاهز', 'غير جاهز'];
 
 // Makes Arabic search forgiving: "تفاح" finds "تفّاح", "أ/إ/آ" match "ا", "ة" matches "ه".
@@ -44,6 +41,8 @@ export type NewProduceInput = {
 type AddProduceModalProps = {
   visible: boolean;
   onClose: () => void;
+  // Crops the farmer already has, so the same crop cannot be added twice.
+  existingNames?: string[];
   // Return an error message to show it in the popup, or nothing on success.
   onSubmit: (data: NewProduceInput) => void | Promise<string | undefined>;
 };
@@ -51,6 +50,7 @@ type AddProduceModalProps = {
 export default function AddProduceModal({
   visible,
   onClose,
+  existingNames = [],
   onSubmit,
 }: AddProduceModalProps) {
   const [cropName, setCropName] = useState('');
@@ -60,8 +60,10 @@ export default function AddProduceModal({
   const [cropDropdownOpen, setCropDropdownOpen] = useState(false);
   const [availabilityDropdownOpen, setAvailabilityDropdownOpen] = useState(false);
   const [errorVisible, setErrorVisible] = useState(false);
-  const [errorTitle, setErrorTitle] = useState(VALIDATION_TITLE);
-  const [errorMessage, setErrorMessage] = useState(VALIDATION_MESSAGE);
+  // Problems shown under each field.
+  const [fieldErrors, setFieldErrors] = useState<{ crop?: string; price?: string; quantity?: string }>({});
+  const [errorTitle, setErrorTitle] = useState('تعذر إضافة المحصول');
+  const [errorMessage, setErrorMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [crops, setCrops] = useState<CropOption[]>([]);
   const [cropsLoading, setCropsLoading] = useState(false);
@@ -97,6 +99,7 @@ export default function AddProduceModal({
     setCropDropdownOpen(false);
     setAvailabilityDropdownOpen(false);
     setCropSearch('');
+    setFieldErrors({});
   };
 
   const handleClose = () => {
@@ -119,22 +122,26 @@ export default function AddProduceModal({
     if (submitting) return;
 
     // Price and quantity are required only when the crop is ready for sale.
-    const priceOk = isReady ? isPositiveNumber(price) : !price.trim() || isPositiveNumber(price);
-    const quantityOk = isReady
-      ? isPositiveNumber(quantity)
-      : !quantity.trim() || isPositiveNumber(quantity);
     const category = crops.find((crop) => crop.produce_name === cropName)?.category;
+    const found: { crop?: string; price?: string; quantity?: string } = {};
 
-    if (!cropName || !category || !priceOk || !quantityOk) {
-      setErrorTitle(VALIDATION_TITLE);
-      setErrorMessage(
-        isReady && (!price.trim() || !quantity.trim())
-          ? READY_MESSAGE
-          : VALIDATION_MESSAGE
-      );
-      setErrorVisible(true);
-      return;
+    if (!cropName || !category) found.crop = 'يرجى اختيار المحصول';
+    else if (existingNames.includes(cropName)) found.crop = 'هذا المحصول مضاف مسبقًا';
+
+    if (!price.trim()) {
+      if (isReady) found.price = 'السعر مطلوب';
+    } else if (!isPositiveNumber(price)) {
+      found.price = 'أدخل سعرًا صحيحًا أكبر من صفر';
     }
+
+    if (!quantity.trim()) {
+      if (isReady) found.quantity = 'الكمية مطلوبة';
+    } else if (!isPositiveNumber(quantity)) {
+      found.quantity = 'أدخل كمية صحيحة أكبر من صفر';
+    }
+
+    setFieldErrors(found);
+    if (found.crop || found.price || found.quantity || !category) return;
 
     setSubmitting(true);
     try {
@@ -181,7 +188,7 @@ export default function AddProduceModal({
             {/* Crop name dropdown */}
             <Text style={styles.label}>اسم المحصول *</Text>
             <Pressable
-              style={styles.dropdownField}
+              style={[styles.dropdownField, !!fieldErrors.crop && styles.fieldInvalid]}
               onPress={() => {
                 setCropDropdownOpen((prev) => !prev);
                 setCropSearch('');
@@ -198,6 +205,10 @@ export default function AddProduceModal({
                 {cropName || 'اختر المحصول'}
               </Text>
             </Pressable>
+
+            {fieldErrors.crop && !cropDropdownOpen ? (
+              <Text style={styles.fieldError}>{fieldErrors.crop}</Text>
+            ) : null}
 
             {cropDropdownOpen && (
               <View style={styles.dropdownList}>
@@ -247,14 +258,22 @@ export default function AddProduceModal({
                   filteredCrops.map((option) => (
                     <Pressable
                       key={option.produce_name}
-                      style={styles.dropdownOption}
+                      style={[
+                        styles.dropdownOption,
+                        existingNames.includes(option.produce_name) && styles.dropdownOptionTaken,
+                      ]}
+                      disabled={existingNames.includes(option.produce_name)}
                       onPress={() => {
                         setCropName(option.produce_name);
+                        setFieldErrors((prev) => ({ ...prev, crop: undefined }));
                         setCropDropdownOpen(false);
                         setCropSearch('');
                       }}
                     >
                       <Text style={styles.dropdownOptionText}>{option.produce_name}</Text>
+                      {existingNames.includes(option.produce_name) && (
+                        <Text style={styles.takenText}>مضاف</Text>
+                      )}
                     </Pressable>
                   ))}
                 </ScrollView>
@@ -282,6 +301,10 @@ export default function AddProduceModal({
                     style={styles.dropdownOption}
                     onPress={() => {
                       setAvailability(option);
+                      // Price and quantity are optional when not ready, so drop their "required" errors.
+                      if (option !== 'جاهز') {
+                        setFieldErrors((prev) => ({ ...prev, price: undefined, quantity: undefined }));
+                      }
                       setAvailabilityDropdownOpen(false);
                     }}
                   >
@@ -294,26 +317,34 @@ export default function AddProduceModal({
             {/* Price */}
             <Text style={styles.label}>{isReady ? 'السعر *' : 'السعر (اختياري)'}</Text>
             <TextInput
-              style={styles.textField}
+              style={[styles.textField, !!fieldErrors.price && styles.fieldInvalid]}
               placeholder="مثال: 10 ريال / كجم"
               placeholderTextColor="#9AA3B2"
               textAlign="right"
               keyboardType="numeric"
               value={price}
-              onChangeText={setPrice}
+              onChangeText={(text) => {
+                setPrice(text);
+                setFieldErrors((prev) => ({ ...prev, price: undefined }));
+              }}
             />
+            {fieldErrors.price ? <Text style={styles.fieldError}>{fieldErrors.price}</Text> : null}
 
             {/* Quantity */}
             <Text style={styles.label}>{isReady ? 'الكمية *' : 'الكمية (اختياري)'}</Text>
             <TextInput
-              style={styles.textField}
+              style={[styles.textField, !!fieldErrors.quantity && styles.fieldInvalid]}
               placeholder="مثال: 500 كجم"
               placeholderTextColor="#9AA3B2"
               textAlign="right"
               keyboardType="numeric"
               value={quantity}
-              onChangeText={setQuantity}
+              onChangeText={(text) => {
+                setQuantity(text);
+                setFieldErrors((prev) => ({ ...prev, quantity: undefined }));
+              }}
             />
+            {fieldErrors.quantity ? <Text style={styles.fieldError}>{fieldErrors.quantity}</Text> : null}
 
             {/* Buttons */}
             <View style={styles.buttonsRow}>
@@ -480,6 +511,32 @@ const styles = StyleSheet.create({
     color: '#1F2937',
     textAlign: 'right',
     marginBottom: 16,
+  },
+
+  dropdownOptionTaken: {
+    opacity: 0.45,
+    flexDirection: 'row-reverse',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+
+  takenText: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+
+  fieldInvalid: {
+    borderColor: '#D92D20',
+    backgroundColor: '#FFF6F5',
+  },
+
+  fieldError: {
+    color: '#D92D20',
+    fontSize: 12.5,
+    textAlign: 'right',
+    marginTop: -12,
+    marginBottom: 14,
+    paddingHorizontal: 6,
   },
 
   errorText: {

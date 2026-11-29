@@ -239,19 +239,26 @@ def list_produce(farmer):
 def add_produce(request, farmer):
     body = read_json(request)
     category = choice_value(body, 'category', CATEGORIES)
+    produce_name = text_value(body, 'produce_name', 100)
+    price = number_value(body, 'price', float)
+    quantity = number_value(body, 'quantity', int)
+    availability = choice_value(body, 'availability', AVAILABILITY)
 
     with transaction.atomic():
-    
-     produce = Produce.objects.create(
-        produce_id='P' + uuid.uuid4().hex[:9],
-        produce_name=text_value(body, 'produce_name', 100),
-        price=number_value(body, 'price', float),
-        quantity=number_value(body, 'quantity', int),
-        availability=choice_value(body, 'availability', AVAILABILITY),
-        category=category,
-        farmer_email=farmer.email,
-        recommendation_id=recommendation_id_for_produce_category(category),
-    )
+        # A farmer lists each crop once; change its price or quantity with Edit instead.
+        if Produce.objects.filter(farmer_email=farmer.email, produce_name=produce_name).exists():
+            raise ApiError(409, 'DUPLICATE_PRODUCE', 'هذا المحصول مضاف مسبقًا')
+
+        produce = Produce.objects.create(
+            produce_id='P' + uuid.uuid4().hex[:9],
+            produce_name=produce_name,
+            price=price,
+            quantity=quantity,
+            availability=availability,
+            category=category,
+            farmer_email=farmer.email,
+            recommendation_id=recommendation_id_for_produce_category(category),
+        )
 
     link_produce_to_forecasts(produce)
     return JsonResponse(
@@ -292,6 +299,14 @@ def update_produce(request, farmer):
 def delete_produce(request, farmer):
     produce = own_produce(farmer, request.GET.get('produce_id'))
     with transaction.atomic():
+        # A crop with a buyer request still waiting cannot be deleted: the request would
+        # lose its crop name. The farmer accepts or rejects those requests first.
+        if OrderRequest.objects.filter(produce_id=produce.produce_id, status='Pending').exists():
+            raise ApiError(
+                409,
+                'PRODUCE_HAS_PENDING_REQUESTS',
+                'لا يمكن حذف المحصول لوجود طلبات قيد الانتظار عليه، اقبلها أو ارفضها أولًا',
+            )
         For.objects.filter(produce_id=produce.produce_id).delete()
         produce.delete()
     return JsonResponse({'message': 'تم حذف المحصول', 'produce_id': produce.produce_id})

@@ -34,7 +34,9 @@ export function FarmProfileCard({ farm, onShowProduce }: FarmProfileCardProps) {
             <Text style={styles.cropCountText}>{formatCropCount(farm.cropCount)}</Text>
             <View style={styles.ratingBlock}>
               <FontAwesome name="star" size={14} color={WafraColors.warning} />
-              <Text style={styles.ratingText}>{farm.rating.toFixed(1)}</Text>
+              <Text style={styles.ratingText}>
+                {farm.rating > 0 ? farm.rating.toFixed(1) : 'جديدة'}
+              </Text>
             </View>
           </View>
 

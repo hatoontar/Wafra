@@ -34,11 +34,11 @@ const handleContinue = async () => {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   if (!trimmed) {
-    setError('الرجاء إدخال البريد الإلكتروني');
+    setError('هذا الحقل مطلوب');
     return;
   }
   if (!emailRegex.test(trimmed)) {
-    showPopup('بريد إلكتروني غير صالح', 'يرجى إدخال بريد إلكتروني بالصيغة الصحيحة');
+    setError('البريد الإلكتروني غير صحيح');
     return;
   }
 
@@ -49,7 +49,7 @@ const handleContinue = async () => {
     router.push({ pathname: '/verify-otp', params: { email: trimmed } });
   } catch (err) {
     if (err instanceof ApiError && err.code === 'ACCOUNT_NOT_FOUND') {
-      showPopup('الحساب غير موجود', 'لا يوجد حساب مرتبط بهذا البريد الإلكتروني');
+      setError('لا يوجد حساب مرتبط بهذا البريد الإلكتروني');
     } else {
       // e.g. no connection, email could not be sent, too many requests
       showPopup(
@@ -89,7 +89,7 @@ const handleContinue = async () => {
         </Text>
 
         {/* Email Input */}
-        <View style={styles.inputContainer}>
+        <View style={[styles.inputContainer, error ? styles.inputInvalid : null]}>
           <TextInput
             style={styles.input}
             placeholder="أدخل بريدك الإلكتروني"
@@ -235,6 +235,11 @@ const styles = StyleSheet.create({
     color: '#374151',
   },
 
+  inputInvalid: {
+    borderColor: '#D92D20',
+    backgroundColor: '#FFF6F5',
+  },
+
   icon: {
     position: 'absolute',
     right: 16,
@@ -287,8 +292,8 @@ const styles = StyleSheet.create({
 
     errorText: {
     width: '100%',
-    color: '#E53E3E',
-    fontSize: 14,
+    color: '#D92D20',
+    fontSize: 13,
     textAlign: 'right',
     marginTop: 8,
   },
