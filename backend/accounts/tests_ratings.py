@@ -81,3 +81,17 @@ class RatingTests(ApiTestCase):
 
     def test_an_unknown_farmer_email_is_a_404(self):
         self.assertEqual(self.rate(4, email='nobody@test.com').status_code, 404)
+
+    def test_farm_average_is_stored_and_shown_in_the_farms_list(self):
+        self.rate(5)
+        other = self.post('/api/auth/register', {**BUYER, 'email': 'other.buyer@example.com', 'phone': '0551112223', 'registrationNumber': 'CR-3003'}).json()['token']
+        self.post('/api/ratings/', {'farm_name': FARMER['farmName'], 'score': 4}, token=other)
+        self.assertEqual(float(Farmer.objects.get(email=FARMER['email']).rating), 4.5)
+        farms = self.client.get('/api/farms/').json()
+        farm = next(f for f in farms if f['email'] == FARMER['email'])
+        self.assertEqual(farm['rating'], 4.5)
+
+    def test_farm_without_ratings_shows_zero(self):
+        farms = self.client.get('/api/farms/').json()
+        farm = next(f for f in farms if f['email'] == FARMER['email'])
+        self.assertEqual(farm['rating'], 0)
