@@ -1,73 +1,15 @@
-"""
-Forecasting Code for Dataset 2 (Crop Requests) - FIVE MODELS (with Tuned ARIMA)
-==============================================================================
+﻿"""
+Evaluate annual crop request forecasting models using expanding-window validation.
 
-Input (created by the Cleaning Code, clean_crop_requests.py):
-    backend/data/crop_requests_grouped.csv      columns: crop, year, requests
+Compare Naive, ARIMA, Holt, XGBoost, and Tuned ARIMA using MAE as
+the primary metric, with RMSE and WAPE as supplementary metrics.
 
-This script does NOT group any crops and does NOT change the input file.
-"ورقيات" is already one crop in the input file.
+Select a model for each crop using the Naive-first rule.
+ARIMA tuning uses historical observations only.
+Negative forecasts are clipped to zero and logged.
 
-Models
-------
-Unchanged (same code and settings as the four-model script):
-    Naive, ARIMA(1,1,1), Holt, XGBoost
-New:
-    Tuned ARIMA
-
-Validation (unchanged): expanding-window, one-step-ahead expanding-window.
-    The first 4 observations of each crop are the initial training window and
-    every later year is a test point, predicted from the earlier years only.
-
-Tuned ARIMA
------------
-* 8 candidate orders (p, d, q), with each of p, d, q restricted to 0 or 1.
-* At EVERY expanding-window step the order is chosen again, using only the
-  history available at that step (the years before the test year):
-      - fit each order on history[:-2] and forecast the next known year,
-      - add that actual year and forecast the last known year,
-      - the order with the lowest MAE over these 2 validation forecasts wins
-        (ties: smaller p+d+q, then smaller order).
-  The test year itself is never used for tuning.
-* Tuning needs 6 known years (4 to fit + 2 to validate). With fewer, the
-  forecast is NOT produced and is NOT replaced by Naive: the row is marked
-  "not_eligible" and the crop-year is left out of the five-model comparison.
-* If no candidate order works, this is a genuine failure and Naive is used as fallback.
-
-Metrics
--------
-MAE is the primary evaluation metric. RMSE and WAPE are supplementary.
-For crop-level model selection, Naive is the default. An alternative is selected
-only when it has lower absolute error than Naive in a strict majority of the
-comparable test years for that crop. Among qualifying alternatives, the lowest
-MAE is selected. Crop-specific RMSE values for the selected models are saved for use in the
-separate 2026 forecasting script. Prediction intervals are calculated there.
-
-Fair comparison
----------------
-* Finite negative forecasts are clipped to zero and individually recorded,
-  including ARIMA internal-validation forecasts.
-* Genuine model failures (fit errors or non-finite forecasts) use a Naive
-  fallback, matching the Dataset 3 script. Failures and fallbacks are recorded.
-* Tuned ARIMA not-eligible rows remain without a forecast; they are not failures.
-* Because Tuned ARIMA needs 6 known years, it has fewer forecasts than the
-  other models. The FIVE-MODEL comparison therefore uses only the crop-years
-  where ALL five models produced a forecast (the shared set).
-* Two four-model tables are also saved, so the effect of adding Tuned ARIMA
-  can be seen: the four models on all their crop-years (the previous result)
-  and the four models on the same shared set as the five-model table.
-* Negative forecasts are clipped to 0 during tuning and testing. Every
-  clipping event is saved with its crop, year, model, stage and original value.
-
-Output folder (separate from the four-model results):
-    model_comparison_dataset2_grouped/
-
-Input checks (the script stops with an error if one fails)
-----------------------------------------------------------
-* none of the six original leafy crop names is in the input
-* "ورقيات" exists
-* no duplicate crop-year records
-* every crop has consecutive years
+Outputs include model comparisons, selected models, error metrics,
+forecast charts, and clipping and failure logs.
 """
 
 import warnings
@@ -97,7 +39,7 @@ HERE = Path(__file__).resolve().parent
 
 DATA_PATH = HERE.parent / "data" / "crop_requests_grouped.csv"
 
-# New folder: the previous four-model results are never overwritten.
+# Model comparison output directory.
 OUTPUT_DIR = HERE / "model_comparison_dataset2_grouped"
 CHARTS_DIR = OUTPUT_DIR / "charts"
 
@@ -106,7 +48,7 @@ N_LAGS = 3
 
 SHOW_PLOTS = False   # True opens a window for every chart
 
-# The four existing models (unchanged) and the new fifth model.
+# Candidate forecasting models.
 BASE_MODELS = ["Naive", "ARIMA", "Holt", "XGBoost"]
 TUNED_NAME = "Tuned ARIMA"
 MODELS = BASE_MODELS + [TUNED_NAME]
@@ -139,8 +81,7 @@ MARKERS = {
     "Tuned ARIMA": "P"
 }
 
-# Names used only to CHECK the input. The grouping itself is done
-# in the Cleaning Code.
+# Leafy crop names used to validate the grouped dataset.
 LEAFY_NAME = "ورقيات"
 ORIGINAL_LEAFY_NAMES = [
     "خس",       # Lettuce
@@ -286,8 +227,7 @@ def load_data():
 # ============================================================
 # 3. MODEL IMPLEMENTATIONS
 # ============================================================
-# Each function returns one number and RAISES an error if it fails.
-# Failures are recorded in one place: forecast_one_model().
+# Model functions return a single forecast and raise errors on failure.
 
 def naive_forecast(history):
     """
@@ -297,9 +237,7 @@ def naive_forecast(history):
 
 
 def arima_forecast(history, order=(1, 1, 1)):
-    """
-    ARIMA(1,1,1), one step ahead.
-    """
+    """Generate a one-year-ahead ARIMA forecast using the specified order."""
 
     model = ARIMA(
         np.asarray(history, dtype=float),
@@ -402,7 +340,7 @@ def xgb_forecast(history, n_lags=3):
 
 
 # ============================================================
-# 3b. TUNED ARIMA (new fifth model)
+# 3b. TUNED ARIMA
 # ============================================================
 
 def record_clipped_forecast(
@@ -585,7 +523,7 @@ def forecast_one_model(
         }
 
     except Exception as exc:
-        # Match Dataset 3: Naive fallback is reserved for genuine failures.
+        # Use Naive if the forecasting model fails.
         fallback_prediction = float(history[-1])
 
         failure_rows.append({
@@ -642,7 +580,7 @@ def calculate_metrics(actuals, predictions):
 
 
 # ============================================================
-# 5. expanding-window VALIDATION FOR ONE CROP
+# 5.  EXPANDING-WINDOW VALIDATION FOR ONE CROP
 # ============================================================
 
 def expanding_window_validation(
@@ -653,13 +591,8 @@ def expanding_window_validation(
     failure_rows
 ):
     """
-    Expanding-window expanding-window validation.
-
-    Start with MIN_TRAIN_YEARS, forecast the next year using only earlier
-    actual observations, then add the actual test-year value to history.
-
-    Tuned ARIMA requires TUNED_MIN_HISTORY known years. If it is not eligible,
-    no forecast is produced for that crop-year.
+    Evaluate one-year-ahead forecasts using an expanding training window.
+    Tuned ARIMA requires at least six historical observations.
     """
     values = series.values.astype(float)
     years = series.index.to_numpy(dtype=int)
@@ -850,14 +783,12 @@ def run_all_models(crop_series):
             pd.DataFrame(failure_rows),
         )
 
-    # Set 1: crop-years where the four existing models all have a forecast
-    #        (this is the previous four-model comparison).
+    # Crop-years with forecasts from all four baseline models.
     predictions_df["in_four_model_set"] = shared_flag(
         predictions_df, BASE_MODELS
     )
 
-    # Set 2: crop-years where ALL FIVE models have a forecast
-    #        (the shared set used for the five-model comparison).
+    # Crop-years with forecasts from all five models.
     predictions_df["in_shared_set"] = shared_flag(
         predictions_df, MODELS
     )
@@ -987,14 +918,10 @@ def summarize(predictions_df, models, flag_column):
 
 def create_crop_model_selection(predictions_df, clipping_df):
     """
-    Select one model per crop using the professor's Naive-default rule.
+     Select one model per crop using the Naive-first rule.
 
-    A candidate must beat Naive (lower absolute error) in a strict majority
-    of the test years where BOTH models produced a forecast. The number of
-    comparable test forecasts is reported for every candidate. If no
-    alternative qualifies, Naive remains selected. Among qualifying
-    alternatives, the one with the lowest MAE on its pairwise comparable
-    years is selected.
+    An alternative must beat Naive in a strict majority of comparable
+    test years. Among qualifying models, select the one with the lowest MAE.
     """
 
     rows = []
@@ -1144,7 +1071,7 @@ def create_crop_model_selection(predictions_df, clipping_df):
             "Selected model test forecasts clipped to 0": chosen_clipped_test,
             "Selected model tuning forecasts clipped to 0": chosen_clipped_tuning,
             "Clipping review": (
-                "Review clipping frequency; professor advises Naive if clipping is frequent."
+                                "Review clipping frequency and consider Naive if clipping is frequent."
                 if chosen_clipped_test > 0 or chosen_clipped_tuning > 0
                 else "No clipping recorded for selected model."
             ),
@@ -1446,11 +1373,11 @@ def save_results(
     save_csv(five_overall, "model_comparison_results.csv")
     save_csv(five_by_crop, "model_comparison_by_crop.csv")
 
-    # Previous four-model comparison (all crop-years of the four models).
+        # Four-model comparison using all available shared test years.
     save_csv(four_all_overall, "model_comparison_four_models_all_points.csv")
     save_csv(four_all_by_crop, "model_comparison_four_models_all_points_by_crop.csv")
 
-    # The four models on the SAME shared set as the five-model table.
+    # Four-model comparison using the five-model shared set.
     save_csv(four_shared_overall, "model_comparison_four_models_shared_set.csv")
     save_csv(four_shared_by_crop, "model_comparison_four_models_shared_set_by_crop.csv")
 

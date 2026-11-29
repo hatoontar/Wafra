@@ -1,36 +1,19 @@
 """
-Dataset 3 Forecasting
-Professor-aligned expanding-window comparison:
-1. Naive
-2. ARIMA(1,1,1) / ARIMAX when is_rutab varies
-3. Holt Linear Trend
-4. XGBoost
-5. Additional ARIMA comparison: the 8 (p,d,q) orders with p, d, q <= 1
+Evaluate monthly category-level demand forecasting models.
 
-Initial training: September 2022 - August 2023 (12 months)
-Testing: September - November 2023 (3 months).
+Compare Naive, ARIMA/ARIMAX, Holt, XGBoost, and Tuned ARIMA
+using data from September 2022 to November 2023.
 
-Evaluation strategies (kept separate in every saved result):
-- expanding_window : FINAL evaluation for all four categories. One-step-ahead
-  forecasts; the actual value of each test month is added before the next one.
-  These are repeated 1-month-ahead forecasts, NOT 1-, 2- and 3-month-ahead.
-- rolling_origin_expanding : official multi-horizon evaluation. Refit at each
-  origin (Aug, Sep, Oct 2023) and retain forecasts landing in Sep-Nov 2023.
-- fixed_12_month   : supplementary fixed-origin evaluation only.
+Expanding-window evaluation is used for model selection.
+Rolling-origin evaluation measures errors across forecast horizons.
+Fixed 12-month evaluation is used for supplementary comparison.
 
-The best model per category is chosen on the observed Sep-Nov 2023 test results
-(descriptive; not independent validation). The horizon metrics rest on one test
-month per category and model (see n_observations); they are not robust evidence
-of longer-term accuracy.
+ARIMA orders are selected through internal historical validation.
+Negative forecasts are clipped to zero and recorded.
+Model selection results are descriptive, not independent validation.
 
-Non-negativity rule (all models, all stages):
-  a finite negative prediction is set to 0 and recorded; it is NOT treated as a
-  model failure and is NOT replaced by Naive. Naive fallback is kept only for
-  genuine failures (fitting errors or non-finite predictions).
-
-ARIMA order selection uses internal expanding-window validation on the
-history available at each forecast step. Test-month actuals are never used
-to select the order. Validation predictions are clipped at zero before MAPE.
+Outputs include evaluation metrics, predictions, selected models,
+ARIMA validation scores, failure logs, clipping logs, and charts.
 """
 
 from pathlib import Path
@@ -82,7 +65,7 @@ LAGS = [1, 2, 3]
 EXPANDING = "expanding_window"
 FIXED = "fixed_12_month"
 
-# Models that existed before the improvement round (used for the "Before" bars).
+# Baseline models used in the before-and-after comparison.
 BEFORE_MODELS = ["Naive", "ARIMA(1,1,1)", "ARIMAX(1,1,1)", "Holt"]
 
 # Ties in accuracy are resolved in favour of the simpler model (this order).
@@ -98,7 +81,7 @@ SELECTION_BASIS_NOTE = (
     "months they are scored on): descriptive only, not independent validation."
 )
 
-# Professor's simplification: p, d, q <= 1 gives these 8 candidate orders:
+# Evaluate eight ARIMA orders with p, d, and q ranging from 0 to 1.
 # (0,0,0) (0,0,1) (0,1,0) (0,1,1) (1,0,0) (1,0,1) (1,1,0) (1,1,1)
 ARIMA_ORDERS = list(itertools.product(range(2), repeat=3))
 
@@ -146,7 +129,7 @@ def load_data():
         dict(year=df[YEAR_COL], month=df[MONTH_COL], day=1)
     )
 
-    # Restrict to the agreed 15-month study period.
+    # Restrict the data to the 15-month evaluation period.
     df = df[
         (df["date"] >= START_DATE)
         & (df["date"] <= TEST_DATES[-1])
@@ -253,15 +236,14 @@ CLIPPING_COLUMNS = [
 
 
 def naive_forecast(history):
-    """Professor's Naive method: repeat the last observed value."""
+    """Repeat the last observed value."""
     return float(history["actual"].iloc[-1])
 
 
 def apply_non_negativity(value, clipping_rows=None, **context):
     """
-    Professor's rule: a finite negative prediction becomes 0 (not Naive).
-    The change is recorded in clipping_rows. A non-finite prediction is a
-    genuine model failure, so it raises and the existing fallback logic runs.
+    Clip finite negative forecasts to zero and record the correction.
+    Raise an error for non-finite forecasts.
     """
     value = float(value)
 
@@ -632,8 +614,7 @@ def forecast_product(monthly, product_name):
         predictions["Holt"].append(pred)
         fallback_flags["Holt"].append(used_fallback)
 
-        # XGBoost: a finite negative prediction is clipped to zero (not a
-        # failure); a genuine failure (fit error or non-finite value) -> Naive.
+        # Clip negative forecasts and use Naive only if the model fails.
         try:
             xgb_prediction = xgboost_forecast(
                 history, test_date, future_flag
@@ -686,7 +667,7 @@ def forecast_product(monthly, product_name):
                 "interpretation": interpret_arima_order(best_order, exog_used),
             })
         except Exception as exc:
-            # Keep the professor-aligned Naive fallback for model failure.
+            # Use Naive if Tuned ARIMA fails.
             tuned_prediction = naive_forecast(history)
             tuned_fallback = True
             selected_orders.append({
@@ -1146,7 +1127,7 @@ def forecast_multi_step_for_rolling(model_name, history, future_dates, future_fl
 
 
 def prior_year_flags(monthly, dates):
-    """Professor's rule: future is_rutab comes from the same month one year earlier."""
+    """Use the Rutab indicator from the same month of the previous year."""
     out = []
     for date in dates:
         prior = date - pd.DateOffset(years=1)
@@ -1196,10 +1177,7 @@ def rolling_origin_evaluation(monthly, category, selected_model, clipping_rows):
 
 
 def rolling_horizon_metrics(rolling_df):
-    """
-    Official horizon-specific RMSEs from rolling-origin expanding-window
-    backtesting. Use these RMSE_tons values for the professor's interval method.
-    """
+    """Calculate horizon-specific RMSE for prediction intervals."""
     rows=[]
     if rolling_df.empty:
         return pd.DataFrame(rows)
@@ -1371,10 +1349,7 @@ def create_dataset3_plots(
 # --------------------------------------------------
 # 10B. SELECTED-MODEL SUMMARY CHARTS
 # --------------------------------------------------
-# Professor's decision: the FINAL comparison uses the expanding-window results
-# for all four categories. The selected model of each category is therefore
-# chosen from the expanding-window metrics (highest accuracy = lowest MAPE);
-# it is no longer hard-coded.
+# Select the model with the lowest expanding-window MAPE for each category.
 SELECTED_CATEGORY_CONFIG = {
     name: {
         "aliases": CATEGORY_CATALOG[name]["aliases"],
@@ -1893,8 +1868,7 @@ def main():
         index=False, encoding="utf-8-sig"
     )
 
-    # Fixed-origin horizon metrics are intentionally not used for prediction intervals.
-    # Official horizon-specific RMSEs are calculated from rolling-origin results below.
+    # Use rolling-origin RMSE rather than fixed-origin RMSE for prediction intervals.
 
     # Official rolling-origin expanding-window horizon evaluation.
     rolling_df = pd.DataFrame(rolling_origin_rows)

@@ -235,10 +235,8 @@ class Command(BaseCommand):
                         row["PredictionHorizon"]
                     ),
 
-                    # Dataset 2 measures requests, NOT kilograms.
-                    # Retain ExpectedDemandKg as instructed
-                    # by the professor.
-                    # No multiplication by 1000.
+                    # Store annual request counts without unit conversion.
+                    # The existing database field name is retained.
 
                     "expected_demand_kg": prediction.quantize(
                         Decimal("0.01")

@@ -43,8 +43,7 @@ DAYS_PER_HORIZON_STEP = 30  # same horizons as load_category_forecasts: 30, 60, 
 
 LOW_CONFIDENCE_THRESHOLD = 0.70
 
-# (minimum ConfidenceScore, label), checked from the top.
-# Equivalent to the supervisor's MAPE bands: <=20, <=30, <=50, >50.
+# Performance bands based on forecast accuracy.
 PERFORMANCE_BANDS = (
     (0.80, "Excellent"),
     (0.70, "Good"),

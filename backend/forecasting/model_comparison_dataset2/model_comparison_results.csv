@@ -1,5 +1,0 @@
-﻿Model,Tests,MAE,RMSE,WAPE (%),Direction correct (%)
-Naive (last year),69.0,3.3,4.78,26.51,
-Mean of last 3 years,69.0,3.77,5.81,30.23,55.7
-Trend (last 5 years),69.0,5.1,6.66,40.89,36.1
-Holt (trend),69.0,5.6,7.69,44.95,42.6
