@@ -1,49 +1,11 @@
 """
-Final Annual Forecasting Code for Dataset 2 (Crop Requests)
-========================================================
+Generate annual crop request forecasts using the selected models.
 
-Purpose
--------
-This script generates one final annual forecast for each crop in
-crop_requests_grouped.csv.
+Each model is fitted on all available historical observations.
+Prediction intervals use crop-specific expanding-window RMSE values.
+Negative forecasts are clipped to zero and logged.
 
-It uses:
-    1. selected_model_by_crop.csv
-       The model selected for each crop by forecast_models_crop_requests.py.
-    2. selected_model_rmse_by_crop.csv
-       The selected model's crop-specific expanding-window RMSE.
-
-The selected model is fitted again using ALL available observations through
-the latest historical year. This is the final model fit for the next year; it is not a repeat
-of the expanding-window evaluation.
-
-Input files (created by the evaluation script):
-    backend/forecasting/model_comparison_dataset2_grouped/selected_model_by_crop.csv
-    backend/forecasting/application_evaluation_dataset2/selected_model_rmse_by_crop.csv
-
-Input dataset:
-    backend/data/crop_requests_grouped.csv
-    columns: crop, year, requests
-
-Output:
-    backend/forecasting/future_crop_requests_{year}/
-        future_crop_requests_{year}.csv
-        future_crop_requests_clipping_log.csv
-
-Professor's crop-forecast requirements implemented:
-    - Forecast year: one year after the latest historical year.
-    - Crop-specific RMSE from the selected model's expanding-window test errors.
-    - Prediction interval: forecast +/- 1.28 * crop-specific RMSE.
-    - Lower bound clipped at zero.
-    - ConfidenceLevel = 0.80.
-    - PredictionHorizon = 365.
-    - Values are requests, NOT tons or kilograms.
-    - Tuned ARIMA's final order is selected using historical validation only,
-      then refitted using all observations through the latest historical year.
-    - Negative forecasts are clipped to zero and logged.
-
-This script does not connect to or modify the database. It does not create
-database ForecastIDs or modify the input dataset.
+Outputs include annual forecasts, clipping logs, and charts.
 """
 
 import warnings
@@ -67,7 +29,7 @@ HERE = Path(__file__).resolve().parent
 
 DATA_PATH = HERE.parent / "data" / "crop_requests_grouped.csv"
 
-# These are the results produced by forecast_models_crop_requests.py.
+# Model selection results.
 EVALUATION_DIR = HERE / "model_comparison_dataset2_grouped"
 
 SELECTED_MODEL_PATH = EVALUATION_DIR / "selected_model_by_crop.csv"
@@ -478,13 +440,8 @@ def record_clipped_forecast(
 
 def tune_final_arima_order(history, crop, clipping_rows):
     """
-    Select Tuned ARIMA's final order using the last two historical years
-    as chronological one-step-ahead validation observations.
-
-    The future forecast year is not used during order selection.
-    Each candidate is fitted on the earlier history, predicts the next
-    historical year, then incorporates that year's actual value before
-    predicting the final historical validation year.
+    Select the ARIMA order using the last two historical years
+    as expanding-window validation observations.
     """
 
     history = np.asarray(history, dtype=float)
@@ -553,7 +510,7 @@ def tune_final_arima_order(history, crop, clipping_rows):
             "No Tuned ARIMA candidate completed both final validation forecasts."
         )
 
-    # Same tie-breaking rule as the evaluation script.
+     # Rank orders by MAE, then by model complexity and order.
     scores.sort(key=lambda row: (row[0], row[1], row[2]))
 
     best_mae, _, best_order = scores[0]
@@ -620,7 +577,7 @@ def generate_crop_forecast(
 
             selected_order = str(order)
 
-            # Refit the chosen order using ALL observations through the latest historical year.
+            # Refit the selected ARIMA order using all historical observations.
             raw_prediction = arima_forecast(
                 history,
                 order=order
@@ -640,7 +597,7 @@ def generate_crop_forecast(
         )
 
     except Exception as error:
-        # Match the evaluation script's genuine-failure Naive fallback rule.
+        # Use Naive if the selected model fails.Naive fallback rule.
         failure_reason = str(error)
         forecast_model = "Naive (fallback)"
         status = "fallback_naive"
@@ -650,7 +607,7 @@ def generate_crop_forecast(
         # because the input dataset has already been validated.
 
     crop_rmse = float(rmse_info["rmse"])
-
+    # Calculate approximate 80% prediction bounds with a non-negative lower bound.
     lower_bound = max(
         0.0,
         prediction - INTERVAL_MULTIPLIER * crop_rmse
