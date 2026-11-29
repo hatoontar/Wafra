@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackButton } from '@/components/back-button';
@@ -60,6 +60,7 @@ export default function OrderRequestScreen() {
   // it starts empty so the buyer always picks a real amount, never a
   // leftover default.
   const [quantity, setQuantity] = useState('');
+  const [quantityError, setQuantityError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [successVisible, setSuccessVisible] = useState(false);
   const unreadNotifications = useUnreadNotificationsCount();
@@ -74,10 +75,15 @@ export default function OrderRequestScreen() {
 
   const handleSubmit = async () => {
     const quantityNumber = Number(quantity);
-    if (!quantity.trim() || !Number.isFinite(quantityNumber) || quantityNumber <= 0) {
-      Alert.alert('كمية غير صحيحة', 'يرجى إدخال كمية صحيحة أكبر من صفر');
+    if (!quantity.trim()) {
+      setQuantityError('الكمية مطلوبة');
       return;
     }
+    if (!Number.isFinite(quantityNumber) || quantityNumber <= 0) {
+      setQuantityError('أدخل كمية صحيحة أكبر من صفر');
+      return;
+    }
+    setQuantityError('');
 
     setSubmitting(true);
     try {
@@ -138,16 +144,20 @@ export default function OrderRequestScreen() {
 
             <View style={styles.fieldBlock}>
               <Text style={styles.fieldLabel}>الكمية (كجم)</Text>
-              <View style={styles.fieldBox}>
+              <View style={[styles.fieldBox, quantityError ? styles.fieldBoxInvalid : null]}>
                 <TextInput
                   value={quantity}
-                  onChangeText={setQuantity}
+                  onChangeText={(text) => {
+                    setQuantity(text);
+                    if (quantityError) setQuantityError('');
+                  }}
                   keyboardType="numeric"
                   placeholder="أدخل الكمية"
                   placeholderTextColor={WafraColors.textSecondary}
                   style={styles.fieldValue}
                 />
               </View>
+              {quantityError ? <Text style={styles.fieldError}>{quantityError}</Text> : null}
             </View>
 
             {/* Total = quantity x price, updates automatically as the buyer types.
@@ -228,6 +238,15 @@ const styles = StyleSheet.create({
     borderColor: WafraColors.border,
     paddingHorizontal: WafraSpacing.lg,
     justifyContent: 'center',
+  },
+  fieldBoxInvalid: {
+    borderColor: WafraColors.danger,
+    backgroundColor: WafraColors.dangerLight,
+  },
+  fieldError: {
+    fontSize: 12.5,
+    color: WafraColors.danger,
+    textAlign: 'right',
   },
   fieldValue: {
     fontSize: 15,
