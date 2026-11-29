@@ -13,6 +13,12 @@ import {
 import { decideFarmerRequest, getFarmerRequests, type ApiRequest } from '../../services/api';
 import FarmerHeader from '../../components/farmer/FarmerHeader';
 
+// Same sizes as the buyer's request cards: a bigger avatar on pending cards, and the
+// contact / action rows start under the name (inset = avatar width + gap).
+const AVATAR = 38;
+const PENDING_AVATAR = 46;
+const GAP = 12;
+
 type RequestStatus = 'pending' | 'accepted' | 'rejected';
 
 type OrderRequest = {
@@ -212,37 +218,49 @@ export default function RequestsScreen() {
           </View>
         )
       }
-      renderItem={({ item }) => (
+      renderItem={({ item }) => {
+        const isPending = item.status === 'pending';
+        const inset = (isPending ? PENDING_AVATAR : AVATAR) + GAP;
+
+        return (
         <View style={styles.card}>
           <View style={styles.cardTopRow}>
             <View style={styles.buyerInfo}>
-              <Text style={styles.buyerName}>{item.buyerOrg}</Text>
+              <Text style={[styles.buyerName, isPending && styles.buyerNamePending]}>
+                {item.buyerOrg}
+              </Text>
               <Text style={styles.orderSummary}>
                 {item.produceName} • {item.quantityKg} كجم • {item.totalPrice}{' '}
                 ريال
               </Text>
             </View>
 
-            <View style={styles.avatar}>
-              <Ionicons name="person" size={18} color="#00A65A" />
+            <View
+              style={[
+                styles.avatar,
+                isPending && {
+                  width: PENDING_AVATAR,
+                  height: PENDING_AVATAR,
+                  borderRadius: PENDING_AVATAR / 2,
+                },
+              ]}
+            >
+              <Ionicons name="person" size={isPending ? 22 : 20} color="#00A65A" />
             </View>
           </View>
 
-          <Pressable
-            style={styles.contactRow}
-            onPress={() => handleCall(item.phone)}
-          >
-            <Text style={styles.contactText}>{item.phone}</Text>
-            <Ionicons name="call-outline" size={16} color="#64748B" />
-          </Pressable>
+          {/* Contact info sits on the right, under the buyer's name. */}
+          <View style={[styles.contactBlock, { paddingRight: inset }]}>
+            <Pressable style={styles.contactRow} onPress={() => handleCall(item.phone)}>
+              <Ionicons name="call-outline" size={13} color="#64748B" />
+              <Text style={styles.contactText}>{item.phone}</Text>
+            </Pressable>
 
-          <Pressable
-            style={styles.contactRow}
-            onPress={() => handleEmail(item.email)}
-          >
-            <Text style={styles.contactText}>{item.email}</Text>
-            <Ionicons name="mail-outline" size={16} color="#64748B" />
-          </Pressable>
+            <Pressable style={styles.contactRow} onPress={() => handleEmail(item.email)}>
+              <Ionicons name="mail-outline" size={13} color="#64748B" />
+              <Text style={styles.contactText}>{item.email}</Text>
+            </Pressable>
+          </View>
 
           {item.status === 'pending' && (
             <View style={styles.actionsRow}>
@@ -273,7 +291,7 @@ export default function RequestsScreen() {
           )}
 
           {item.status === 'accepted' && (
-            <View style={styles.bottomRow}>
+            <View style={[styles.bottomRow, { paddingRight: inset }]}>
               {item.hasAgreement ? (
                 <Pressable
                   style={styles.viewAgreementButton}
@@ -310,7 +328,8 @@ export default function RequestsScreen() {
             </View>
           )}
         </View>
-      )}
+        );
+      }}
     />
   );
 }
@@ -365,7 +384,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
-    padding: 16,
+    padding: 20,
     marginHorizontal: 20,
     marginBottom: 16,
     borderWidth: 1,
@@ -376,54 +395,64 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    marginBottom: 14,
   },
 
   buyerInfo: {
     flex: 1,
     alignItems: 'flex-end',
-    marginRight: 10,
+    marginRight: GAP,
   },
 
   buyerName: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: '#1F2937',
     marginBottom: 4,
   },
 
+  buyerNamePending: {
+    fontSize: 17,
+    color: '#111827',
+  },
+
   orderSummary: {
-    fontSize: 13,
+    fontSize: 15,
     color: '#16A34A',
-    fontWeight: '500',
+    fontWeight: '600',
   },
 
   avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: AVATAR,
+    height: AVATAR,
+    borderRadius: AVATAR / 2,
     backgroundColor: '#E8FBF0',
     alignItems: 'center',
     justifyContent: 'center',
   },
 
+  // Right-aligned, with the icon on the right (same as the buyer's cards).
+  contactBlock: {
+    alignItems: 'flex-end',
+    gap: 6,
+  },
+
   contactRow: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    justifyContent: 'flex-end',
     gap: 6,
-    marginBottom: 6,
   },
 
   contactText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#475569',
   },
 
+  // Full-width buttons like before, just a bit thinner.
   actionsRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 12,
+    marginTop: 14,
   },
 
   rejectButton: {
@@ -432,7 +461,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    height: 44,
+    height: 38,
     borderRadius: 14,
     backgroundColor: '#FDECEC',
   },
@@ -449,7 +478,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    height: 44,
+    height: 38,
     borderRadius: 14,
     backgroundColor: '#00B85A',
   },
@@ -464,11 +493,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 12,
+    marginTop: 14,
   },
 
   createAgreementButton: {
-    height: 38,
+    height: 34,
     paddingHorizontal: 16,
     borderRadius: 12,
     backgroundColor: '#FEF3C7',
@@ -486,7 +515,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 6,
-    height: 38,
+    height: 34,
     paddingHorizontal: 14,
     borderRadius: 12,
     borderWidth: 1,
@@ -504,7 +533,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 6,
-    height: 38,
+    height: 34,
     paddingHorizontal: 14,
     borderRadius: 12,
     backgroundColor: '#DCFCE7',

@@ -1,4 +1,4 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 type Props = {
@@ -9,6 +9,7 @@ type Props = {
   onClose: () => void;
 };
 
+// Error pop-up, in the same look as the app's other dialogs (white card, red icon).
 export default function ErrorModal({
   visible,
   title,
@@ -25,22 +26,16 @@ export default function ErrorModal({
     >
       <View style={styles.backdrop}>
         <View style={styles.card}>
-          <LinearGradient
-            colors={['#FF2D3B', '#E5000F']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.header}
-          >
-            <Text style={styles.title}>{title}</Text>
-          </LinearGradient>
-
-          <View style={styles.body}>
-            <Text style={styles.message}>{message}</Text>
-
-            <Pressable style={styles.button} onPress={onClose}>
-              <Text style={styles.buttonText}>{buttonText}</Text>
-            </Pressable>
+          <View style={styles.iconCircle}>
+            <Ionicons name="alert-circle-outline" size={30} color="#D92D20" />
           </View>
+
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.message}>{message}</Text>
+
+          <Pressable style={styles.button} onPress={onClose}>
+            <Text style={styles.buttonText}>{buttonText}</Text>
+          </Pressable>
         </View>
       </View>
     </Modal>
@@ -50,54 +45,61 @@ export default function ErrorModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 28,
   },
 
   card: {
+    width: '100%',
+    maxWidth: 340,
     backgroundColor: '#FFFFFF',
-    borderRadius: 28,
-    overflow: 'hidden',
+    borderRadius: 24,
+    paddingHorizontal: 22,
+    paddingTop: 24,
+    paddingBottom: 20,
+    alignItems: 'center',
   },
 
-  header: {
-    paddingVertical: 22,
+  iconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#FEE4E2',
     alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
   },
 
   title: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-
-  body: {
-    paddingHorizontal: 24,
-    paddingTop: 36,
-    paddingBottom: 24,
-    alignItems: 'center',
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    textAlign: 'center',
+    marginBottom: 8,
   },
 
   message: {
-    fontSize: 16,
-    color: '#344054',
+    fontSize: 14.5,
+    lineHeight: 22,
+    color: '#667085',
     textAlign: 'center',
-    marginBottom: 32,
+    marginBottom: 22,
   },
 
   button: {
-    width: '60%',
-    height: 54,
-    borderRadius: 18,
-    backgroundColor: '#F2F4F7',
+    width: '100%',
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: '#00B85A',
     alignItems: 'center',
     justifyContent: 'center',
   },
 
   buttonText: {
     fontSize: 16,
-    fontWeight: '500',
-    color: '#344054',
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
 });

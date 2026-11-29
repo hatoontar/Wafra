@@ -45,7 +45,7 @@ export default function EditProduceModal({
   const [quantity, setQuantity] = useState('');
   const [availability, setAvailability] = useState('جاهز');
   const [availabilityDropdownOpen, setAvailabilityDropdownOpen] = useState(false);
-  const [formError, setFormError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{ price?: string; quantity?: string }>({});
 
   // Pre-fill the form whenever a different produce item is opened
   useEffect(() => {
@@ -55,7 +55,7 @@ export default function EditProduceModal({
       setPrice(produce.pricePerKg > 0 ? String(produce.pricePerKg) : '');
       setQuantity(produce.quantityKg > 0 ? String(produce.quantityKg) : '');
       setAvailability(produce.available ? 'جاهز' : 'غير جاهز');
-      setFormError('');
+      setFieldErrors({});
     }
   }, [produce]);
 
@@ -75,20 +75,22 @@ export default function EditProduceModal({
     if (!produce) return;
 
     // Price and quantity are required only when the crop is ready for sale.
-    const priceOk = isReady ? isPositiveNumber(price) : !price.trim() || isPositiveNumber(price);
-    const quantityOk = isReady
-      ? isPositiveNumber(quantity)
-      : !quantity.trim() || isPositiveNumber(quantity);
+    const found: { price?: string; quantity?: string } = {};
 
-    if (!priceOk || !quantityOk) {
-      setFormError(
-        isReady && (!price.trim() || !quantity.trim())
-          ? 'السعر والكمية مطلوبان عندما يكون المحصول جاهزًا للبيع'
-          : 'يرجى إدخال السعر والكمية بشكل صحيح'
-      );
-      return;
+    if (!price.trim()) {
+      if (isReady) found.price = 'السعر مطلوب';
+    } else if (!isPositiveNumber(price)) {
+      found.price = 'أدخل سعرًا صحيحًا أكبر من صفر';
     }
-    setFormError('');
+
+    if (!quantity.trim()) {
+      if (isReady) found.quantity = 'الكمية مطلوبة';
+    } else if (!isPositiveNumber(quantity)) {
+      found.quantity = 'أدخل كمية صحيحة أكبر من صفر';
+    }
+
+    setFieldErrors(found);
+    if (found.price || found.quantity) return;
 
     onSubmit(produce.id, {
       price,
@@ -124,26 +126,34 @@ export default function EditProduceModal({
             {/* Price */}
             <Text style={styles.label}>{isReady ? 'السعر *' : 'السعر (اختياري)'}</Text>
             <TextInput
-              style={styles.textField}
+              style={[styles.textField, !!fieldErrors.price && styles.fieldInvalid]}
               placeholder="مثال: 4 ريال / كجم"
               placeholderTextColor="#9AA3B2"
               textAlign="right"
               keyboardType="numeric"
               value={price}
-              onChangeText={setPrice}
+              onChangeText={(text) => {
+                setPrice(text);
+                setFieldErrors((prev) => ({ ...prev, price: undefined }));
+              }}
             />
+            {fieldErrors.price ? <Text style={styles.fieldError}>{fieldErrors.price}</Text> : null}
 
             {/* Quantity */}
             <Text style={styles.label}>{isReady ? 'الكمية *' : 'الكمية (اختياري)'}</Text>
             <TextInput
-              style={styles.textField}
+              style={[styles.textField, !!fieldErrors.quantity && styles.fieldInvalid]}
               placeholder="مثال: 500 كجم"
               placeholderTextColor="#9AA3B2"
               textAlign="right"
               keyboardType="numeric"
               value={quantity}
-              onChangeText={setQuantity}
+              onChangeText={(text) => {
+                setQuantity(text);
+                setFieldErrors((prev) => ({ ...prev, quantity: undefined }));
+              }}
             />
+            {fieldErrors.quantity ? <Text style={styles.fieldError}>{fieldErrors.quantity}</Text> : null}
 
             {/* Availability dropdown */}
             <Text style={styles.label}>جاهزية البيع</Text>
@@ -163,6 +173,8 @@ export default function EditProduceModal({
                     style={styles.dropdownOption}
                     onPress={() => {
                       setAvailability(option);
+                      // Price and quantity are optional when not ready, so drop their "required" errors.
+                      if (option !== 'جاهز') setFieldErrors({});
                       setAvailabilityDropdownOpen(false);
                     }}
                   >
@@ -171,8 +183,6 @@ export default function EditProduceModal({
                 ))}
               </View>
             )}
-
-            {formError !== '' && <Text style={styles.errorText}>{formError}</Text>}
 
             {/* Buttons */}
             <View style={styles.buttonsRow}>
@@ -192,6 +202,20 @@ export default function EditProduceModal({
 }
 
 const styles = StyleSheet.create({
+  fieldInvalid: {
+    borderColor: '#D92D20',
+    backgroundColor: '#FFF6F5',
+  },
+
+  fieldError: {
+    color: '#D92D20',
+    fontSize: 12.5,
+    textAlign: 'right',
+    marginTop: -12,
+    marginBottom: 14,
+    paddingHorizontal: 6,
+  },
+
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
