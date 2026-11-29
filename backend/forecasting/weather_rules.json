@@ -56,7 +56,7 @@
         }
       ],
       "reason_ar": "ارتفاع درجة الحرارة في ساعات الذروة",
-      "advice_ar": "تجنّب العمل خلال ساعات الحرارة المرتفعة، ونفّذ الأعمال في الصباح الباكر أو المساء، مع توفير الماء والظل والاستراحات.",
+      "advice_ar": "يُنصح بتأجيل العمل الميداني إلى الصباح الباكر أو المساء بسبب ارتفاع درجة الحرارة.",
       "evidence": "Cal/OSHA Title 8 §3395 requires high-heat procedures when the temperature equals or exceeds 95 °F (35 °C); agriculture is one of the industries covered. The procedures include water, shade, rest and work-schedule adjustment.",
       "limitations": "Adapted from an occupational heat-safety standard for outdoor workers, not a crop or agronomic threshold. It is a trigger for precautions, not a stop-work level: the concern is the peak heat hours, not the whole day. Air temperature only: no humidity, sun or workload, so no heat index. In much of Saudi Arabia this threshold is reached on most summer days.",
       "sources": [
@@ -83,7 +83,7 @@
         }
       ],
       "reason_ar": "الرياح القوية",
-      "advice_ar": "أجّل العمل في المناطق المكشوفة حتى تهدأ الرياح، واحذر الغبار وتطاير المواد والأغطية.",
+      "advice_ar": "أجّل العمل في المناطق المكشوفة حتى تهدأ الرياح.",
       "evidence": "Saudi NCM alerts associate 50-59 km/h winds with near-zero horizontal visibility. US OSHA treats winds above 48.3 km/h (30 mph) as high wind when work involves material handling. Two independent sources agree at about 50 km/h.",
       "limitations": "Adapted from meteorological alert levels and an occupational definition; no agricultural source defines a general field-work wind limit. NCM wording is not consistent: some alerts call 50-59 km/h 'strong' (شديدة), others use the same word for 40-49 km/h, so a day with a 40-49 km/h 'strong wind' alert is still shown as suitable. The NCM evidence comes from news reports of NCM alerts, not from an NCM page defining the levels. CFA Victoria advises stopping machine harvesting of dry crops at about 35 km/h because of fire risk; that stricter, activity-specific limit is not applied here. The value is the daily maximum at 10 m, with no timing or gusts.",
       "sources": [
