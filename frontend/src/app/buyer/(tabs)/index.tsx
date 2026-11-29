@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CategoryChips } from '@/components/buyer/category-chips';
 import { ProductCard, type ProduceListing } from '@/components/buyer/product-card';
 import { GradientHeader } from '@/components/gradient-header';
+import { LoadError, loadErrorMessage } from '@/components/load-error';
 import { NotificationBell } from '@/components/notification-bell';
 import { SearchBar } from '@/components/search-bar';
 import { WafraColors, WafraSpacing } from '@/constants/wafra-colors';
@@ -14,24 +15,27 @@ import { fetchProduceList } from '@/services/buyer-api';
 
 // Extra space at the bottom so the last product card is not hidden behind the tab bar.
 const TAB_BAR_CLEARANCE = 110;
-// How much the search bar overlaps (sits on top of) the green header below it.
-const SEARCH_BAR_OVERLAP = 32;
 
 export default function BuyerHomeScreen() {
   const router = useRouter();
   const [selectedCategoryId, setSelectedCategoryId] = useState(PRODUCE_CATEGORIES[0].id);
   const [query, setQuery] = useState('');
 
-  // Produce from the backend (falls back to mock data on failure).
+  // Produce from the backend.
   const [allProduce, setAllProduce] = useState<ProduceListing[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const unreadNotifications = useUnreadNotificationsCount();
 
   useEffect(() => {
+    setLoading(true);
+    setError('');
     fetchProduceList()
       .then(setAllProduce)
+      .catch((err) => setError(loadErrorMessage(err, 'تعذر تحميل المنتجات، حاول مرة أخرى')))
       .finally(() => setLoading(false));
-  }, []);
+  }, [reloadKey]);
 
   const produce = useMemo(() => {
     const trimmed = query.trim();
@@ -65,10 +69,9 @@ export default function BuyerHomeScreen() {
               onPress={() => router.push('/buyer/notifications')}
             />
           }
-          extraBottomPadding={SEARCH_BAR_OVERLAP}
         />
 
-        <View style={[styles.section, { marginTop: -SEARCH_BAR_OVERLAP }]}>
+        <View style={[styles.section, styles.searchSection]}>
           <SearchBar value={query} onChangeText={setQuery} placeholder="ابحث عن منتجات..." />
         </View>
 
@@ -87,6 +90,8 @@ export default function BuyerHomeScreen() {
         <View style={[styles.section, styles.list]}>
           {loading ? (
             <Text style={styles.emptyText}>جاري تحميل المنتجات...</Text>
+          ) : error ? (
+            <LoadError message={error} onRetry={() => setReloadKey((key) => key + 1)} />
           ) : produce.length === 0 ? (
             <Text style={styles.emptyText}>لا توجد منتجات مطابقة حاليًا.</Text>
           ) : (
@@ -110,6 +115,9 @@ const styles = StyleSheet.create({
   },
   section: {
     paddingHorizontal: WafraSpacing.lg,
+  },
+  searchSection: {
+    marginTop: WafraSpacing.lg,
   },
   chipsSection: {
     marginTop: WafraSpacing.xl,

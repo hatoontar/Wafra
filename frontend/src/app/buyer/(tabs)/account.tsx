@@ -6,8 +6,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EditProfileModal, type EditableProfileFields } from '@/components/buyer/edit-profile-modal';
 import { GradientHeader } from '@/components/gradient-header';
+import { LoadError, loadErrorMessage } from '@/components/load-error';
+import { NotificationBell } from '@/components/notification-bell';
+import Toast, { useToast } from '@/components/Toast';
 import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
 import type { BuyerProfile } from '@/data/buyer-mock-data';
+import { useUnreadNotificationsCount } from '@/hooks/use-unread-notifications-count';
 import { logout } from '@/services/authApi';
 import { fetchBuyerProfile, updateBuyerProfile } from '@/services/buyer-api';
 
@@ -18,22 +22,45 @@ const TAB_BAR_CLEARANCE = 110;
 export default function AccountScreen() {
   const router = useRouter();
   const [profile, setProfile] = useState<BuyerProfile | null>(null);
+  const [profileError, setProfileError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
+  const unreadNotifications = useUnreadNotificationsCount();
+  const { toast, show, hide } = useToast();
 
   useEffect(() => {
-    fetchBuyerProfile().then(setProfile);
-  }, []);
+    setProfileError('');
+    fetchBuyerProfile()
+      .then(setProfile)
+      .catch((err) => setProfileError(loadErrorMessage(err, 'تعذر تحميل بيانات الحساب، حاول مرة أخرى')));
+  }, [reloadKey]);
 
   const handleEdit = () => {
     setEditModalVisible(true);
   };
 
-  // Update the screen and close the pop-up right away, don't wait on the request.
-  const handleSaveProfile = (values: EditableProfileFields) => {
+  // Show the new values right away (the server can be slow), then tell the buyer how it went.
+  // If saving fails, put the old values back.
+  const handleSaveProfile = async (values: EditableProfileFields) => {
+    const previous = profile;
     setProfile((current) => (current ? { ...current, ...values } : current));
     setEditModalVisible(false);
-    void updateBuyerProfile(values);
+    try {
+      await updateBuyerProfile(values);
+      show({
+        type: 'success',
+        title: 'تم تحديث المعلومات',
+        subtitle: 'تم حفظ التغييرات بنجاح',
+      });
+    } catch (error) {
+      setProfile(previous);
+      show({
+        type: 'error',
+        title: 'تعذر تحديث المعلومات',
+        subtitle: error instanceof Error ? error.message : 'حاول مرة أخرى',
+      });
+    }
   };
 
   const handleSettings = () => {
@@ -49,11 +76,24 @@ export default function AccountScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <GradientHeader title="الحساب" subtitle="إدارة ملفك الشخصي" centerTitle />
+        <GradientHeader
+          title="الحساب"
+          subtitle="إدارة ملفك الشخصي"
+          rightAction={
+            <NotificationBell
+              count={unreadNotifications}
+              onPress={() => router.push('/buyer/notifications')}
+            />
+          }
+        />
 
         <View style={styles.section}>
           {!profile ? (
-            <Text style={styles.emptyText}>جاري تحميل البيانات...</Text>
+            profileError ? (
+              <LoadError message={profileError} onRetry={() => setReloadKey((key) => key + 1)} />
+            ) : (
+              <Text style={styles.emptyText}>جاري تحميل البيانات...</Text>
+            )
           ) : (
             <>
               <View style={styles.companyCard}>
@@ -99,6 +139,8 @@ export default function AccountScreen() {
           )}
         </View>
       </ScrollView>
+
+      <Toast toast={toast} onClose={hide} />
 
       {profile ? (
         <EditProfileModal
@@ -217,7 +259,7 @@ const styles = StyleSheet.create({
   },
   fieldValue: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
     color: WafraColors.text,
     textAlign: 'right',
   },
@@ -229,7 +271,7 @@ const styles = StyleSheet.create({
     gap: WafraSpacing.sm,
     backgroundColor: WafraColors.card,
     borderRadius: WafraRadius.large,
-    paddingVertical: WafraSpacing.md,
+    paddingVertical: WafraSpacing.lg,
     paddingHorizontal: WafraSpacing.lg,
     shadowColor: '#000',
     shadowOpacity: 0.05,
@@ -261,7 +303,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#EF4444',
     borderRadius: WafraRadius.large,
-    paddingVertical: WafraSpacing.md,
+    paddingVertical: WafraSpacing.lg,
   },
   logoutButtonText: {
     color: WafraColors.danger,

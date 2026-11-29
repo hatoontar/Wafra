@@ -1,34 +1,53 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
 
 type RateFarmModalProps = {
   visible: boolean;
+  /** The buyer's existing rating of this farm, pre-filled so they can change it. */
+  initialScore?: number;
   onClose: () => void;
-  onSubmit: (score: number) => void;
+  /** May be async; if it throws, the pop-up stays open and shows an error. */
+  onSubmit: (score: number) => void | Promise<void>;
 };
 
 /** The star-rating pop-up (Figure 88 in the SRS), shown after "قيم تجربتك". */
-export function RateFarmModal({ visible, onClose, onSubmit }: RateFarmModalProps) {
+export function RateFarmModal({ visible, initialScore = 0, onClose, onSubmit }: RateFarmModalProps) {
   // The star the buyer currently has selected (0 means none picked yet).
-  const [score, setScore] = useState(0);
+  const [score, setScore] = useState(initialScore);
+  // Each time the pop-up opens, start from the buyer's current rating (or empty).
+  useEffect(() => {
+    if (visible) setScore(initialScore);
+  }, [visible, initialScore]);
   const [showRatingRequiredError, setShowRatingRequiredError] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitFailed, setSubmitFailed] = useState(false);
 
   const handleClose = () => {
-    setScore(0);
+    if (submitting) return;
+    setSubmitFailed(false);
+    setScore(initialScore);
     setShowRatingRequiredError(false);
     onClose();
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (submitting) return;
     if (score === 0) {
       setShowRatingRequiredError(true);
       return;
     }
-    onSubmit(score);
-    setScore(0);
+    setSubmitting(true);
+    setSubmitFailed(false);
+    try {
+      await onSubmit(score);
+    } catch {
+      setSubmitFailed(true);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -51,8 +70,10 @@ export function RateFarmModal({ visible, onClose, onSubmit }: RateFarmModalProps
               {[1, 2, 3, 4, 5].map((star) => (
                 <Pressable
                   key={star}
+                  disabled={submitting}
                   onPress={() => {
                     setScore(star);
+                    setSubmitFailed(false);
                     setShowRatingRequiredError(false);
                   }}
                   hitSlop={4}>
@@ -65,11 +86,28 @@ export function RateFarmModal({ visible, onClose, onSubmit }: RateFarmModalProps
               ))}
             </View>
 
+            {submitFailed ? (
+              <Text style={styles.failedText}>تعذر إرسال التقييم، حاول مرة أخرى</Text>
+            ) : null}
+
             <View style={styles.buttonsRow}>
-              <Pressable style={styles.submitButton} onPress={handleSubmit}>
-                <Text style={styles.submitButtonText}>إرسال التقييم</Text>
+              <Pressable
+                style={[styles.submitButton, submitting && styles.buttonDisabled]}
+                disabled={submitting}
+                onPress={handleSubmit}>
+                {submitting ? (
+                  <View style={styles.loadingRow}>
+                    <ActivityIndicator size="small" color={WafraColors.textOnPrimary} />
+                    <Text style={styles.submitButtonText}>جاري الإرسال...</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.submitButtonText}>إرسال التقييم</Text>
+                )}
               </Pressable>
-              <Pressable style={styles.cancelButton} onPress={handleClose}>
+              <Pressable
+                style={[styles.cancelButton, submitting && styles.buttonDisabled]}
+                disabled={submitting}
+                onPress={handleClose}>
                 <Text style={styles.cancelButtonText}>إلغاء</Text>
               </Pressable>
             </View>
@@ -140,6 +178,19 @@ const styles = StyleSheet.create({
   starsRow: {
     flexDirection: 'row-reverse',
     justifyContent: 'center',
+    gap: WafraSpacing.sm,
+  },
+  failedText: {
+    textAlign: 'center',
+    fontSize: 13,
+    color: '#EF4444',
+  },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: WafraSpacing.sm,
   },
   buttonsRow: {

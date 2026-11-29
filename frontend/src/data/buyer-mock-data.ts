@@ -16,7 +16,7 @@ export const PRODUCE_CATEGORIES: ProduceCategory[] = [
 ];
 
 function wikimediaImage(file: string) {
-  return `https://commons.wikimedia.org/wiki/Special:FilePath/${file}?width=300`;
+  return { uri: `https://commons.wikimedia.org/wiki/Special:FilePath/${file}?width=300` };
 }
 
 export const PRODUCE_LISTINGS: ProduceListing[] = [
@@ -289,6 +289,8 @@ export type BuyerOrderRequest = {
   email: string;
   /** Only set once a farmer accepts the order — that's when a pledge exists. */
   agreementDate?: string;
+  /** The buyer's current 1-5 star rating of this farm; undefined until they rate it. */
+  myRating?: number;
 };
 
 /** Mock profile for the Account tab — used only if the real fetch fails. */

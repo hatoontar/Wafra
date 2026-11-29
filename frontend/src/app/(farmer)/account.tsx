@@ -22,9 +22,10 @@ import EditFarmModal, {
 } from '../../components/farmer/EditFarmModal';
 import EditPersonalModal from '../../components/farmer/EditPersonalModal';
 import Toast, { useToast } from '../../components/Toast';
-import LogoutModal from '../../components/farmer/LogoutModal';
+import { ConfirmDialog } from '../../components/confirm-dialog';
 import { getCachedUser, logout } from '../../services/authApi';
 import FarmerHeader from '../../components/farmer/FarmerHeader';
+import { WafraColors, WafraRadius, WafraSpacing } from '../../constants/wafra-colors';
 
 const initialProfile = {
   name: '',
@@ -172,72 +173,74 @@ const saveFarm = async (values: FarmValues) => {
   }
 };
 
+  // Same layout as the buyer's Account tab (src/app/buyer/(tabs)/account.tsx):
+  // farm badge, info cards, settings card, logout button, all inside one padded section.
   return (
     <>
       <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.listContent}
+        style={styles.screen}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.headerWrap}>
-          <FarmerHeader title="الحساب" subtitle="إدارة ملفك الشخصي" />
-        </View>
+        <FarmerHeader title="الحساب" subtitle="إدارة ملفك الشخصي" />
 
-        {/* Farm banner */}
-        <View style={styles.farmBanner}>
-          <Text style={styles.farmBannerName}>{profile.farmName}</Text>
-          <View style={styles.farmBannerIcon}>
-            <Ionicons name="leaf-outline" size={24} color="#00A65A" />
-          </View>
-        </View>
-
-        {/* Personal info */}
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Pressable onPress={() => setPersonalVisible(true)} hitSlop={10}>
-              <Ionicons name="pencil-outline" size={18} color="#00B85A" />
-            </Pressable>
-            <Text style={styles.cardTitle}>معلوماتي</Text>
+        <View style={styles.section}>
+          {/* Farm name badge */}
+          <View style={styles.farmCard}>
+            <View style={styles.farmIconWrap}>
+              <Ionicons name="leaf-outline" size={20} color={WafraColors.primaryDark} />
+            </View>
+            <Text style={styles.farmCardText}>{profile.farmName}</Text>
           </View>
 
-          <Field label="الاسم" value={profile.name} />
-          <Field label="البريد الإلكتروني" value={profile.email} />
-          <Field label="رقم الجوال" value={profile.phone} isLast />
-        </View>
+          {/* Personal info */}
+          <View style={styles.card}>
+            <View style={styles.cardHeaderRow}>
+              <Pressable onPress={() => setPersonalVisible(true)} hitSlop={8}>
+                <Ionicons name="pencil-outline" size={18} color={WafraColors.primary} />
+              </Pressable>
+              <Text style={styles.cardTitle}>معلوماتي</Text>
+            </View>
 
-        {/* Farm info */}
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Pressable onPress={() => setFarmVisible(true)} hitSlop={10}>
-              <Ionicons name="pencil-outline" size={18} color="#00B85A" />
-            </Pressable>
-            <Text style={styles.cardTitle}>معلومات المزرعة</Text>
+            <View style={styles.fieldsList}>
+              <Field label="الاسم" value={profile.name} />
+              <Field label="البريد الإلكتروني" value={profile.email} />
+              <Field label="رقم الجوال" value={profile.phone} />
+            </View>
           </View>
 
-          <Field label="اسم المزرعة" value={profile.farmName} />
-          <Field label="المنطقة" value={profile.region} />
-          <Field label="المدينة" value={profile.city} />
-          <Field label="العنوان" value={profile.address} />
-          <Field
-            label="رقم السجل الزراعي"
-            value={profile.registryNumber}
-            isLast
-          />
-        </View>
+          {/* Farm info */}
+          <View style={styles.card}>
+            <View style={styles.cardHeaderRow}>
+              <Pressable onPress={() => setFarmVisible(true)} hitSlop={8}>
+                <Ionicons name="pencil-outline" size={18} color={WafraColors.primary} />
+              </Pressable>
+              <Text style={styles.cardTitle}>معلومات المزرعة</Text>
+            </View>
 
-        {/* Settings */}
-        <Pressable style={styles.settingsRow} onPress={handleSettings}>
-          <Text style={styles.settingsText}>الإعدادات</Text>
-          <View style={styles.settingsIcon}>
-            <Ionicons name="settings-outline" size={20} color="#475569" />
+            <View style={styles.fieldsList}>
+              <Field label="اسم المزرعة" value={profile.farmName} />
+              <Field label="المنطقة" value={profile.region} />
+              <Field label="المدينة" value={profile.city} />
+              <Field label="العنوان" value={profile.address} />
+              <Field label="رقم السجل الزراعي" value={profile.registryNumber} />
+            </View>
           </View>
-        </Pressable>
 
-        {/* Logout */}
-        <Pressable style={styles.logoutButton} onPress={() => setLogoutVisible(true)}>
-          <Text style={styles.logoutText}>تسجيل الخروج</Text>
-          <Ionicons name="log-out-outline" size={20} color="#DC2626" />
-        </Pressable>
+          {/* Settings */}
+          <Pressable style={styles.settingsCard} onPress={handleSettings}>
+            <View style={styles.settingsIconWrap}>
+              <Ionicons name="settings-outline" size={18} color={WafraColors.text} />
+            </View>
+            <Text style={styles.settingsCardText}>الإعدادات</Text>
+          </Pressable>
+
+          {/* Logout */}
+          <Pressable style={styles.logoutButton} onPress={() => setLogoutVisible(true)}>
+            <Ionicons name="log-out-outline" size={18} color={WafraColors.danger} />
+            <Text style={styles.logoutButtonText}>تسجيل الخروج</Text>
+          </Pressable>
+        </View>
       </ScrollView>
 
       <Toast toast={toast} onClose={hide} />
@@ -259,174 +262,158 @@ const saveFarm = async (values: FarmValues) => {
         onClose={() => setFarmVisible(false)}
         onSave={saveFarm}
       />
-      <LogoutModal
+      {/* Same logout pop-up as the buyer's Account screen */}
+      <ConfirmDialog
         visible={logoutVisible}
-        onClose={() => setLogoutVisible(false)}
+        icon="log-out-outline"
+        title="تسجيل الخروج"
+        message="هل أنت متأكد أنك تريد تسجيل الخروج؟"
+        confirmLabel="تسجيل الخروج"
         onConfirm={handleConfirmLogout}
+        onCancel={() => setLogoutVisible(false)}
       />
     </>
   );
 }
 
-function Field({
-  label,
-  value,
-  isLast = false,
-}: {
-  label: string;
-  value: string;
-  isLast?: boolean;
-}) {
+/** One "label on top, value below" row inside an info card. */
+function Field({ label, value }: { label: string; value: string }) {
   return (
-    <View style={[styles.field, isLast && styles.fieldLast]}>
+    <View style={styles.fieldRow}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <Text style={styles.fieldValue}>{value}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F4F7F5',
-  },
 
-  listContent: {
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: WafraColors.background,
+  },
+  scrollContent: {
     paddingBottom: 130, // keeps content clear of the floating tab bar
   },
-
-  headerWrap: {
-    marginBottom: 16,
+  section: {
+    paddingHorizontal: WafraSpacing.lg,
+    marginTop: WafraSpacing.lg,
+    gap: WafraSpacing.lg,
   },
-
-  farmBanner: {
-    flexDirection: 'row',
+  // Farm name badge below the header. With row-reverse, 'flex-start'
+  // packs content to the RIGHT.
+  farmCard: {
+    flexDirection: 'row-reverse',
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 12,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    marginHorizontal: 20,
-    marginBottom: 16,
+    justifyContent: 'flex-start',
+    gap: WafraSpacing.sm,
+    backgroundColor: WafraColors.card,
+    borderRadius: WafraRadius.large,
+    paddingVertical: WafraSpacing.md,
+    paddingHorizontal: WafraSpacing.lg,
     shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
   },
-
-  farmBannerName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1F2937',
-  },
-
-  farmBannerIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#DCFCE7',
+  farmIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: WafraColors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
+  farmCardText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: WafraColors.text,
+  },
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 18,
-    marginHorizontal: 20,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#EDF1EF',
+    backgroundColor: WafraColors.card,
+    borderRadius: WafraRadius.large,
+    padding: WafraSpacing.lg,
     shadowColor: '#000',
     shadowOpacity: 0.05,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
     elevation: 2,
   },
-
-  cardHeader: {
+  // Pencil icon on the left, card title on the right.
+  cardHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 18,
+    marginBottom: WafraSpacing.md,
   },
-
   cardTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
+    fontSize: 16,
+    fontWeight: '700',
+    color: WafraColors.text,
+    textAlign: 'right',
   },
-
-  field: {
-    marginBottom: 16,
+  fieldsList: {
+    gap: WafraSpacing.md,
   },
-
-  fieldLast: {
-    marginBottom: 0,
+  fieldRow: {
+    alignItems: 'flex-end',
+    gap: 2,
   },
-
   fieldLabel: {
-    fontSize: 13,
-    color: '#8A94A6',
+    fontSize: 12,
+    color: WafraColors.textSecondary,
     textAlign: 'right',
-    marginBottom: 4,
   },
-
   fieldValue: {
-    fontSize: 16,
-    color: '#1F2937',
+    fontSize: 14,
+    fontWeight: '500',
+    color: WafraColors.text,
     textAlign: 'right',
   },
-
-  settingsRow: {
-    flexDirection: 'row',
+  settingsCard: {
+    flexDirection: 'row-reverse',
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 12,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    marginHorizontal: 20,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#EDF1EF',
+    justifyContent: 'flex-start',
+    gap: WafraSpacing.sm,
+    backgroundColor: WafraColors.card,
+    borderRadius: WafraRadius.large,
+    paddingVertical: WafraSpacing.lg,
+    paddingHorizontal: WafraSpacing.lg,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
   },
-
-  settingsText: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#1F2937',
-  },
-
-  settingsIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F1F5F9',
+  settingsIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F3F4F6',
     alignItems: 'center',
     justifyContent: 'center',
   },
-
+  settingsCardText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: WafraColors.text,
+    textAlign: 'right',
+  },
   logoutButton: {
-    flexDirection: 'row',
+    flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    height: 54,
-    borderRadius: 18,
-    marginHorizontal: 20,
+    gap: WafraSpacing.sm,
+    backgroundColor: WafraColors.card,
     borderWidth: 1.5,
-    borderColor: '#FBCACA',
-    backgroundColor: '#FFFFFF',
+    borderColor: '#EF4444',
+    borderRadius: WafraRadius.large,
+    paddingVertical: WafraSpacing.lg,
   },
-
-  logoutText: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#DC2626',
+  logoutButtonText: {
+    color: WafraColors.danger,
+    fontWeight: '700',
+    fontSize: 14,
   },
 });

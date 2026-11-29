@@ -355,15 +355,28 @@ function Input({
   value, 
   onChangeText,
 }: InputProps) {
+  // Password fields get an eye button on the left to show / hide what was typed.
+  const [passwordVisible, setPasswordVisible] = useState(false);
+
   return (
     <View style={styles.inputContainer}>
+      {secureTextEntry && (
+        <Pressable onPress={() => setPasswordVisible((prev) => !prev)} hitSlop={8}>
+          <Ionicons
+            name={passwordVisible ? 'eye-outline' : 'eye-off-outline'}
+            size={18}
+            color="#9AA5B5"
+          />
+        </Pressable>
+      )}
+
       <TextInput
         style={styles.input}
         placeholder={placeholder}
         placeholderTextColor="#8A8A8A"
         textAlign="right"
         keyboardType={keyboardType}
-        secureTextEntry={secureTextEntry}
+        secureTextEntry={secureTextEntry && !passwordVisible}
         value={value}
         onChangeText={onChangeText}
       />

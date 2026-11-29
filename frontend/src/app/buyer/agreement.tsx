@@ -9,10 +9,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackButton } from '@/components/back-button';
 import { GradientHeader } from '@/components/gradient-header';
+import { LoadError, loadErrorMessage } from '@/components/load-error';
 import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
 import type { BuyerOrderRequest } from '@/data/buyer-mock-data';
 import {
-  createSalesAgreement,
   fetchAgreementTemplate,
   fetchBuyerProfile,
   fetchOrderRequestById,
@@ -39,6 +39,8 @@ export default function AgreementScreen() {
   const [buyerOrgName, setBuyerOrgName] = useState('');
   const [terms, setTerms] = useState<AgreementTerms>(DEFAULT_AGREEMENT_TERMS);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
@@ -46,11 +48,12 @@ export default function AgreementScreen() {
       setLoading(false);
       return;
     }
+    setLoading(true);
+    setError('');
     Promise.all([
       fetchOrderRequestById(orderId),
       // Falls back to null if the template table isn't ready yet.
       fetchAgreementTemplate().catch(() => null),
-      // fetchBuyerProfile() already falls back to mock data on its own.
       fetchBuyerProfile(),
     ])
       .then(([fetchedOrder, fetchedTemplate, buyerProfile]) => {
@@ -59,13 +62,10 @@ export default function AgreementScreen() {
         if (fetchedTemplate) {
           setTerms(toAgreementTerms(fetchedTemplate));
         }
-        // Creates the SalesAgreement row the first time the pledge is opened.
-        if (fetchedOrder) {
-          void createSalesAgreement(orderId);
-        }
       })
+      .catch((err) => setError(loadErrorMessage(err, 'تعذر تحميل التعهد، حاول مرة أخرى')))
       .finally(() => setLoading(false));
-  }, [orderId]);
+  }, [orderId, reloadKey]);
 
   const handleDownload = async () => {
     if (!order) return;
@@ -94,6 +94,8 @@ export default function AgreementScreen() {
         <View style={styles.card}>
           {loading ? (
             <Text style={styles.emptyText}>جاري تحميل التعهد...</Text>
+          ) : error ? (
+            <LoadError message={error} onRetry={() => setReloadKey((key) => key + 1)} />
           ) : !order ? (
             <Text style={styles.emptyText}>تعذر العثور على هذا التعهد.</Text>
           ) : (

@@ -28,7 +28,7 @@ export default function NotificationBell({ style }: Props) {
       onPress={() => router.push('/notifications')}
       accessibilityLabel="الإشعارات"
     >
-      <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
+      <Ionicons name="notifications-outline" size={18} color="#FFFFFF" />
       {count > 0 && (
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{count}</Text>
@@ -40,10 +40,10 @@ export default function NotificationBell({ style }: Props) {
 
 const styles = StyleSheet.create({
   bell: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -54,14 +54,14 @@ const styles = StyleSheet.create({
     minWidth: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: '#E53E3E',
+    backgroundColor: '#E5484D',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
   badgeText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '700',
   },
 });

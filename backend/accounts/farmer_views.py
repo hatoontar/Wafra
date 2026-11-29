@@ -24,7 +24,17 @@ from forecasting.location_validation import (
     LOCATION_UNAVAILABLE,
     check_location,
 )
-from forecasting.models import Buyer, Farmer, For, OrderRequest, Produce, Rating, Views
+from forecasting.models import (
+    AgreementTemplate,
+    Buyer,
+    Farmer,
+    For,
+    OrderRequest,
+    Produce,
+    Rating,
+    SalesAgreement,
+    Views,
+)
 from forecasting.weather_responses import LOCATIONS_UNAVAILABLE
 
 from .validators import is_valid_saudi_phone, normalize_phone, phone_variants
@@ -309,7 +319,7 @@ def farmer_stats(request):
 
 # ---------- /api/farmer/notifications ----------
 
-NOTIFICATION_DAYS = 30   # how far back the list goes
+NOTIFICATION_DAYS = 7    # how far back the list goes
 NOTIFICATION_LIMIT = 50  # most cards returned at once
 
 
@@ -387,6 +397,10 @@ def list_requests(farmer):
         Produce.objects.filter(produce_id__in={o.produce_id for o in orders})
         .values_list('produce_id', 'produce_name')
     )
+    with_agreement = set(
+        SalesAgreement.objects.filter(request_id__in=[o.request_id for o in orders])
+        .values_list('request_id', flat=True)
+    )
     return JsonResponse({
         'requests': [
             {
@@ -398,6 +412,7 @@ def list_requests(farmer):
                 'quantity': order.quantity,
                 'total_price': float(order.total_price),
                 'status': order.status,
+                'has_agreement': order.request_id in with_agreement,
             }
             for order in orders
         ],
@@ -425,3 +440,40 @@ def decide_request(request, farmer):
         order.save(update_fields=['status'])
 
     return JsonResponse({'message': 'تم تحديث الطلب', 'request_id': order.request_id, 'status': order.status})
+
+
+@endpoint('POST', scope='farmer', limit=FARMER_RATE_LIMIT)
+def farmer_agreements(request):
+    """POST /api/farmer/agreements — the farmer creates the agreement (التعهد) for a request
+    they accepted. This is what the buyer is told about, and what "عرض التعهد" shows.
+    Sending it again does nothing new (one agreement per request)."""
+    farmer = current_farmer(request)
+    body = read_json(request)
+    request_id = body.get('request_id')
+    if not isinstance(request_id, str) or not request_id:
+        raise invalid_data()
+
+    order = OrderRequest.objects.filter(request_id=request_id, farmer_email=farmer.email).first()
+    if order is None:
+        raise request_not_found()
+    if order.status != 'Accepted':
+        raise ApiError(409, 'REQUEST_NOT_ACCEPTED', 'يمكن إنشاء التعهد بعد قبول الطلب فقط')
+
+    template = AgreementTemplate.objects.order_by('-agreement_template_id').first()
+    agreement, created = SalesAgreement.objects.get_or_create(
+        request_id=order.request_id,
+        defaults={
+            'buyer_email': order.buyer_email,
+            'farmer_email': order.farmer_email,
+            'agreement_template_id': template.agreement_template_id if template else '',
+        },
+    )
+    return JsonResponse(
+        {
+            'message': 'تم إنشاء التعهد',
+            'request_id': order.request_id,
+            'created': created,
+            'date': agreement.date.isoformat(),
+        },
+        status=201 if created else 200,
+    )

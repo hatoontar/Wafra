@@ -142,7 +142,7 @@ class Rating(models.Model):
         primary_key=True
     )
     score = models.DecimalField(
-        max_digits=1,
+        max_digits=2,
         decimal_places=1,
         default=0.0
     )

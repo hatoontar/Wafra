@@ -96,6 +96,7 @@ export default function LocationFields({
         title="اختر المنطقة"
         options={regions.map((item) => item.region)}
         label={displayRegion}
+        searchable
         onChange={(value) => {
           if (value !== region) onChange({ region: value, city: '' });
         }}

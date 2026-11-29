@@ -88,7 +88,13 @@ WSGI_APPLICATION = 'wafra_backend.wsgi.application'
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
 DATABASES = {
-    'default': dj_database_url.config(default=os.environ.get('DATABASE_URL'))
+    # conn_max_age keeps the connection to Neon open between requests (reconnecting on every
+    # request is slow); conn_health_checks drops a connection Neon has closed instead of failing.
+    'default': dj_database_url.config(
+        default=os.environ.get('DATABASE_URL'),
+        conn_max_age=600,
+        conn_health_checks=True,
+    )
 }
 
 # Password validation

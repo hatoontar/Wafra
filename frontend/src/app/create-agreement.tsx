@@ -2,11 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AgreementDocument from '../components/farmer/AgreementDocument';
 import { getCachedUser, getCurrentUser } from '../services/authApi';
-import { createAgreement } from '../services/mockAgreements';
+import { createFarmerAgreement } from '../services/api';
 import {
   agreementFromParams,
   type AgreementParams,
@@ -35,10 +35,22 @@ export default function CreateAgreementScreen() {
     [params.requestId, params.buyerName, params.produceName, params.quantityKg, params.totalPrice, farmerName]
   );
 
-  const handleCreate = () => {
-    // TODO: send the agreement to the backend once the endpoint exists
-    createAgreement(agreement);
-    router.back();
+  const [saving, setSaving] = useState(false);
+
+  // Saves the agreement on the server (the buyer is told about it from there), then goes back.
+  const handleCreate = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await createFarmerAgreement(agreement.requestId);
+      router.back();
+    } catch (error) {
+      Alert.alert(
+        'تعذر إنشاء التعهد',
+        error instanceof Error ? error.message : 'حدث خطأ، حاول مرة أخرى'
+      );
+      setSaving(false);
+    }
   };
 
   return (
@@ -60,14 +72,18 @@ export default function CreateAgreementScreen() {
       </ScrollView>
 
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 12 }]}>
-        <Pressable style={styles.primaryWrapper} onPress={handleCreate}>
+        <Pressable style={styles.primaryWrapper} onPress={handleCreate} disabled={saving}>
           <LinearGradient
             colors={['#00C853', '#009A5A']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.primaryButton}
           >
-            <Text style={styles.primaryText}>إنشاء التعهد</Text>
+            {saving ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.primaryText}>إنشاء التعهد</Text>
+            )}
           </LinearGradient>
         </Pressable>
 

@@ -79,14 +79,16 @@ class BuyerNotificationTests(ApiTestCase):
         ids = {c['id'] for c in self.get(self.buyer_token).json()}
         self.assertEqual(ids, {'R000000001:accepted', 'R000000001:agreement-created'})
 
-    def test_only_my_orders_and_not_older_than_30_days(self):
+    def test_only_my_orders_and_not_older_than_7_days(self):
         self.add_order('R000000001')
         self.add_order('R000000002', buyer=OTHER_BUYER)
         old = self.add_order('R000000003')
-        OrderRequest.objects.filter(pk=old.pk).update(date_created=timezone.now() - timedelta(days=40))
+        recent = self.add_order('R000000004')
+        OrderRequest.objects.filter(pk=old.pk).update(date_created=timezone.now() - timedelta(days=8))
+        OrderRequest.objects.filter(pk=recent.pk).update(date_created=timezone.now() - timedelta(days=6))
 
-        ids = [c['id'] for c in self.get(self.buyer_token).json()]
-        self.assertEqual(ids, ['R000000001:pending'])
+        ids = {c['id'] for c in self.get(self.buyer_token).json()}
+        self.assertEqual(ids, {'R000000001:pending', 'R000000004:pending'})
 
     def test_cannot_ask_for_another_buyers_notifications(self):
         response = self.get(self.buyer_token, '/api/notifications/?buyer_email=other-buyer@test.com')

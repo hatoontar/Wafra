@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { GradientHeader } from '@/components/gradient-header';
-import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
+import { WafraColors, WafraSpacing } from '@/constants/wafra-colors';
 import type { BuyerNotification, NotificationDay, NotificationType } from '@/data/buyer-mock-data';
+import { setUnreadNotificationsCount } from '@/hooks/use-unread-notifications-count';
 import {
   deleteNotification,
   fetchBuyerNotifications,
@@ -36,11 +37,26 @@ export default function NotificationsScreen() {
   const [notifications, setNotifications] = useState<BuyerNotification[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchBuyerNotifications()
-      .then(setNotifications)
-      .finally(() => setLoading(false));
+  const load = useCallback(async () => {
+    try {
+      const list = await fetchBuyerNotifications();
+      setNotifications(list);
+      // Opening the screen counts as seeing everything (same as the farmer's screen): save them
+      // as read now, so the bell badge is clear when the buyer leaves. The cards stay
+      // highlighted until the next visit.
+      markAllNotificationsRead();
+      setUnreadNotificationsCount(0);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  // Reload every time the screen is opened, so new updates show up.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -54,11 +70,6 @@ export default function NotificationsScreen() {
       items: visibleNotifications.filter((n) => n.day === day),
     })).filter((group) => group.items.length > 0);
   }, [visibleNotifications]);
-
-  const handleMarkAllRead = async () => {
-    setNotifications((current) => current.map((n) => ({ ...n, read: true })));
-    await markAllNotificationsRead();
-  };
 
   const handleDelete = async (id: string) => {
     setNotifications((current) => current.filter((n) => n.id !== id));
@@ -100,13 +111,6 @@ export default function NotificationsScreen() {
             </Text>
           </Pressable>
         </View>
-
-        {visibleNotifications.length > 0 ? (
-          <Pressable style={styles.markAllRow} onPress={handleMarkAllRead}>
-            <Ionicons name="checkmark-done" size={15} color={WafraColors.primaryDark} />
-            <Text style={styles.markAllText}>تحديد الكل كمقروء</Text>
-          </Pressable>
-        ) : null}
       </View>
 
       {loading ? (
@@ -156,7 +160,7 @@ function NotificationRow({
         </Pressable>
       )}
       overshootRight={false}>
-      <View style={styles.card}>
+      <View style={[styles.card, !notification.read && styles.cardUnread]}>
         <View style={[styles.iconWrap, { backgroundColor: typeStyle.bg }]}>
           <Ionicons name={typeStyle.icon} size={20} color={typeStyle.color} />
         </View>
@@ -206,24 +210,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Segmented control + "mark all read" link, in a card below the header.
+  // الكل / غير المقروءة switcher. Look = the farmer's notifications tabs (grey track, white
+  // active pill, green active text); sizes = the buyer's (compact).
   tabsCard: {
     marginHorizontal: WafraSpacing.lg,
-    marginTop: -WafraSpacing.xl,
-    backgroundColor: WafraColors.card,
-    borderRadius: WafraRadius.large,
-    padding: WafraSpacing.md,
-    gap: WafraSpacing.sm,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    marginTop: WafraSpacing.lg,
   },
   segmentedControl: {
     flexDirection: 'row-reverse',
-    backgroundColor: WafraColors.background,
-    borderRadius: WafraRadius.pill,
+    backgroundColor: '#E8EFEA',
+    borderRadius: 18,
     padding: 4,
   },
   segment: {
@@ -233,24 +229,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: WafraSpacing.sm,
-    borderRadius: WafraRadius.pill,
+    borderRadius: 14,
   },
   segmentActive: {
-    backgroundColor: WafraColors.card,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
+    backgroundColor: '#FFFFFF',
   },
   segmentText: {
     fontSize: 13,
     fontWeight: '600',
-    color: WafraColors.textSecondary,
+    color: '#64748B',
   },
   segmentTextActive: {
-    color: WafraColors.text,
-    fontWeight: '700',
+    color: '#047857',
   },
   unreadBadge: {
     minWidth: 20,
@@ -265,19 +255,6 @@ const styles = StyleSheet.create({
     color: WafraColors.textOnPrimary,
     fontSize: 11,
     fontWeight: '700',
-  },
-  markAllRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    gap: 4,
-    paddingHorizontal: WafraSpacing.sm,
-    paddingTop: 2,
-  },
-  markAllText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: WafraColors.primaryDark,
   },
   emptyLoadingText: {
     textAlign: 'center',
@@ -295,25 +272,27 @@ const styles = StyleSheet.create({
   dayTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: WafraColors.text,
+    color: '#111827',
     textAlign: 'right',
   },
   dayList: {
     gap: WafraSpacing.sm,
   },
-  // Icon on the right, text filling the rest.
+  // Icon on the right, text filling the rest. Look = the farmer's notification cards (white,
+  // thin border, no shadow; unread ones tinted green); sizes = the buyer's.
   card: {
     flexDirection: 'row-reverse',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: WafraSpacing.sm,
-    backgroundColor: WafraColors.card,
-    borderRadius: WafraRadius.large,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#EEF1F0',
     padding: WafraSpacing.md,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
+  },
+  cardUnread: {
+    backgroundColor: '#F0FBF4',
+    borderColor: '#CDEFD9',
   },
   iconWrap: {
     width: 40,
@@ -334,7 +313,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: WafraColors.text,
+    color: '#111827',
     textAlign: 'right',
   },
   timeRow: {
@@ -346,23 +325,23 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: WafraColors.primary,
+    backgroundColor: '#10B981',
   },
   cardTime: {
     fontSize: 11,
-    color: WafraColors.textSecondary,
+    color: '#64748B',
   },
   cardDescription: {
     fontSize: 12,
     lineHeight: 18,
-    color: WafraColors.textSecondary,
+    color: '#64748B',
     textAlign: 'right',
   },
   // Revealed behind a card when swiped left.
   deleteAction: {
     width: 76,
     backgroundColor: WafraColors.danger,
-    borderRadius: WafraRadius.large,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,

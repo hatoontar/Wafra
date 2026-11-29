@@ -170,7 +170,7 @@ export default function NotificationsScreen() {
                   onPress={() => handleOpen(item)}
                 >
                   <View style={styles.iconCircle}>
-                    <Ionicons name="person-add-outline" size={22} color="#059669" />
+                    <Ionicons name="person-add-outline" size={20} color="#059669" />
                   </View>
 
                   <View style={styles.cardTextBlock}>
@@ -179,7 +179,7 @@ export default function NotificationsScreen() {
                       {!item.read && <View style={styles.unreadDot} />}
                     </View>
 
-                    <Text style={styles.cardBody} numberOfLines={1}>
+                    <Text style={styles.cardBody} numberOfLines={2}>
                       طلب جديد من {item.buyerName} — {item.produceName}،{' '}
                       {item.quantityKg} كجم
                     </Text>
@@ -227,37 +227,40 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
 
+  // Same text sizes as the buyer notifications header (GradientHeader).
   headerTitle: {
-    fontSize: 26,
+    fontSize: 22,
     fontWeight: '700',
     color: '#FFFFFF',
     textAlign: 'right',
-    marginBottom: 2,
   },
 
   headerSubtitle: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.85)',
+    fontSize: 13,
+    color: '#FFFFFF',
+    opacity: 0.9,
+    marginTop: 4,
     textAlign: 'right',
   },
 
+  // Sizes are the same as the buyer notifications tabs (compact).
   tabsContainer: {
     flexDirection: 'row-reverse',
     backgroundColor: '#E8EFEA',
     borderRadius: 18,
-    padding: 5,
-    marginHorizontal: 20,
+    padding: 4,
+    marginHorizontal: 16,
     marginTop: 16,
   },
 
   tabButton: {
     flex: 1,
-    height: 44,
+    paddingVertical: 8,
     borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
   },
 
   tabButtonActive: {
@@ -265,7 +268,7 @@ const styles = StyleSheet.create({
   },
 
   tabText: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '600',
     color: '#64748B',
   },
@@ -275,9 +278,9 @@ const styles = StyleSheet.create({
   },
 
   tabBadge: {
-    minWidth: 22,
-    height: 22,
-    borderRadius: 11,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: '#DC2626',
     alignItems: 'center',
     justifyContent: 'center',
@@ -286,7 +289,7 @@ const styles = StyleSheet.create({
 
   tabBadgeText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
   },
 
@@ -295,23 +298,23 @@ const styles = StyleSheet.create({
   },
 
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
+    paddingHorizontal: 16,
+    paddingTop: 16,
   },
 
   groupBlock: {
-    marginBottom: 12,
+    marginBottom: 16,
   },
 
   groupHeader: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    marginBottom: 8,
   },
 
   groupTitle: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '700',
     color: '#111827',
     textAlign: 'right',
@@ -326,13 +329,13 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     borderWidth: 1,
     borderColor: '#EEF1F0',
     padding: 12,
-    marginBottom: 10,
+    marginBottom: 8,
   },
 
   cardUnread: {
@@ -341,9 +344,9 @@ const styles = StyleSheet.create({
   },
 
   iconCircle: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#E6F7EE',
     alignItems: 'center',
     justifyContent: 'center',
@@ -361,21 +364,22 @@ const styles = StyleSheet.create({
   },
 
   cardTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: '#111827',
     textAlign: 'right',
   },
 
   unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
     backgroundColor: '#10B981',
   },
 
   cardBody: {
-    fontSize: 13,
+    fontSize: 12,
+    lineHeight: 18,
     color: '#64748B',
     textAlign: 'right',
   },

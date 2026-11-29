@@ -21,6 +21,16 @@ const VALIDATION_TITLE = 'بيانات غير صحيحة';
 const VALIDATION_MESSAGE = 'يرجى إدخال اسم المحصول والسعر والكمية بشكل صحيح';
 const READY_MESSAGE = 'السعر والكمية مطلوبان عندما يكون المحصول جاهزًا للبيع';
 const AVAILABILITY_OPTIONS = ['جاهز', 'غير جاهز'];
+
+// Makes Arabic search forgiving: "تفاح" finds "تفّاح", "أ/إ/آ" match "ا", "ة" matches "ه".
+const normalizeArabic = (text: string) =>
+  text
+    .replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .trim()
+    .toLowerCase();
 // -------------------------------------------------------------------
 
 export type NewProduceInput = {
@@ -56,6 +66,7 @@ export default function AddProduceModal({
   const [crops, setCrops] = useState<CropOption[]>([]);
   const [cropsLoading, setCropsLoading] = useState(false);
   const [cropsError, setCropsError] = useState('');
+  const [cropSearch, setCropSearch] = useState('');
 
   const loadCrops = useCallback(async () => {
     setCropsLoading(true);
@@ -85,6 +96,7 @@ export default function AddProduceModal({
     setErrorVisible(false);
     setCropDropdownOpen(false);
     setAvailabilityDropdownOpen(false);
+    setCropSearch('');
   };
 
   const handleClose = () => {
@@ -98,6 +110,10 @@ export default function AddProduceModal({
   };
 
   const isReady = availability === 'جاهز';
+
+  const filteredCrops = crops.filter((crop) =>
+    normalizeArabic(crop.produce_name).includes(normalizeArabic(cropSearch))
+  );
 
   const handleAdd = async () => {
     if (submitting) return;
@@ -168,6 +184,7 @@ export default function AddProduceModal({
               style={styles.dropdownField}
               onPress={() => {
                 setCropDropdownOpen((prev) => !prev);
+                setCropSearch('');
                 setAvailabilityDropdownOpen(false);
               }}
             >
@@ -184,7 +201,28 @@ export default function AddProduceModal({
 
             {cropDropdownOpen && (
               <View style={styles.dropdownList}>
-                <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
+                <View style={styles.searchBox}>
+                  <Ionicons name="search" size={16} color="#94A3B8" />
+                  <TextInput
+                    style={styles.searchInput}
+                    placeholder="ابحث عن محصول"
+                    placeholderTextColor="#9AA3B2"
+                    textAlign="right"
+                    value={cropSearch}
+                    onChangeText={setCropSearch}
+                    autoCorrect={false}
+                  />
+                  {cropSearch !== '' && (
+                    <Pressable onPress={() => setCropSearch('')} hitSlop={8}>
+                      <Ionicons name="close-circle" size={16} color="#94A3B8" />
+                    </Pressable>
+                  )}
+                </View>
+                <ScrollView
+                  style={styles.dropdownScroll}
+                  nestedScrollEnabled
+                  keyboardShouldPersistTaps="handled"
+                >
                 {cropsLoading && (
                   <View style={styles.dropdownOption}>
                     <ActivityIndicator size="small" color="#00B85A" />
@@ -198,15 +236,22 @@ export default function AddProduceModal({
                   </Pressable>
                 )}
 
+                {!cropsLoading && cropsError === '' && filteredCrops.length === 0 && (
+                  <View style={styles.dropdownOption}>
+                    <Text style={styles.noResultsText}>لا توجد نتائج</Text>
+                  </View>
+                )}
+
                 {!cropsLoading &&
                   cropsError === '' &&
-                  crops.map((option) => (
+                  filteredCrops.map((option) => (
                     <Pressable
                       key={option.produce_name}
                       style={styles.dropdownOption}
                       onPress={() => {
                         setCropName(option.produce_name);
                         setCropDropdownOpen(false);
+                        setCropSearch('');
                       }}
                     >
                       <Text style={styles.dropdownOptionText}>{option.produce_name}</Text>
@@ -373,6 +418,30 @@ const styles = StyleSheet.create({
     borderColor: '#E1E5E9',
     backgroundColor: '#FFFFFF',
     overflow: 'hidden',
+  },
+
+  searchBox: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    height: 44,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F4F3',
+    backgroundColor: '#F8FAF9',
+  },
+
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: '#1F2937',
+    paddingVertical: 0,
+  },
+
+  noResultsText: {
+    fontSize: 14,
+    color: '#94A3B8',
+    textAlign: 'center',
   },
 
   dropdownScroll: {

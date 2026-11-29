@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/back-button';
 import { ProductCard, type ProduceListing } from '@/components/buyer/product-card';
 import { GradientHeader } from '@/components/gradient-header';
+import { LoadError, loadErrorMessage } from '@/components/load-error';
 import { NotificationBell } from '@/components/notification-bell';
 import { WafraColors, WafraSpacing } from '@/constants/wafra-colors';
 import { useUnreadNotificationsCount } from '@/hooks/use-unread-notifications-count';
@@ -19,14 +20,19 @@ export default function FarmProduceScreen() {
 
   const [produce, setProduce] = useState<ProduceListing[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const unreadNotifications = useUnreadNotificationsCount();
 
   useEffect(() => {
     if (!farmId) return;
+    setLoading(true);
+    setError('');
     fetchProduceForFarm(farmId)
       .then(setProduce)
+      .catch((err) => setError(loadErrorMessage(err, 'تعذر تحميل المنتجات، حاول مرة أخرى')))
       .finally(() => setLoading(false));
-  }, [farmId]);
+  }, [farmId, reloadKey]);
 
   const handleOrderNow = (item: ProduceListing) => {
     // We already know the farm, so skip straight to the order form.
@@ -61,11 +67,18 @@ export default function FarmProduceScreen() {
         <View style={[styles.section, styles.list]}>
           {loading ? (
             <Text style={styles.emptyText}>جاري تحميل المنتجات...</Text>
+          ) : error ? (
+            <LoadError message={error} onRetry={() => setReloadKey((key) => key + 1)} />
           ) : produce.length === 0 ? (
             <Text style={styles.emptyText}>لا توجد منتجات متاحة حاليًا لهذه المزرعة.</Text>
           ) : (
             produce.map((item) => (
-              <ProductCard key={item.id} produce={item} onOrderNow={handleOrderNow} />
+              <ProductCard
+                key={item.id}
+                produce={item}
+                onOrderNow={handleOrderNow}
+                priceLabel="السعر:"
+              />
             ))
           )}
         </View>

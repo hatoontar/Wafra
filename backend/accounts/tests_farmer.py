@@ -309,15 +309,17 @@ class NotificationTests(FarmerApiTestCase):
         self.assertEqual(items[0]['quantity'], 100)
         self.assertIn('created_at', items[0])
 
-    def test_old_requests_are_left_out(self):
+    def test_requests_older_than_7_days_are_left_out(self):
         from datetime import timedelta
         from django.utils import timezone
         self.add_request(FARMER['email'], 'R000000001')
         old = self.add_request(FARMER['email'], 'R000000002')
-        OrderRequest.objects.filter(pk=old.pk).update(date_created=timezone.now() - timedelta(days=40))
+        recent = self.add_request(FARMER['email'], 'R000000003')
+        OrderRequest.objects.filter(pk=old.pk).update(date_created=timezone.now() - timedelta(days=8))
+        OrderRequest.objects.filter(pk=recent.pk).update(date_created=timezone.now() - timedelta(days=6))
 
         items = self.call('GET', '/api/farmer/notifications', token=self.token).json()['notifications']
-        self.assertEqual([i['id'] for i in items], ['R000000001'])
+        self.assertEqual([i['id'] for i in items], ['R000000001', 'R000000003'])
 
     def test_login_and_get_only(self):
         self.assertEqual(self.call('GET', '/api/farmer/notifications').status_code, 401)

@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 
 import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
 
@@ -12,18 +11,26 @@ export type ProduceListing = {
   averagePrice: number;
   unit: string;
   /**
-   * The product's photo: a remote URL, a bundled local asset (the number
-   * `require('...')` returns), or '' for the neutral placeholder.
+   * The product's photo, chosen in services/buyer-api.ts from utils/cropImages.ts (the same
+   * photos the farmer sees). Missing when the crop has no photo: the card then shows the
+   * neutral placeholder, never another crop's photo.
    */
-  image: string | number;
+  image?: ImageSourcePropType;
 };
 
 type ProductCardProps = {
   produce: ProduceListing;
   onOrderNow: (produce: ProduceListing) => void;
+  /** The text before the price. The Home list shows the average price (as in the Figma design);
+   *  a single farm's own price should pass 'السعر:' instead. */
+  priceLabel?: string;
 };
 
-export function ProductCard({ produce, onOrderNow }: ProductCardProps) {
+export function ProductCard({
+  produce,
+  onOrderNow,
+  priceLabel = 'متوسط السعر:',
+}: ProductCardProps) {
   return (
     <View style={styles.card}>
       <Pressable onPress={() => onOrderNow(produce)}>
@@ -40,16 +47,17 @@ export function ProductCard({ produce, onOrderNow }: ProductCardProps) {
       <View style={styles.details}>
         <Text style={styles.name}>{produce.name}</Text>
         <Text style={styles.price}>
-          {produce.averagePrice} ريال/{produce.unit}
+          {priceLabel} {produce.averagePrice} ريال / {produce.unit}
         </Text>
       </View>
 
-      <Image
-        source={typeof produce.image === 'number' ? produce.image : { uri: produce.image }}
-        style={styles.image}
-        contentFit="cover"
-        transition={150}
-      />
+      {/* Rounded square, same as the farmer's crop cards. The green square stays as the
+          neutral placeholder when there is no photo. */}
+      <View style={styles.imageBox}>
+        {produce.image ? (
+          <Image source={produce.image} style={styles.cropPhoto} resizeMode="contain" />
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -101,10 +109,18 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 13,
   },
-  image: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+  // Same sizes as the image box on the farmer's My Crops cards.
+  imageBox: {
+    width: 90,
+    height: 90,
+    borderRadius: 16,
     backgroundColor: WafraColors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  cropPhoto: {
+    width: 78,
+    height: 78,
   },
 });

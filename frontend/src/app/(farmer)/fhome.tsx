@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
   body: {
     paddingHorizontal: 20,
     paddingTop: 20,
-    paddingBottom: 30,
+    paddingBottom: 130, // keeps the last card clear of the floating tab bar
   },
 
   sectionTitle: {
