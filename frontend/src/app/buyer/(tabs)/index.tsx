@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CategoryChips } from '@/components/buyer/category-chips';
 import { ProductCard, type ProduceListing } from '@/components/buyer/product-card';
 import { GradientHeader } from '@/components/gradient-header';
+import { LoadError, loadErrorMessage } from '@/components/load-error';
 import { NotificationBell } from '@/components/notification-bell';
 import { SearchBar } from '@/components/search-bar';
 import { WafraColors, WafraSpacing } from '@/constants/wafra-colors';
@@ -20,16 +21,21 @@ export default function BuyerHomeScreen() {
   const [selectedCategoryId, setSelectedCategoryId] = useState(PRODUCE_CATEGORIES[0].id);
   const [query, setQuery] = useState('');
 
-  // Produce from the backend (falls back to mock data on failure).
+  // Produce from the backend.
   const [allProduce, setAllProduce] = useState<ProduceListing[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const unreadNotifications = useUnreadNotificationsCount();
 
   useEffect(() => {
+    setLoading(true);
+    setError('');
     fetchProduceList()
       .then(setAllProduce)
+      .catch((err) => setError(loadErrorMessage(err, 'تعذر تحميل المنتجات، حاول مرة أخرى')))
       .finally(() => setLoading(false));
-  }, []);
+  }, [reloadKey]);
 
   const produce = useMemo(() => {
     const trimmed = query.trim();
@@ -84,6 +90,8 @@ export default function BuyerHomeScreen() {
         <View style={[styles.section, styles.list]}>
           {loading ? (
             <Text style={styles.emptyText}>جاري تحميل المنتجات...</Text>
+          ) : error ? (
+            <LoadError message={error} onRetry={() => setReloadKey((key) => key + 1)} />
           ) : produce.length === 0 ? (
             <Text style={styles.emptyText}>لا توجد منتجات مطابقة حاليًا.</Text>
           ) : (

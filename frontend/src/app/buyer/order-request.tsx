@@ -8,6 +8,7 @@ import { BackButton } from '@/components/back-button';
 import { GradientHeader } from '@/components/gradient-header';
 import { NotificationBell } from '@/components/notification-bell';
 import { SuccessModal } from '@/components/success-modal';
+import Toast, { useToast } from '@/components/Toast';
 import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
 import { useUnreadNotificationsCount } from '@/hooks/use-unread-notifications-count';
 import { createOrderRequest } from '@/services/buyer-api';
@@ -60,6 +61,7 @@ export default function OrderRequestScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [successVisible, setSuccessVisible] = useState(false);
   const unreadNotifications = useUnreadNotificationsCount();
+  const { toast, show, hide } = useToast();
 
   // Recalculate the total every time the quantity (or the price) changes.
   const total = useMemo(() => {
@@ -71,7 +73,7 @@ export default function OrderRequestScreen() {
   const handleSubmit = async () => {
     setSubmitting(true);
     try {
-      // Falls back to a mock success if the real request fails.
+      // A server error throws; only an unreachable server falls back to demo mode.
       await createOrderRequest({
         produceName: produceName ?? '',
         farmName: farmName ?? '',
@@ -80,6 +82,12 @@ export default function OrderRequestScreen() {
         quantity: Number(quantity) || 0,
       });
       setSuccessVisible(true);
+    } catch (error) {
+      show({
+        type: 'error',
+        title: 'تعذر إرسال الطلب',
+        subtitle: error instanceof Error ? error.message : 'حاول مرة أخرى',
+      });
     } finally {
       setSubmitting(false);
     }
@@ -161,6 +169,8 @@ export default function OrderRequestScreen() {
           </View>
         </View>
       </ScrollView>
+
+      <Toast toast={toast} onClose={hide} />
 
       <SuccessModal
         visible={successVisible}

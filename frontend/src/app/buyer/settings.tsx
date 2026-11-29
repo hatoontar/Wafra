@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BackButton } from '@/components/back-button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { GradientHeader } from '@/components/gradient-header';
+import Toast, { useToast } from '@/components/Toast';
 import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
 import { logout } from '@/services/authApi';
 import { deleteBuyerAccount } from '@/services/buyer-api';
@@ -14,10 +15,21 @@ import { deleteBuyerAccount } from '@/services/buyer-api';
 export default function SettingsScreen() {
   const router = useRouter();
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
+  const { toast, show, hide } = useToast();
 
   const handleConfirmDelete = async () => {
     setDeleteDialogVisible(false);
-    await deleteBuyerAccount();
+    try {
+      await deleteBuyerAccount();
+    } catch (error) {
+      // Not deleted: stay signed in and say so.
+      show({
+        type: 'error',
+        title: 'تعذر حذف الحساب',
+        subtitle: error instanceof Error ? error.message : 'حاول مرة أخرى',
+      });
+      return;
+    }
     await logout();
     router.replace('/');
   };
@@ -40,6 +52,8 @@ export default function SettingsScreen() {
           <Text style={styles.deleteLabel}>حذف الحساب</Text>
         </Pressable>
       </ScrollView>
+
+      <Toast toast={toast} onClose={hide} />
 
       <ConfirmDialog
         visible={deleteDialogVisible}

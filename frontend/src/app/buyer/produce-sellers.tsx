@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/back-button';
 import { FarmListingCard, type FarmProduceListing } from '@/components/buyer/farm-listing-card';
 import { GradientHeader } from '@/components/gradient-header';
+import { LoadError, loadErrorMessage } from '@/components/load-error';
 import { NotificationBell } from '@/components/notification-bell';
 import { WafraColors, WafraSpacing } from '@/constants/wafra-colors';
 import { useUnreadNotificationsCount } from '@/hooks/use-unread-notifications-count';
@@ -28,18 +29,23 @@ export default function ProduceSellersScreen() {
 
   const [listings, setListings] = useState<FarmProduceListing[]>([]);
   const [loading, setLoading] = useState(hasProduce);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const unreadNotifications = useUnreadNotificationsCount();
 
   useEffect(() => {
     if (!hasProduce) return;
+    setLoading(true);
+    setError('');
     fetchFarmListingsForProduce({
       name: produceName ?? '',
       averagePrice: Number(averagePrice) || 0,
       unit: unit ?? '',
     })
       .then(setListings)
+      .catch((err) => setError(loadErrorMessage(err, 'تعذر تحميل المزارع، حاول مرة أخرى')))
       .finally(() => setLoading(false));
-  }, [hasProduce, produceName, averagePrice, unit]);
+  }, [hasProduce, produceName, averagePrice, unit, reloadKey]);
 
   const handleOrderNow = (listing: FarmProduceListing) => {
     // Send along the product, farm, and price it needs to show.
@@ -77,6 +83,8 @@ export default function ProduceSellersScreen() {
             <Text style={styles.emptyText}>اختاري منتجًا من الرئيسية أولًا لعرض المزارع المتاحة.</Text>
           ) : loading ? (
             <Text style={styles.emptyText}>جاري تحميل المزارع...</Text>
+          ) : error ? (
+            <LoadError message={error} onRetry={() => setReloadKey((key) => key + 1)} />
           ) : (
             listings.map((listing) => (
               <FarmListingCard key={listing.farmId} listing={listing} onOrderNow={handleOrderNow} />

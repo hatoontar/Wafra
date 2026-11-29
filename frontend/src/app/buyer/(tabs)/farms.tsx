@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CategoryChips } from '@/components/buyer/category-chips';
 import { FarmProfileCard } from '@/components/buyer/farm-profile-card';
 import { GradientHeader } from '@/components/gradient-header';
+import { LoadError, loadErrorMessage } from '@/components/load-error';
 import { NotificationBell } from '@/components/notification-bell';
 import { WafraColors, WafraSpacing } from '@/constants/wafra-colors';
 import { FARM_REGIONS, type FarmProfile, type FarmRegion } from '@/data/buyer-mock-data';
@@ -44,6 +45,8 @@ export default function FarmsScreen() {
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
   const [farms, setFarms] = useState<FarmProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const unreadNotifications = useUnreadNotificationsCount();
 
   useEffect(() => {
@@ -60,10 +63,15 @@ export default function FarmsScreen() {
   useEffect(() => {
     if (selectedRegionId === null) return;
     setLoading(true);
+    setError('');
     fetchFarmsByRegion(selectedRegionId)
       .then(setFarms)
+      .catch((err) => {
+        setFarms([]);
+        setError(loadErrorMessage(err, 'تعذر تحميل المزارع، حاول مرة أخرى'));
+      })
       .finally(() => setLoading(false));
-  }, [selectedRegionId]);
+  }, [selectedRegionId, reloadKey]);
 
   const selectedRegion = regions.find((region) => region.id === selectedRegionId);
 
@@ -104,6 +112,8 @@ export default function FarmsScreen() {
         <View style={[styles.section, styles.list]}>
           {loading ? (
             <Text style={styles.emptyText}>جاري تحميل المزارع...</Text>
+          ) : error ? (
+            <LoadError message={error} onRetry={() => setReloadKey((key) => key + 1)} />
           ) : farms.length === 0 ? (
             <Text style={styles.emptyText}>لا توجد مزارع بهذه المنطقة حاليًا.</Text>
           ) : (

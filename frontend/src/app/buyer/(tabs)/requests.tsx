@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { OrderRequestCard } from '@/components/buyer/order-request-card';
 import { RateFarmModal } from '@/components/buyer/rate-farm-modal';
 import { GradientHeader } from '@/components/gradient-header';
+import { LoadError, loadErrorMessage } from '@/components/load-error';
 import { NotificationBell } from '@/components/notification-bell';
 import { SuccessModal } from '@/components/success-modal';
 import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
@@ -22,6 +23,7 @@ export default function RequestsScreen() {
   const [activeTab, setActiveTab] = useState<RequestsTab>('pending');
   const [orders, setOrders] = useState<BuyerOrderRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   // The order currently being rated, or null when the rating pop-up is closed.
   const [ratingOrder, setRatingOrder] = useState<BuyerOrderRequest | null>(null);
@@ -30,13 +32,15 @@ export default function RequestsScreen() {
 
   // Reload every time this tab comes into view, so a request sent a moment ago shows up
   // (the tab stays alive in the background, so loading once is not enough).
-  useFocusEffect(
-    useCallback(() => {
-      fetchBuyerOrderRequests()
-        .then(setOrders)
-        .finally(() => setLoading(false));
-    }, [])
-  );
+  const loadOrders = useCallback(() => {
+    setError('');
+    fetchBuyerOrderRequests()
+      .then(setOrders)
+      .catch((err) => setError(loadErrorMessage(err, 'تعذر تحميل الطلبات، حاول مرة أخرى')))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useFocusEffect(loadOrders);
 
   const visibleOrders = useMemo(() => {
     return orders.filter((order) =>
@@ -100,6 +104,14 @@ export default function RequestsScreen() {
         <View style={[styles.section, styles.list]}>
           {loading ? (
             <Text style={styles.emptyText}>جاري تحميل الطلبات...</Text>
+          ) : error ? (
+            <LoadError
+              message={error}
+              onRetry={() => {
+                setLoading(true);
+                loadOrders();
+              }}
+            />
           ) : visibleOrders.length === 0 ? (
             <Text style={styles.emptyText}>لا توجد طلبات هنا حاليًا.</Text>
           ) : (

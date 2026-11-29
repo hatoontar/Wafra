@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EditProfileModal, type EditableProfileFields } from '@/components/buyer/edit-profile-modal';
 import { GradientHeader } from '@/components/gradient-header';
+import { LoadError, loadErrorMessage } from '@/components/load-error';
 import { NotificationBell } from '@/components/notification-bell';
 import Toast, { useToast } from '@/components/Toast';
 import { WafraColors, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
@@ -21,14 +22,19 @@ const TAB_BAR_CLEARANCE = 110;
 export default function AccountScreen() {
   const router = useRouter();
   const [profile, setProfile] = useState<BuyerProfile | null>(null);
+  const [profileError, setProfileError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
   const unreadNotifications = useUnreadNotificationsCount();
   const { toast, show, hide } = useToast();
 
   useEffect(() => {
-    fetchBuyerProfile().then(setProfile);
-  }, []);
+    setProfileError('');
+    fetchBuyerProfile()
+      .then(setProfile)
+      .catch((err) => setProfileError(loadErrorMessage(err, 'تعذر تحميل بيانات الحساب، حاول مرة أخرى')));
+  }, [reloadKey]);
 
   const handleEdit = () => {
     setEditModalVisible(true);
@@ -83,7 +89,11 @@ export default function AccountScreen() {
 
         <View style={styles.section}>
           {!profile ? (
-            <Text style={styles.emptyText}>جاري تحميل البيانات...</Text>
+            profileError ? (
+              <LoadError message={profileError} onRetry={() => setReloadKey((key) => key + 1)} />
+            ) : (
+              <Text style={styles.emptyText}>جاري تحميل البيانات...</Text>
+            )
           ) : (
             <>
               <View style={styles.companyCard}>
