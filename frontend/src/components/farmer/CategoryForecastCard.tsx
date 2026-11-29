@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   LayoutChangeEvent,
@@ -8,10 +8,14 @@ import {
   Text,
   View,
 } from 'react-native';
+import { ApiError } from '../../services/authApi';
 import {
   CategoryForecastResponse,
   ForecastCategory,
   getCategoryForecast,
+  getHarvestRecommendation,
+  HarvestRecommendationResponse,
+  PerformanceBand,
 } from '../../services/forecastApi';
 import { formatNumber, niceScale } from './CropForecastCard';
 
@@ -61,6 +65,13 @@ export default function CategoryForecastCard() {
   const [plotWidth, setPlotWidth] = useState(0);
   const requestId = useRef(0);
 
+  // The harvest recommendation depends on the category only (not on the period).
+  const [harvest, setHarvest] = useState<HarvestRecommendationResponse | null>(null);
+  const [harvestLoading, setHarvestLoading] = useState(true);
+  const [harvestUnavailable, setHarvestUnavailable] = useState(''); // the server's message
+  const [harvestError, setHarvestError] = useState('');
+  const harvestRequestId = useRef(0);
+
   const load = useCallback(async () => {
     const mine = ++requestId.current;
     setLoading(true);
@@ -81,6 +92,33 @@ export default function CategoryForecastCard() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const loadHarvest = useCallback(async () => {
+    const mine = ++harvestRequestId.current;
+    setHarvestLoading(true);
+    setHarvestError('');
+    setHarvestUnavailable('');
+    setHarvest(null);
+    try {
+      const response = await getHarvestRecommendation(category);
+      if (mine !== harvestRequestId.current) return;
+      setHarvest(response);
+    } catch (error) {
+      if (mine !== harvestRequestId.current) return;
+      if (error instanceof ApiError && error.code === 'RECOMMENDATION_NOT_AVAILABLE') {
+        // Not a failure: this category simply has no recommendation (for example Feed).
+        setHarvestUnavailable(error.message);
+      } else {
+        setHarvestError(error instanceof Error ? error.message : 'تعذر تحميل توصية الحصاد');
+      }
+    } finally {
+      if (mine === harvestRequestId.current) setHarvestLoading(false);
+    }
+  }, [category]);
+
+  useEffect(() => {
+    loadHarvest();
+  }, [loadHarvest]);
 
   const points = data?.forecasts ?? [];
   const { top, ticks } = niceScale(Math.max(0, ...points.map((p) => p.expected_demand_tons)));
@@ -227,6 +265,12 @@ export default function CategoryForecastCard() {
             </View>
           </View>
 
+          {/* The chart is in tons; farmers price and sell by kg. */}
+          <View style={styles.unitNote}>
+            <Ionicons name="information-circle-outline" size={14} color="#64748B" />
+            <Text style={styles.unitNoteText}>ملاحظة: 1 طن = 1000 كجم</Text>
+          </View>
+
           {/* Summary */}
           <View style={styles.summaryBox}>
             <Text style={styles.summaryRow}>
@@ -253,6 +297,160 @@ export default function CategoryForecastCard() {
           </Text>
         </>
       )}
+
+      <HarvestSection
+        loading={harvestLoading}
+        data={harvest}
+        unavailableMessage={harvestUnavailable}
+        errorMessage={harvestError}
+        onRetry={loadHarvest}
+      />
+    </View>
+  );
+}
+
+const BAND_COLORS: Record<PerformanceBand, string> = {
+  Excellent: '#16A34A',
+  Good: '#65A30D',
+  Acceptable: '#D97706',
+  Poor: '#DC2626',
+};
+
+type HarvestSectionProps = {
+  loading: boolean;
+  data: HarvestRecommendationResponse | null;
+  unavailableMessage: string;
+  errorMessage: string;
+  onRetry: () => void;
+};
+
+// Best month to sell, from the highest expected demand in the next three months.
+// Every number and Arabic text comes from the server; the only thing worked out here is the
+// percentage: (expected_demand_index - 1) x 100.
+function HarvestSection({
+  loading,
+  data,
+  unavailableMessage,
+  errorMessage,
+  onRetry,
+}: HarvestSectionProps) {
+  let body: ReactNode;
+
+  if (loading) {
+    body = (
+      <View style={styles.harvestCenterBox}>
+        <ActivityIndicator color="#00B85A" />
+      </View>
+    );
+  } else if (unavailableMessage !== '') {
+    // This category has no recommendation: a plain notice, not an error.
+    body = (
+      <View style={styles.harvestCenterBox}>
+        <Ionicons name="information-circle-outline" size={22} color="#94A3B8" />
+        <Text style={[styles.messageText, { marginTop: 6 }]}>{unavailableMessage}</Text>
+      </View>
+    );
+  } else if (errorMessage !== '' || !data) {
+    body = (
+      <View style={styles.harvestCenterBox}>
+        <Text style={styles.messageText}>{errorMessage || 'لا تتوفر توصية حصاد حاليًا.'}</Text>
+        <Pressable style={styles.retryButton} onPress={onRetry}>
+          <Text style={styles.retryText}>إعادة المحاولة</Text>
+        </Pressable>
+      </View>
+    );
+  } else {
+    const { month, year } = monthLabel(data.selling_window.month);
+
+    // 0.76 -> -24 (24% below the historical monthly average, not negative demand)
+    const percent = Math.round((data.expected_demand_index - 1) * 100);
+    const above = percent > 0;
+    const below = percent < 0;
+    const demandColor = above ? '#16A34A' : below ? '#D97706' : '#475569';
+    const demandText = above
+      ? `أعلى من المتوسط بنسبة ${Math.abs(percent)}%`
+      : below
+        ? `أقل من المتوسط بنسبة ${Math.abs(percent)}%`
+        : 'قريب من المتوسط';
+
+    const confidencePercent = Math.round(data.confidence_score * 100);
+    const bandColor = BAND_COLORS[data.performance_band] ?? '#475569';
+
+    body = (
+      <>
+        {/* The recommended month */}
+        <View style={styles.monthTile}>
+          <Text style={styles.monthTileLabel}>أفضل شهر للبيع</Text>
+          <Text style={styles.monthTileValue}>
+            {month} {year}
+          </Text>
+        </View>
+
+        {/* Expected demand compared with the historical monthly average */}
+        <View style={styles.infoBlock}>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>الطلب المتوقع</Text>
+            <View style={styles.demandValueRow}>
+              <Text style={[styles.infoValue, { color: demandColor }]}>{demandText}</Text>
+              {(above || below) && (
+                <Ionicons
+                  name={above ? 'trending-up' : 'trending-down'}
+                  size={16}
+                  color={demandColor}
+                />
+              )}
+            </View>
+          </View>
+          <Text style={styles.infoHint}>
+            مقارنة بمتوسط الطلب الشهري التاريخي لهذه الفئة (النسبة السالبة تعني أن الطلب أقل من
+            المتوسط، وليس أن الطلب سالب)
+          </Text>
+        </View>
+
+        {/* Forecast confidence */}
+        <View style={styles.infoBlock}>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>دقة التوقع</Text>
+            <Text style={[styles.infoValue, { color: bandColor }]}>
+              {confidencePercent}% – {data.performance_band_ar}
+            </Text>
+          </View>
+          <View style={styles.confidenceTrack}>
+            <View
+              style={[
+                styles.confidenceFill,
+                { width: `${Math.min(100, Math.max(0, confidencePercent))}%`, backgroundColor: bandColor },
+              ]}
+            />
+          </View>
+        </View>
+
+        {/* Shown only when the server says the confidence is low */}
+        {data.caution_ar ? (
+          <View style={styles.cautionBox}>
+            <Ionicons name="warning-outline" size={18} color="#D97706" />
+            <Text style={styles.cautionText}>{data.caution_ar}</Text>
+          </View>
+        ) : null}
+
+        <Text style={styles.windowNote}>{data.window_note_ar}</Text>
+        <Text style={styles.disclaimer}>
+          هذه التوصية مبنية على الطلب المتوقع في السوق فقط، ولا تعني أن المحصول جاهز للحصاد.
+        </Text>
+      </>
+    );
+  }
+
+  return (
+    <View style={styles.harvestSection}>
+      <View style={styles.harvestDivider} />
+      <View style={styles.cardHeaderRow}>
+        <View style={[styles.cardIconBadge, { backgroundColor: '#E8FBF0' }]}>
+          <Ionicons name="calendar-outline" size={16} color="#16A34A" />
+        </View>
+        <Text style={styles.cardTitle}>توصية الحصاد</Text>
+      </View>
+      {body}
     </View>
   );
 }
@@ -544,10 +742,164 @@ const styles = StyleSheet.create({
     backgroundColor: '#E3EBE6',
   },
 
+  unitNote: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    alignSelf: 'center',
+    gap: 4,
+    marginTop: 10,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    backgroundColor: '#F1F5F9',
+  },
+
+  unitNoteText: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+
   footnote: {
     fontSize: 11,
     color: '#94A3B8',
     textAlign: 'center',
     marginTop: 10,
+  },
+
+  // ---- harvest recommendation ----
+  harvestSection: {
+    marginTop: 4,
+  },
+
+  harvestDivider: {
+    height: 1,
+    backgroundColor: '#E3EBE6',
+    marginTop: 14,
+    marginBottom: 16,
+  },
+
+  harvestCenterBox: {
+    minHeight: 90,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+
+  monthTile: {
+    borderRadius: 14,
+    backgroundColor: '#E8FBF0',
+    borderWidth: 1,
+    borderColor: '#CDEFD9',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+
+  monthTileLabel: {
+    fontSize: 12,
+    color: '#475569',
+    textAlign: 'right',
+  },
+
+  monthTileValue: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#0F4C24',
+    textAlign: 'right',
+    marginTop: 2,
+  },
+
+  infoBlock: {
+    marginTop: 10,
+    borderRadius: 14,
+    backgroundColor: '#F6F9F7',
+    borderWidth: 1,
+    borderColor: '#E3EBE6',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+
+  infoRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+
+  infoLabel: {
+    fontSize: 13,
+    color: '#334155',
+    textAlign: 'right',
+  },
+
+  demandValueRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 1,
+  },
+
+  infoValue: {
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'left',
+  },
+
+  infoHint: {
+    fontSize: 11,
+    lineHeight: 18,
+    color: '#94A3B8',
+    textAlign: 'right',
+    marginTop: 6,
+  },
+
+  // Fills from the right (the app is right-to-left).
+  confidenceTrack: {
+    flexDirection: 'row-reverse',
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#E3EBE6',
+    overflow: 'hidden',
+    marginTop: 10,
+  },
+
+  confidenceFill: {
+    height: 8,
+    borderRadius: 4,
+  },
+
+  cautionBox: {
+    flexDirection: 'row-reverse',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginTop: 10,
+    borderRadius: 14,
+    backgroundColor: '#FFF7E6',
+    borderWidth: 1,
+    borderColor: '#FBD9A5',
+    padding: 12,
+  },
+
+  cautionText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 20,
+    color: '#92400E',
+    textAlign: 'right',
+  },
+
+  windowNote: {
+    fontSize: 12,
+    lineHeight: 20,
+    color: '#64748B',
+    textAlign: 'right',
+    marginTop: 12,
+  },
+
+  disclaimer: {
+    fontSize: 11,
+    lineHeight: 18,
+    color: '#94A3B8',
+    textAlign: 'right',
+    marginTop: 6,
   },
 });
