@@ -1,11 +1,9 @@
-import csv
-import io
 import json
+import logging
 import re
 import uuid
 from datetime import datetime, timedelta, timezone
-
-from dateutil import parser as date_parser
+from pathlib import Path
 
 from django.db import DatabaseError
 from django.http import JsonResponse
@@ -13,11 +11,13 @@ from django.views.decorators.csrf import csrf_exempt
 
 from accounts.views import ApiError, account_from_request
 
+from .category_pipeline import run_category_pipeline
+from .crop_pipeline import run_crop_pipeline
+from .dataset_detection import detect_dataset_type
 from .models import (
     AgreementTemplate,
     Buyer,
     CropCare,
-    DataRecord,
     DataSet,
     Farmer,
     OrderRequest,
@@ -26,13 +26,30 @@ from .models import (
     SalesAgreement,
 )
 
-# DataSet.admin_email is only CharField(max_length=10) in the schema — too
-# short for a real email, but that's the existing column, not something this
-# batch of endpoints changes. Truncated on write so inserts don't 500.
-DATASET_ADMIN_EMAIL_MAX_LEN = 10
+logger = logging.getLogger(__name__)
 
-TIME_COLUMN_KEYWORDS = ['وقت', 'تاريخ', 'date', 'time']
-DEMAND_COLUMN_KEYWORDS = ['طلب', 'كمية', 'quantity', 'demand', 'request']
+# Where admin-uploaded dataset files are kept — named uniquely per upload
+# (see dataset_upload below) so one admin's upload never overwrites another,
+# and the original file survives even if the pipeline it's handed to fails.
+UPLOADS_DIR = Path(__file__).resolve().parent.parent / 'data' / 'uploads'
+
+DATASET_PIPELINES = {
+    'category': run_category_pipeline,
+    'crop': run_crop_pipeline,
+}
+
+# DataSet.frequency is NOT NULL with no default or choices (see the SRS:
+# Frequency VARCHAR(50), Null = No) — it must always get an explicit value,
+# but that value must still be honest. "category"/"crop" report their real
+# frequency (Monthly/Yearly, see load_category_forecasts.py /
+# load_crop_forecasts.py); a file whose type couldn't even be detected has
+# no real frequency to report, so it's recorded as "Unknown" rather than
+# forcing "Monthly" on it.
+DATASET_FREQUENCY = {
+    'category': 'Monthly',
+    'crop': 'Yearly',
+    'Unknown': 'Unknown',
+}
 
 # Produce/OrderRequest have no "unit" column in the database yet — every
 # item in this app is sold by weight, so this is the one default used
@@ -42,9 +59,9 @@ DEFAULT_UNIT = 'كجم'
 CATEGORY_LABELS = {
     'Fruits': 'فواكه',
     'Vegetables': 'خضروات',
-    'Herbs': 'ورقيات',
+    'Leafy Greens': 'ورقيات',
     'Dates': 'تمور',
-    'Legumes': 'بقوليات',
+    'Grains and Legumes': 'الحبوب والبقوليات',
 }
 
 # The platform's official approved crop list, grouped by the same 5
@@ -62,16 +79,18 @@ CROP_CATALOG = {
 
 
 def _require_admin(request):
-    """Returns a JsonResponse to send back if the caller isn't a logged-in
-    admin, or None if the request may proceed. Reuses the same Bearer-token
-    check as GET /api/auth/me — see accounts/views.py."""
+    """Returns (admin_email, None) for a logged-in admin, or (None,
+    JsonResponse) with a 401/403 to send back otherwise. admin_email here is
+    always the authenticated account's own email, never a client-supplied
+    one. Reuses the same Bearer-token check as GET /api/auth/me — see
+    accounts/views.py."""
     try:
-        role, _account = account_from_request(request)
+        role, account = account_from_request(request)
     except ApiError as err:
-        return JsonResponse({'detail': err.message}, status=err.status)
+        return None, JsonResponse({'detail': err.message}, status=err.status)
     if role != 'admin':
-        return JsonResponse({'detail': 'Admin access required.'}, status=403)
-    return None
+        return None, JsonResponse({'detail': 'صلاحية المشرف مطلوبة.'}, status=403)
+    return account.email, None
 
 
 def _require_buyer(request):
@@ -724,7 +743,7 @@ def crop_care_create(request):
     if request.method != 'POST':
         return JsonResponse({'detail': 'Method not allowed.'}, status=405)
 
-    auth_error = _require_admin(request)
+    _admin_email, auth_error = _require_admin(request)
     if auth_error:
         return auth_error
 
@@ -759,89 +778,102 @@ def crop_care_create(request):
     return JsonResponse({'success': True}, status=201)
 
 
+def _record_failed_upload(dataset_type, admin_email, stage, message):
+    """Keeps a record that this upload was attempted and failed, as its own
+    DataSet row with valid=False. Written as a separate statement after the
+    pipeline call returns, so it is never part of — and never undone by —
+    the pipeline's own `transaction.atomic()` rollback around its
+    database_storage stage. Never touches any other DataSet row, so a
+    failed upload can't mark previously valid historical data as invalid.
+
+    If this write itself fails, that's logged rather than silently ignored
+    — the professor's requirement is that a failed upload still ends up
+    recorded as invalid, so losing that record silently would itself be a
+    bug worth seeing in the logs.
+    """
+    now = datetime.now(timezone.utc)
+    try:
+        DataSet.objects.create(
+            dataset_id=_new_id(),
+            frequency=DATASET_FREQUENCY.get(dataset_type, 'Unknown'),
+            type='Demand',
+            start_date=now,
+            end_date=now,
+            record_count=0,
+            valid=False,
+            forecast_id=None,
+            admin_email=admin_email,
+        )
+    except DatabaseError:
+        logger.exception(
+            "Failed to record the failed %s dataset upload (stage=%s, message=%s).",
+            dataset_type, stage, message,
+        )
+
+
 @csrf_exempt
 def dataset_upload(request):
-    """POST /api/datasets/upload/ — receives the admin's CSV file (as
-    multipart/form-data, field name "file"), and stores it as one DataSet
-    row plus one DataRecord row per data line.
+    """POST /api/datasets/upload/ — receives the admin's original CSV (as
+    multipart/form-data: "file"), saves it, auto-detects
+    which dataset it is from its own column structure (see
+    dataset_detection.py), and runs the matching forecasting pipeline on it:
 
-    Expects a time column and a demand/quantity column somewhere in the
-    header, matched the same way the app's own client-side CSV check does
-    (see frontend/src/utils/csv-validation.ts) — just re-checked here since a
-    real backend can't trust a client-side check alone.
+    - "category" -> run_category_pipeline (Quantities & Prices)
+    - "crop"     -> run_crop_pipeline (Crop Requests)
+
+    Each pipeline validates and preprocesses the file itself, re-evaluates
+    its models, generates forecasts, and stores historical records plus
+    forecasts into DataSet/DataRecord/DemandForecast — rolling back its own
+    storage step on failure (see category_pipeline.py / crop_pipeline.py).
+    This view does not parse the CSV, validate its columns, or create any
+    DataSet/DataRecord rows itself; it only saves the original upload,
+    detects its type, picks the pipeline, and — if detection or the
+    pipeline reports failure — records that failed attempt (see
+    _record_failed_upload above) without touching any existing valid
+    dataset.
     """
     if request.method != 'POST':
-        return JsonResponse({'detail': 'Method not allowed.'}, status=405)
+        return JsonResponse({'detail': 'الطريقة غير مسموحة.'}, status=405)
 
-    auth_error = _require_admin(request)
+    admin_email, auth_error = _require_admin(request)
     if auth_error:
         return auth_error
 
     uploaded = request.FILES.get('file')
     if uploaded is None:
-        return JsonResponse({'detail': 'file is required.'}, status=400)
+        return JsonResponse({'detail': 'الملف مطلوب.'}, status=400)
+
+    # Saved under its own unique name so it's never overwritten by another
+    # upload, and stays on disk even if detection or the pipeline below
+    # fails — saved before detection runs, so an unsupported file is still
+    # kept on disk.
+    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')
+    original_name = Path(uploaded.name).name
+    uploaded_file_path = UPLOADS_DIR / f'{timestamp}_{uuid.uuid4().hex[:8]}_{original_name}'
+    with open(uploaded_file_path, 'wb') as destination:
+        for chunk in uploaded.chunks():
+            destination.write(chunk)
 
     try:
-        text = uploaded.read().decode('utf-8-sig')
-    except UnicodeDecodeError:
-        return JsonResponse({'detail': 'File must be UTF-8 text.'}, status=400)
-
-    rows = list(csv.reader(io.StringIO(text)))
-    rows = [row for row in rows if any(cell.strip() for cell in row)]
-    if len(rows) < 2:
-        return JsonResponse({'detail': 'File has no data rows.'}, status=400)
-
-    header = [cell.strip().lower() for cell in rows[0]]
-    time_col = next((i for i, cell in enumerate(header) if any(k in cell for k in TIME_COLUMN_KEYWORDS)), None)
-    demand_col = next((i for i, cell in enumerate(header) if any(k in cell for k in DEMAND_COLUMN_KEYWORDS)), None)
-    if time_col is None or demand_col is None:
-        return JsonResponse({'detail': 'File needs a time column and a demand/quantity column.'}, status=400)
-
-    admin_email = request.POST.get('admin_email', '')
-
-    parsed = []
-    for row in rows[1:]:
-        if time_col >= len(row) or demand_col >= len(row):
-            continue
-        try:
-            record_date = date_parser.parse(row[time_col], dayfirst=True)
-            if record_date.tzinfo is None:
-                record_date = record_date.replace(tzinfo=timezone.utc)
-            value = float(row[demand_col])
-        except (ValueError, OverflowError):
-            continue
-        parsed.append((record_date, value))
-
-    if not parsed:
-        return JsonResponse({'detail': 'No valid data rows found.'}, status=400)
-
-    dates = [p[0] for p in parsed]
-    try:
-        dataset = DataSet.objects.create(
-            dataset_id=_new_id(),
-            frequency='unspecified',
-            type='Demand',
-            start_date=min(dates),
-            end_date=max(dates),
-            record_count=len(parsed),
-            valid=True,
-            forecast_id='',
-            admin_email=admin_email[:DATASET_ADMIN_EMAIL_MAX_LEN],
+        dataset_type = detect_dataset_type(uploaded_file_path)
+    except ValueError as exc:
+        _record_failed_upload(
+            "Unknown", admin_email, "validation", str(exc)
         )
-    except DatabaseError:
-        return JsonResponse({'detail': 'DataSet table not available.'}, status=503)
+        return JsonResponse({
+            "success": False,
+            "dataset_type": None,
+            "stage": "validation",
+            "message": str(exc),
+        }, status=422)
 
-    try:
-        DataRecord.objects.bulk_create(
-            DataRecord(
-                record_id=_new_id(),
-                value=value,
-                record_date=record_date,
-                dataset_id=dataset.dataset_id,
-            )
-            for record_date, value in parsed
-        )
-    except DatabaseError:
-        return JsonResponse({'detail': 'DataRecord table not available.'}, status=503)
+    pipeline = DATASET_PIPELINES[dataset_type]
 
-    return JsonResponse({'success': True, 'dataset_id': dataset.dataset_id, 'record_count': len(parsed)}, status=201)
+    result = pipeline(str(uploaded_file_path), admin_email)
+
+    if not result.get('success'):
+        _record_failed_upload(dataset_type, admin_email, result.get('stage'), result.get('message'))
+        return JsonResponse(result, status=422)
+
+    return JsonResponse(result, status=201)

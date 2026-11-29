@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackButton } from '@/components/back-button';
@@ -56,8 +56,10 @@ export default function OrderRequestScreen() {
     unit?: string;
   }>();
 
-  // The quantity is the only thing the buyer actually types in this form.
-  const [quantity, setQuantity] = useState('80');
+  // The quantity is the only thing the buyer actually types in this form —
+  // it starts empty so the buyer always picks a real amount, never a
+  // leftover default.
+  const [quantity, setQuantity] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [successVisible, setSuccessVisible] = useState(false);
   const unreadNotifications = useUnreadNotificationsCount();
@@ -71,6 +73,12 @@ export default function OrderRequestScreen() {
   }, [quantity, price]);
 
   const handleSubmit = async () => {
+    const quantityNumber = Number(quantity);
+    if (!quantity.trim() || !Number.isFinite(quantityNumber) || quantityNumber <= 0) {
+      Alert.alert('كمية غير صحيحة', 'يرجى إدخال كمية صحيحة أكبر من صفر');
+      return;
+    }
+
     setSubmitting(true);
     try {
       // A server error throws; only an unreachable server falls back to demo mode.
@@ -79,7 +87,7 @@ export default function OrderRequestScreen() {
         farmName: farmName ?? '',
         price: Number(price) || 0,
         unit: unit ?? '',
-        quantity: Number(quantity) || 0,
+        quantity: quantityNumber,
       });
       setSuccessVisible(true);
     } catch (error) {
@@ -135,6 +143,8 @@ export default function OrderRequestScreen() {
                   value={quantity}
                   onChangeText={setQuantity}
                   keyboardType="numeric"
+                  placeholder="أدخل الكمية"
+                  placeholderTextColor={WafraColors.textSecondary}
                   style={styles.fieldValue}
                 />
               </View>

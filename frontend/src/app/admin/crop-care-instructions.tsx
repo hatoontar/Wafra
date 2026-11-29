@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GradientHeader } from '@/components/gradient-header';
 import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
@@ -26,15 +27,24 @@ function makeRow() {
 /** The "إضافة تعليمات العناية" screen (Figure 98), reached from the Admin Home Page. */
 export default function CropCareInstructionsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [crop, setCrop] = useState<string | null>(null);
   const [cropOptions, setCropOptions] = useState<string[]>([]);
   const [cropPickerVisible, setCropPickerVisible] = useState(false);
   const [rows, setRows] = useState([makeRow(), makeRow(), makeRow()]);
   const [saving, setSaving] = useState(false);
   const [showIncompleteError, setShowIncompleteError] = useState(false);
+  const [cropsLoadError, setCropsLoadError] = useState(false);
+
+  const loadCrops = () => {
+    setCropsLoadError(false);
+    fetchCrops()
+      .then(setCropOptions)
+      .catch(() => setCropsLoadError(true));
+  };
 
   useEffect(() => {
-    fetchCrops().then(setCropOptions);
+    loadCrops();
   }, []);
 
   const handleAddRow = () => {
@@ -64,6 +74,9 @@ export default function CropCareInstructionsScreen() {
         Alert.alert('تم الحفظ', 'تم حفظ تعليمات العناية بنجاح.');
         router.back();
       }
+    } catch (err) {
+      console.error('Failed to save crop care instructions:', err);
+      Alert.alert('تعذر الحفظ', 'حدث خطأ أثناء حفظ تعليمات العناية، يرجى المحاولة مرة أخرى.');
     } finally {
       setSaving(false);
     }
@@ -149,19 +162,23 @@ export default function CropCareInstructionsScreen() {
       {cropPickerVisible ? (
         <View style={[StyleSheet.absoluteFill, styles.pickerOverlay]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setCropPickerVisible(false)} />
-          <View style={styles.pickerSheet}>
+          <View style={[styles.pickerSheet, { paddingBottom: insets.bottom + WafraSpacing.lg }]}>
             <Text style={styles.pickerTitle}>اختر المحصول</Text>
-            {cropOptions.map((option) => (
-              <Pressable
-                key={option}
-                style={styles.pickerOption}
-                onPress={() => {
-                  setCrop(option);
-                  setCropPickerVisible(false);
-                }}>
-                <Text style={styles.pickerOptionText}>{option}</Text>
-              </Pressable>
-            ))}
+            {/* Capped height + its own scroll, so a long crop list stays
+                within the sheet instead of stretching up to the status bar. */}
+            <ScrollView style={styles.pickerOptionsList} showsVerticalScrollIndicator={false}>
+              {cropOptions.map((option) => (
+                <Pressable
+                  key={option}
+                  style={styles.pickerOption}
+                  onPress={() => {
+                    setCrop(option);
+                    setCropPickerVisible(false);
+                  }}>
+                  <Text style={styles.pickerOptionText}>{option}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
           </View>
         </View>
       ) : null}
@@ -180,6 +197,24 @@ export default function CropCareInstructionsScreen() {
                 style={styles.errorCardButton}
                 onPress={() => setShowIncompleteError(false)}>
                 <Text style={styles.errorCardButtonText}>حسنًا</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {cropsLoadError ? (
+        <View style={[StyleSheet.absoluteFill, styles.errorOverlay]}>
+          <View style={styles.errorCard}>
+            <View style={styles.errorCardHeader}>
+              <Text style={styles.errorCardTitle}>تعذر تحميل المحاصيل</Text>
+            </View>
+            <View style={styles.errorCardBody}>
+              <Text style={styles.errorCardMessage}>
+                تعذر الاتصال بالخادم لجلب قائمة المحاصيل، يرجى المحاولة مرة أخرى
+              </Text>
+              <Pressable style={styles.errorCardButton} onPress={loadCrops}>
+                <Text style={styles.errorCardButtonText}>إعادة المحاولة</Text>
               </Pressable>
             </View>
           </View>
@@ -372,7 +407,8 @@ const styles = StyleSheet.create({
     backgroundColor: WafraColors.card,
     borderTopLeftRadius: WafraRadius.large,
     borderTopRightRadius: WafraRadius.large,
-    padding: WafraSpacing.lg,
+    paddingHorizontal: WafraSpacing.lg,
+    paddingTop: WafraSpacing.lg,
   },
   pickerTitle: {
     fontSize: 16,
@@ -381,8 +417,13 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     marginBottom: WafraSpacing.sm,
   },
+  // Caps the list so a long crop catalog scrolls inside the sheet instead
+  // of pushing the sheet's height up to the status bar.
+  pickerOptionsList: {
+    maxHeight: 280,
+  },
   pickerOption: {
-    paddingVertical: WafraSpacing.md,
+    paddingVertical: WafraSpacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: WafraColors.border,
   },

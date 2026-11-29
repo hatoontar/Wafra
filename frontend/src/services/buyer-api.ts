@@ -4,6 +4,7 @@ import type { FarmProduceListing } from '@/components/buyer/farm-listing-card';
 import type { ProduceListing } from '@/components/buyer/product-card';
 import { API_BASE_URL } from '@/constants/api';
 import { ApiError, getCachedUser, getCurrentUser, getToken } from '@/services/authApi';
+import { getCropImage } from '@/utils/cropImages';
 import {
   FARM_REGIONS,
   type BuyerNotification,
@@ -87,17 +88,13 @@ type ProduceDto = {
   price: number;
   quantity: number;
   unit: string;
+  // Not sent by the backend today (Produce has no image column), but if it
+  // ever is, this takes priority over the crop photos.
+  image?: string;
 };
 
-// No image column in the DB, so use a stock photo by category.
-const CATEGORY_IMAGE: Record<string, string> = {
-  Fruits: 'https://commons.wikimedia.org/wiki/Special:FilePath/Red_Apple.jpg?width=300',
-  Vegetables: 'https://commons.wikimedia.org/wiki/Special:FilePath/Tomato_je.jpg?width=300',
-  Herbs: 'https://commons.wikimedia.org/wiki/Special:FilePath/Spinach_leaves.jpg?width=300',
-  Dates: 'https://commons.wikimedia.org/wiki/Special:FilePath/Khajoor.jpg?width=300',
-  Legumes: 'https://commons.wikimedia.org/wiki/Special:FilePath/Cucumbers.jpg?width=300',
-};
-
+// The photo comes from utils/cropImages.ts, the same photos the farmer sees. A name with no photo
+// gets none, and the card shows a neutral placeholder: never another crop's photo.
 function toProduceListing(dto: ProduceDto): ProduceListing {
   return {
     id: dto.id,
@@ -105,7 +102,7 @@ function toProduceListing(dto: ProduceDto): ProduceListing {
     category: dto.category.toLowerCase(),
     averagePrice: dto.price,
     unit: dto.unit,
-    image: CATEGORY_IMAGE[dto.category] ?? CATEGORY_IMAGE.Vegetables,
+    image: dto.image ? { uri: dto.image } : (getCropImage(dto.name) ?? undefined),
   };
 }
 

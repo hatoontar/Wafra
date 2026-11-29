@@ -1,10 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Image as CropImage, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 
 import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
-import { getCropImage } from '@/utils/cropImages';
 
 export type ProduceListing = {
   id: string;
@@ -12,8 +10,12 @@ export type ProduceListing = {
   category: string;
   averagePrice: number;
   unit: string;
-  /** Stock photo link, only used when the crop has no photo of its own (see utils/cropImages.ts). */
-  image: string;
+  /**
+   * The product's photo, chosen in services/buyer-api.ts from utils/cropImages.ts (the same
+   * photos the farmer sees). Missing when the crop has no photo: the card then shows the
+   * neutral placeholder, never another crop's photo.
+   */
+  image?: ImageSourcePropType;
 };
 
 type ProductCardProps = {
@@ -29,9 +31,6 @@ export function ProductCard({
   onOrderNow,
   priceLabel = 'متوسط السعر:',
 }: ProductCardProps) {
-  // The same crop photos the farmer sees; crops without one keep the stock photo.
-  const cropImage = getCropImage(produce.name);
-
   return (
     <View style={styles.card}>
       <Pressable onPress={() => onOrderNow(produce)}>
@@ -52,18 +51,12 @@ export function ProductCard({
         </Text>
       </View>
 
-      {/* Rounded square, same as the farmer's crop cards */}
+      {/* Rounded square, same as the farmer's crop cards. The green square stays as the
+          neutral placeholder when there is no photo. */}
       <View style={styles.imageBox}>
-        {cropImage ? (
-          <CropImage source={cropImage} style={styles.cropPhoto} resizeMode="contain" />
-        ) : (
-          <Image
-            source={{ uri: produce.image }}
-            style={styles.stockPhoto}
-            contentFit="cover"
-            transition={150}
-          />
-        )}
+        {produce.image ? (
+          <Image source={produce.image} style={styles.cropPhoto} resizeMode="contain" />
+        ) : null}
       </View>
     </View>
   );
@@ -129,9 +122,5 @@ const styles = StyleSheet.create({
   cropPhoto: {
     width: 78,
     height: 78,
-  },
-  stockPhoto: {
-    width: 90,
-    height: 90,
   },
 });
