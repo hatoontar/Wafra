@@ -147,7 +147,9 @@ const styles = StyleSheet.create({
     color: WafraColors.text,
   },
   tagsRow: {
-    flexDirection: 'row',
+    // row-reverse so the first specialty reads on the right, like the
+    // rest of this card's RTL rows (ratingBlock, locationRow, contactRow).
+    flexDirection: 'row-reverse',
     flexWrap: 'wrap',
     alignSelf: 'flex-start',
     gap: WafraSpacing.sm,
@@ -162,6 +164,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: WafraColors.primaryDark,
+    textAlign: 'right',
   },
   // Right group: the sprout icon sits right next to the name/owner/location
   // block. Capped width so long names wrap instead of squeezing the avatar.
