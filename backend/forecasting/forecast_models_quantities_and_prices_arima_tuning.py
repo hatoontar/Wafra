@@ -1,3 +1,7 @@
+"""
+Preliminary ARIMA parameter tuning and baseline model comparison.
+Uses fixed-origin evaluation with training-only parameter validation.
+"""
 import itertools
 import warnings
 from pathlib import Path
@@ -19,8 +23,9 @@ TRAIN_END = pd.Timestamp("2023-08-01")
 TEST_START = pd.Timestamp("2023-09-01")
 SHOW_PLOTS = True            # plots are always saved as PNG files; this controls the pop-up windows
 
-# "dataset2" = quantities_and_prices_cleaned.csv   |   "dataset1" = volume_and_prices_cleaned.csv
+# Dataset identifier retained for preliminary experiment outputs.
 DATASET = "dataset2"
+
 
 # Sep 2022 is only a partial month. False = keep it (same as the earlier comparison).
 # True = drop it from every model, as an extra experiment.
@@ -36,12 +41,8 @@ OUTPUT_DIR = HERE / ("model_comparison_arima_tuning_" + DATASET)
 # ---------------------------------------------------------
 # STEP 1: Load the data
 # ---------------------------------------------------------
-if DATASET == "dataset2":
-    DATA_PATH = HERE.parent / "data" / "quantities_and_prices_cleaned.csv"
-    COLUMN_NAMES = {"السنوات": "year", "الأشهر": "month", "المنتجات": "category", "حجم المنتجات": "demand"}
-else:
-    DATA_PATH = HERE.parent / "data" / "volume_and_prices_cleaned.csv"
-    COLUMN_NAMES = {"quantity": "demand"}
+DATA_PATH = HERE.parent / "data" / "quantities_and_prices_cleaned.csv"
+COLUMN_NAMES = {"السنوات": "year", "الأشهر": "month", "المنتجات": "category", "حجم المنتجات": "demand"}
 
 raw = pd.read_csv(DATA_PATH)
 raw.columns = raw.columns.str.strip()

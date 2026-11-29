@@ -1,69 +1,11 @@
 """
-Wafra - Dataset 3: future monthly forecasts (separate from the model evaluation)
-================================================================================
+Generate monthly demand forecasts using the selected category models.
 
-This script does NOT change the evaluation scripts or their results. It only
-uses the models and strategies you already selected:
+Models are fitted on historical data to forecast the next three months.
+Prediction intervals use horizon-specific rolling-origin RMSE values.
+Negative forecasts and lower bounds are clipped to zero.
 
-    Feed        Holt            expanding window
-    Fruits      XGBoost         expanding window
-    Dates       Tuned ARIMA     expanding window
-    Vegetables  Tuned ARIMA     expanding window
-
-What it does
-------------
-For every category it fits the selected model ONCE on the training window and
-forecasts the next HORIZON_MONTHS months, starting with the month AFTER the
-last month in the data. The forecast origin is read from the data (it is not
-a hard-coded date).
-
-Training window used for the final fit
-    expanding window : all months in the data
-    fixed 12 months  : the latest 12 months in the data
-
-IMPORTANT: what these forecasts are and are not
------------------------------------------------
-* Your evaluation tested the models 1 to 3 months ahead (Sep-Nov 2023).
-  Expanding-window categories were tested one month at a time, with the
-  new actual value added after every step. In the future there are no new
-  actual values, so every forecast here is MULTI-STEP. The evaluation MAE
-  therefore does not describe the error of these forecasts.
-* Months beyond VALIDATED_HORIZON are marked within_validated_horizon = False.
-  The app should show them as lower reliability.
-* The models have no real seasonal component (15 months = one yearly cycle).
-* These are forecasts, never actual values. Months between the last actual
-  month and today are NOT filled in. Nothing is invented or set to zero.
-
-Non-negativity (professor's rule)
----------------------------------
-A finite negative forecast is set to 0; the original value is kept in
-raw_forecast and negative_raw = True. The lower 80% bound is clipped at 0 too;
-upper bounds are not changed. NON_NEGATIVE_MODE = "clip" is the default.
-"flag_only" leaves values unchanged (for inspection only).
-
-Dates and is_rutab (same rules as forecast_quantities_and_prices_final.py)
--------------------------------------------------------------------------
-* ARIMA gets is_rutab as an extra input (exog) only when the flag has both
-  0 and 1 inside the training window. For Dates (all months in the data) it does.
-* XGBoost always has is_rutab as the last feature (constant 0 for the
-  other categories), exactly like the evaluation script.
-* For future months the flag is not known. Use the is_rutab value from the
-  same calendar month in the previous year, matching the rolling-origin evaluation.
-
-Output folder (new):
-    future_forecasts_dataset3/
-        future_forecasts.csv           one row per category and forecast month
-        Evaluation is run separately by evaluate_selected_category_models.py.
-        data_quality_warnings.csv      months that look incomplete (see below)
-        forecast_failures.csv          a model that fails is NOT replaced by Naive
-        charts/                        history + forecasts for each category
-
-Nothing is written to Neon here. Loading into the database comes after the
-table design is approved.
-
-Install:  pip install pandas numpy statsmodels xgboost matplotlib
-Run (from the backend folder):
-    python forecasting/forecast_future_quantities_and_prices.py
+Outputs include forecasts, data quality warnings, failure logs, and charts.
 """
 
 import itertools
@@ -93,7 +35,7 @@ else:
 
 HERE = Path(__file__).resolve().parent
 
-# The evaluation file: columns year, month, category, quantity, is_rutab
+# Cleaned monthly category dataset.
 DATA_CANDIDATES = [
     HERE.parent / "data" / "quantities_and_prices_cleaned_for_forecasting.csv",
 ]
@@ -116,8 +58,7 @@ INITIAL_VALIDATION_SIZE = 8   # Tuned ARIMA internal validation (same as the eva
 # p, d, q <= 1: the 8 candidate orders of the evaluation script
 ARIMA_ORDERS = list(itertools.product(range(2), repeat=3))
 
-NON_NEGATIVE_MODE = "clip"        # professor's rule: finite negative forecast -> 0 (raw value kept)
-# Future is_rutab uses the same calendar month from the previous year.
+NON_NEGATIVE_MODE = "clip"       # Clip finite negative forecasts to zero and retain raw values.
 
 INCOMPLETE_MONTH_RATIO = 0.35     # warn if a month is below 35% of the category median
 
@@ -130,8 +71,7 @@ XGB_PARAMS = {
     "verbosity": 0,
 }
 
-# The selected models (already decided; not repeated here). Category labels are
-# matched to the file with the same alias rule as the evaluation script.
+# Selected forecasting models and category aliases.
 SELECTED = {
     "Feed": {
         "aliases": CATEGORY_CATALOG["Feed"]["aliases"],
@@ -169,8 +109,7 @@ def find_data_path():
 
 
 def load_monthly(input_file=None):
-    """One national total per category per month, plus the is_rutab flag."""
-
+    """Load monthly category totals with Rutab and imputation flags."""
     path = find_data_path() if input_file is None else Path(input_file)
 
     print(f"Input file: {path}")
@@ -211,7 +150,7 @@ def load_monthly(input_file=None):
     df["date"] = pd.to_datetime(
         dict(year=df["year"].astype(int), month=df["month"].astype(int), day=1)
     )
-
+    # Aggregate quantities and flags by month and category.
     monthly = (
         df.groupby(["date", "category"], as_index=False)
         .agg(demand=("quantity", "sum"), is_rutab=("is_rutab", "max"),
@@ -222,8 +161,7 @@ def load_monthly(input_file=None):
 
 
 def normalize_name(value):
-    """Same normalisation as the evaluation script, for alias matching."""
-
+    """Normalize category names for alias matching."""
     value = str(value).strip().lower()
 
     value = "".join(
@@ -268,8 +206,7 @@ def resolve_categories(available):
 
 
 def get_series(monthly, label):
-    """Complete monthly series of one category. Missing months are never filled or guessed."""
-
+    """Return a continuous monthly series and reject missing months."""
     cat = monthly[monthly["category"] == label].set_index("date").sort_index()
 
     expected = pd.date_range(cat.index.min(), cat.index.max(), freq="MS")
@@ -293,8 +230,7 @@ def get_series(monthly, label):
 
 
 def data_quality_rows(name, label, y):
-    """Warn (never change anything) about months far below the category median."""
-
+    """Flag unusually low monthly quantities without modifying the data."""
     median = float(y.median())
 
     rows = []
@@ -319,8 +255,7 @@ def data_quality_rows(name, label, y):
 # ============================================================
 # 3. MULTI-STEP FORECASTS WITH THE SELECTED MODELS
 # ============================================================
-# Each function fits ONCE on the window it is given and returns
-# (forecast, lower_80, upper_80); lower/upper are None when the model has none.
+# Return forecasts and model-specific bounds, if available.
 
 def future_index(y, horizon):
 
@@ -330,8 +265,7 @@ def future_index(y, horizon):
 
 
 def future_rutab_flags(x, horizon):
-    """Use the same calendar month from the previous year, as in evaluation."""
-
+    """Estimate future Rutab flags using the same month of the previous year."""
     months = future_index(x, horizon)
     flags = []
 
@@ -350,16 +284,14 @@ def future_rutab_flags(x, horizon):
 
 
 def holt_multi(y, horizon):
-    """Holt: additive trend, no seasonality (same settings as the evaluation)."""
-
+    """Generate forecasts using Holt's additive trend without seasonality."""
     fit = ExponentialSmoothing(y, trend="add", seasonal=None).fit()
 
     return np.asarray(fit.forecast(horizon), dtype=float), None, None
 
 
 def uses_exog(x):
-    """Same rule as the evaluation: is_rutab only if both 0 and 1 occur in the window."""
-
+    """Use the Rutab indicator only when it varies within the training window."""
     return x.nunique() > 1
 
 
@@ -412,10 +344,8 @@ def arima_one_step(y, x, order, validation_flag):
 
 def select_arima_order(y, x):
     """
-    Same rule as the evaluation script: compare the 8 orders by expanding-window
-    validation MAPE inside the given window (first INITIAL_VALIDATION_SIZE months
-    are the initial training part). Negative validation predictions are set to 0,
-    an order that fails is skipped, ties go to the simpler order (lower p+d+q).
+    Select the ARIMA order with the lowest expanding-window validation MAPE.
+    Clip negative predictions, skip failed orders, and prefer simpler orders in ties.
     """
 
     if len(y) <= INITIAL_VALIDATION_SIZE:
@@ -430,7 +360,7 @@ def select_arima_order(y, x):
         try:
 
             for i in range(INITIAL_VALIDATION_SIZE, len(y)):
-
+                # Use only historical Rutab flags during validation.
                 prior_date = y.index[i] - pd.DateOffset(years=1)
                 x_hist = x.iloc[:i]
                 validation_flag = int(x_hist.loc[prior_date]) if prior_date in x_hist.index else None
@@ -447,7 +377,7 @@ def select_arima_order(y, x):
 
         actuals = np.asarray(actuals, dtype=float)
         predictions = np.asarray(predictions, dtype=float)
-
+        # Exclude zero actual values from MAPE.
         nonzero = actuals != 0
 
         if not nonzero.any():
@@ -475,10 +405,8 @@ def tuned_arima_multi(y, x, horizon, future_flags=None):
 
 def xgb_multi(y, x, horizon, future_flags=None):
     """
-    XGBoost has only a one-step model with the evaluation features:
-    lag 1, lag 2, lag 3, month, quarter, is_rutab (is_rutab for every category).
-    For several months ahead it is applied RECURSIVELY: every forecast becomes
-    the lag input of the next one, so errors accumulate.
+    Generate recursive XGBoost forecasts using demand lags,
+    calendar features, and the Rutab indicator.
     """
 
     values = list(y.values.astype(float))
@@ -551,17 +479,13 @@ def training_window(strategy, y, x):
 
 
 # ============================================================
-# 4. NON-NEGATIVITY (decision pending)
+# 4. NON-NEGATIVE FORECASTS
 # ============================================================
 
 def apply_non_negativity(raw, lower=None, upper=None):
     """
-    The single place for the non-negativity approach.
-
-    "flag_only": values unchanged (negatives are flagged by the caller).
-    "clip"     : temporary, negatives set to 0.
-    A final approach (for example a transformation inside the models) would
-    be added here or in the model functions above, once it is agreed.
+  Clip negative forecasts and lower bounds to zero in clip mode.
+    Flag-only mode preserves the original values.
     """
 
     raw = np.asarray(raw, dtype=float)
@@ -620,13 +544,14 @@ def selected_model_interval_rmse(metrics, label, model_name, horizon):
 
     rmse_1 = float(selected.loc[1])
     rmse_h = float(selected.loc[horizon])
+        # Use the scaled one-step RMSE as a minimum for the horizon-specific RMSE.
     return max(rmse_1 * np.sqrt(horizon), rmse_h)
 
 
 def make_rows(name, label, info, y_all, y_fit, x_fit, origin, generated_at, rolling_metrics, imputed_fit):
 
     if info["model"] == "Tuned ARIMA":
-        # Reuse the tested application validation logic, without running evaluation again.
+              # Select the ARIMA order using internal validation.
         if __package__:
             from .evaluate_selected_category_models import select_order
         else:
@@ -642,15 +567,16 @@ def make_rows(name, label, info, y_all, y_fit, x_fit, origin, generated_at, roll
 
     if not np.all(np.isfinite(raw)):
         raise ValueError("The model returned a non-finite forecast.")
-
+    # Apply the configured non-negativity rule.
     final, _, _ = apply_non_negativity(raw)
-
+    # Calculate the effective RMSE for each forecast horizon.
     effective_rmses = [
         selected_model_interval_rmse(
             rolling_metrics, label, info["model"], step
         )
         for step in range(1, HORIZON_MONTHS + 1)
     ]
+        # Calculate approximate 80% prediction bounds with a non-negative lower bound.
     lower_out = np.maximum(
         final - INTERVAL_Z * np.asarray(effective_rmses, dtype=float), 0.0
     )
@@ -703,11 +629,8 @@ def make_rows(name, label, info, y_all, y_fit, x_fit, origin, generated_at, roll
 
 def replicate_evaluation(name, label, info, y, x):
     """
-    Re-run Sep-Nov 2023 for the SELECTED model with the functions above, using
-    the evaluation protocol of the category:
-      expanding : one month at a time, the actual value is added after each step
-      fixed_12  : fit on Sep 2022 - Aug 2023, forecast 3 steps ahead
-    The numbers should equal your evaluation results (no Naive fallback here).
+   Replicate the selected model's evaluation using its assigned
+    training strategy without a Naive fallback.
     """
 
     y_train, x_train = y.iloc[:N_EVAL_TRAIN], x.iloc[:N_EVAL_TRAIN]
@@ -977,6 +900,7 @@ def main(input_file=None, rmse_file=None, output_dir=None):
 
     quality_df.to_csv(output_dir / "data_quality_warnings.csv", index=False, encoding="utf-8-sig")
     failed.to_csv(output_dir / "forecast_failures.csv", index=False, encoding="utf-8-sig")
+        # Prevent exporting incomplete forecast results.
     if failures:
         raise RuntimeError("Category forecast generation failed; see forecast_failures.csv.")
     forecasts.to_csv(output_dir / "future_forecasts.csv", index=False, encoding="utf-8-sig")
