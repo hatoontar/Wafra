@@ -175,11 +175,25 @@ class ProduceTests(FarmerApiTestCase):
 
     def test_every_official_category_is_accepted_and_old_ones_are_not(self):
         for category in ('Vegetables', 'Fruits', 'Dates', 'Leafy Greens', 'Grains and Legumes'):
-            self.assertEqual(self.add_crop(category=category).status_code, 201, category)
+            # Each crop can only be added once per farmer, so every category gets its own name.
+            response = self.add_crop(category=category, produce_name=f'محصول {category}')
+            self.assertEqual(response.status_code, 201, category)
         # Fodder was removed from the crop list, so it is refused like the old categories.
         for category in ('Herbs', 'Legumes', 'Fodder', '', None, 5):
             response = self.add_crop(category=category)
             self.assertEqual(response.status_code, 400, category)
+
+    def test_the_same_crop_cannot_be_added_twice(self):
+        self.assertEqual(self.add_crop().status_code, 201)
+        again = self.add_crop(price=9)
+        self.assertEqual(again.status_code, 409)
+        self.assertEqual(self.error_code(again), 'DUPLICATE_PRODUCE')
+        listing = self.call('GET', '/api/farmer/produce', token=self.token).json()['produces']
+        self.assertEqual(len(listing), 1)
+
+    def test_another_farmer_can_add_the_same_crop(self):
+        self.assertEqual(self.add_crop().status_code, 201)
+        self.assertEqual(self.add_crop(token=self.token_b).status_code, 201)
 
     def test_bad_crop_values(self):
         for changes in (
@@ -232,6 +246,24 @@ class ProduceTests(FarmerApiTestCase):
         response = self.call('DELETE', f'/api/farmer/produce?produce_id={produce_id}', token=self.token)
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Produce.objects.filter(produce_id=produce_id).exists())
+
+    def test_a_crop_with_a_pending_request_cannot_be_deleted(self):
+        produce_id = self.add_crop().json()['produce_id']
+        order = OrderRequest.objects.create(
+            request_id='R000000001', quantity=10, status='Pending', total_price=45,
+            buyer_email='buyer@test.com', farmer_email=FARMER['email'], produce_id=produce_id,
+        )
+
+        blocked = self.call('DELETE', f'/api/farmer/produce?produce_id={produce_id}', token=self.token)
+        self.assertEqual(blocked.status_code, 409)
+        self.assertEqual(self.error_code(blocked), 'PRODUCE_HAS_PENDING_REQUESTS')
+        self.assertTrue(Produce.objects.filter(produce_id=produce_id).exists())
+
+        # Once the request is decided, the crop can be deleted.
+        order.status = 'Accepted'
+        order.save(update_fields=['status'])
+        allowed = self.call('DELETE', f'/api/farmer/produce?produce_id={produce_id}', token=self.token)
+        self.assertEqual(allowed.status_code, 200)
 
 
 class StatsTests(FarmerApiTestCase):
