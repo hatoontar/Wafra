@@ -78,14 +78,14 @@ def recommended_categories():
 
 
 def recommendation_id_for_produce_category(category):
-    """The recommendation ID for a produce category, or '' if there is none."""
+    """The recommendation ID for a produce category, or None if there is none."""
     code = PRODUCE_CATEGORY_CODES.get(category)
     if code is None:
-        return ""
+        return None
     rec_id = recommendation_id(code)
     if HarvestRecommendation.objects.filter(recommendation_id=rec_id).exists():
         return rec_id
-    return ""
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -283,13 +283,13 @@ def generate_harvest_recommendations(metrics_path=METRICS_FILE):
             })
 
         # Link produce: mapped categories get their category's recommendation,
-        # all others (e.g. Grains and Legumes) get ''.
+        # all others (e.g. Grains and Legumes) get None.
         for produce_category, code in PRODUCE_CATEGORY_CODES.items():
             Produce.objects.filter(category=produce_category).update(
                 recommendation_id=recommendation_id(code)
             )
         Produce.objects.exclude(
             category__in=list(PRODUCE_CATEGORY_CODES)
-        ).update(recommendation_id="")
+        ).update(recommendation_id=None)
 
     return summary

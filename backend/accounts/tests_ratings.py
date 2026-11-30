@@ -20,7 +20,7 @@ class RatingTests(ApiTestCase):
         Produce.objects.create(
             produce_id='P000000001', produce_name='طماطم', price=4.5, quantity=500,
             availability='Ready', category='Vegetables', farmer_email=FARMER['email'],
-            recommendation_id='',
+            recommendation_id=None,
         )
         OrderRequest.objects.create(
             request_id='R000000001', quantity=10, status='Accepted', total_price=45,

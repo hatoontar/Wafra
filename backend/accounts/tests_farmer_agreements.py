@@ -16,7 +16,7 @@ class FarmerAgreementTests(FarmerApiTestCase):
         Produce.objects.create(
             produce_id='P000000001', produce_name='طماطم', price=4.5, quantity=500,
             availability='Ready', category='Vegetables', farmer_email=FARMER['email'],
-            recommendation_id='',
+            recommendation_id=None,
         )
 
     def add_order(self, request_id, status='Accepted', farmer=FARMER):

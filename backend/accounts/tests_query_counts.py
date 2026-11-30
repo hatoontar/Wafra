@@ -25,7 +25,7 @@ class QueryCountTests(ApiTestCase):
             Produce.objects.create(
                 produce_id=f'P00000000{number}', produce_name='طماطم', price=4.5, quantity=500,
                 availability='Ready', category='Vegetables', farmer_email=farmer['email'],
-                recommendation_id='',
+                recommendation_id=None,
             )
 
     def count_queries(self, path, **headers):

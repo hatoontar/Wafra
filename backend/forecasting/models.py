@@ -68,7 +68,7 @@ class Produce(models.Model):
         ]
     )
     farmer_email = models.CharField(max_length=100)
-    recommendation_id = models.CharField(max_length=10)
+    recommendation_id = models.CharField(max_length=10, null=True)
 
     class Meta:
         db_table = 'PRODUCE'

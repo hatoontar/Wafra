@@ -404,7 +404,7 @@ class GenerationTests(HarvestDataTestCase):
             self.add_produce("Leafy Greens").produce_id: "HRVG",
             self.add_produce("Fruits").produce_id: "HRFR",
             self.add_produce("Dates").produce_id: "HRDT",
-            self.add_produce("Grains and Legumes", "OLDG").produce_id: "",
+            self.add_produce("Grains and Legumes", "OLDG").produce_id: None,
         }
         self.generate()
         self.assertEqual(self.produce_ids(), expected)
@@ -413,12 +413,12 @@ class GenerationTests(HarvestDataTestCase):
         categories = ("Vegetables", "Leafy Greens", "Fruits", "Dates", "Grains and Legumes", "Fodder")
         for category in categories:
             with self.subTest(category=category, when="before"):
-                self.assertEqual(hr.recommendation_id_for_produce_category(category), "")
+                self.assertIsNone(hr.recommendation_id_for_produce_category(category))
 
         self.generate()
         expected = {
             "Vegetables": "HRVG", "Leafy Greens": "HRVG", "Fruits": "HRFR",
-            "Dates": "HRDT", "Grains and Legumes": "", "Fodder": "",
+            "Dates": "HRDT", "Grains and Legumes": None, "Fodder": None,
         }
         for category, rec_id in expected.items():
             with self.subTest(category=category, when="after"):
@@ -689,10 +689,10 @@ class NewProduceRecommendationTests(TestCase):
     def test_grains_and_legumes_get_no_recommendation(self):
         for rec_id in ("HRVG", "HRFR", "HRDT"):
             self.add_recommendation(rec_id)
-        self.assertEqual(self.add_crop("Grains and Legumes").recommendation_id, "")
+        self.assertIsNone(self.add_crop("Grains and Legumes").recommendation_id)
 
     def test_no_recommendation_generated_yet(self):
-        self.assertEqual(self.add_crop("Vegetables").recommendation_id, "")
+        self.assertIsNone(self.add_crop("Vegetables").recommendation_id)
 
 
 # ---------------------------------------------------------------------------
