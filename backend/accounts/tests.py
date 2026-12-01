@@ -80,6 +80,19 @@ class RegisterTests(ApiTestCase):
         self.assertEqual(buyer.organization_name, 'أسواق السلة')
         self.assertEqual(buyer.commercial_reg_no, 'CR-2002')
 
+    def test_a_buyer_needs_a_commercial_registration_number(self):
+        for body in (
+            {k: v for k, v in BUYER.items() if k != 'registrationNumber'},
+            {**BUYER, 'registrationNumber': '  '},
+        ):
+            response = self.post('/api/auth/register', body)
+            self.assertEqual(response.status_code, 400)
+        self.assertFalse(Buyer.objects.filter(email=BUYER['email']).exists())
+
+        # A farmer can still register without an agricultural number.
+        farmer = {k: v for k, v in FARMER.items() if k != 'registrationNumber'}
+        self.assertEqual(self.post('/api/auth/register', farmer).status_code, 201)
+
     def test_duplicate_email_phone_and_registration_number(self):
         self.post('/api/auth/register', FARMER)
 

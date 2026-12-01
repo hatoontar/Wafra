@@ -94,8 +94,9 @@ const handleCreate = async () => {
   if (userType === 'farmer') {
     if (!form.fullName.trim()) found.fullName = missing;
     if (!form.farmName.trim()) found.farmName = missing;
-  } else if (!form.company.trim()) {
-    found.company = missing;
+  } else {
+    if (!form.company.trim()) found.company = missing;
+    if (!form.commercialReg.trim()) found.commercialReg = missing;
   }
 
   if (!form.email.trim()) found.email = missing;
@@ -127,7 +128,7 @@ const handleCreate = async () => {
   // Scroll to the first field with a problem (top to bottom order of the form).
   const order = [
     'fullName', 'company', 'email', 'phone', 'farmName',
-    'location', 'password', 'confirmPassword',
+    'location', 'commercialReg', 'password', 'confirmPassword',
   ];
   const first = order.find((key) => found[key]);
   if (first) {
@@ -190,15 +191,17 @@ const handleCreate = async () => {
           resizeMode="contain"
           />
 
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <Text style={styles.backText}>رجوع</Text>
-          <Ionicons name="arrow-forward-outline" size={20} color="#334155" />
-        </Pressable>
+        {/* The title sits right next to the back arrow, like on the notifications screen. */}
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>إنشاء حساب</Text>
+          <Pressable style={styles.backButton} onPress={() => router.back()} hitSlop={8}>
+            <Ionicons name="arrow-forward-outline" size={22} color="#334155" />
+          </Pressable>
+        </View>
       </View>
-      <Text style={styles.title}>إنشاء حساب</Text>
 
       <Text style={styles.subtitle}>
-        قم بإنشاء حساب جديد للوصول إلى جميع ميزات التطبيق
+        قم بإنشاء حساب للوصول إلى جميع ميزات التطبيق
       </Text>
 
       {/* User type */}
@@ -330,10 +333,13 @@ const handleCreate = async () => {
           </View>
 
           <Input
-            placeholder="رقم السجل التجاري"
+            key="commercialReg"
+            placeholder="رقم السجل التجاري *"
             icon="document-text-outline"
             value={form.commercialReg}
             onChangeText={setField('commercialReg')}
+            error={errors.commercialReg}
+            onLayout={rememberY('commercialReg')}
           />
         </>
       )}
@@ -365,10 +371,10 @@ const handleCreate = async () => {
           </Text>
 
           <Text style={styles.rule}>● 8 أحرف على الأقل</Text>
-          <Text style={styles.rule}>● حرف صغير واحد على الأقل</Text>
-          <Text style={styles.rule}>● حرف كبير واحد على الأقل</Text>
-          <Text style={styles.rule}>● تحتوي على رقم واحد على الأقل</Text>
-          <Text style={styles.rule}>● تحتوي على رمز خاص مثل: ! @ # *</Text>
+          <Text style={styles.rule}>● حرف إنجليزي صغير واحد على الأقل</Text>
+          <Text style={styles.rule}>● حرف إنجليزي كبير واحد على الأقل</Text>
+          <Text style={styles.rule}>● رقم واحد على الأقل</Text>
+          <Text style={styles.rule}>● رمز خاص واحد على الأقل مثل: ! @ # *</Text>
         </View>
       </View>
 
@@ -491,8 +497,9 @@ container: {
     width: '100%',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
+    // The title sits on the bottom line of the row, right above the subtitle.
+    alignItems: 'flex-end',
+    marginBottom: 2,
   },
 
   logo: {
@@ -500,29 +507,29 @@ container: {
     height: 44,
   },
 
-  backButton: {
+  titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    padding: 5,
+    gap: 10,
   },
 
-  backText: {
-    fontSize: 16,
-    color: '#334155',
+  // The negative margin cancels the tap padding, so the arrow lines up with the right edge
+  // of the subtitle and the cards below it.
+  backButton: {
+    padding: 5,
+    marginRight: -5,
   },
 
   title: {
     fontSize: 22,
-    fontWeight: '600',
+    fontWeight: '500',
     color: '#111827',
     textAlign: 'right',
-    marginBottom: 8,
   },
 
   subtitle: {
-    fontSize: 16,
-    color: '#526174',
+    fontSize: 15,
+    color: '#64748B',
     textAlign: 'right',
     marginBottom: 22,
     lineHeight: 24,

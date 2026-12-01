@@ -10,6 +10,12 @@ export function formatAgreementDate(date: Date = new Date()): string {
   return `${y}/${m}/${d}`;
 }
 
+/** "name (label: number)", leaving the brackets out when there is no number. */
+export function partyWithRegNo(name: string, label: string, regNo?: string | null): string {
+  const number = (regNo ?? '').trim();
+  return number ? `${name} (${label}: ${number})` : name;
+}
+
 export function buildAgreementSections(
   agreement: Agreement,
   showQuantityInTotal = false
@@ -21,11 +27,11 @@ export function buildAgreementSections(
   return [
     {
       title: 'أولاً: أطراف التعهد',
-      body: `الطرف الأول (المزارع): ${agreement.farmerName} • الطرف الثاني (المشتري): ${agreement.buyerName}`,
+      body: `الطرف الأول (المزارع): ${partyWithRegNo(agreement.farmerName, 'رقم السجل الزراعي', agreement.farmerRegNo)} • الطرف الثاني (المشتري): ${partyWithRegNo(agreement.buyerName, 'رقم السجل التجاري', agreement.buyerRegNo)}`,
     },
     {
       title: 'ثانياً: موضوع التعهد',
-      body: `المنتج: ${agreement.produceName} • الكمية: ${agreement.quantityKg} كجم • السعر: ${agreement.totalPrice} ريال`,
+      body: `المنتج: ${agreement.produceName} • الكمية: ${agreement.quantityKg} كجم • السعر: ${Number(agreement.pricePerUnit.toFixed(2))} ريال سعودي / كجم`,
     },
     {
       title: 'ثالثاً: قيمة التعهد',
@@ -37,7 +43,7 @@ export function buildAgreementSections(
     },
     {
       title: 'خامساً: التزامات الطرف الثاني (المشتري)',
-      body: '• دفع المبلغ المتفق عليه • استلام المنتج في الوقت المحدد • عدم رفض المنتج بدون سبب واضح',
+      body: '• دفع المبلغ المتفق عليه • استلام المنتج في الوقت المتفق عليه بين الطرفين • عدم رفض المنتج بدون سبب واضح',
     },
     {
       title: 'سادساً: إلغاء التعهد',
@@ -100,6 +106,7 @@ export function buildAgreementHtml(
 export type AgreementParams = {
   requestId?: string;
   buyerName?: string;
+  buyerRegNo?: string;
   produceName?: string;
   quantityKg?: string;
   totalPrice?: string;
@@ -108,7 +115,8 @@ export type AgreementParams = {
 export function agreementFromParams(
   params: AgreementParams,
   farmerName: string,
-  createdDate: string = formatAgreementDate()
+  createdDate: string = formatAgreementDate(),
+  farmerRegNo: string = ''
 ): Agreement {
   const quantityKg = Number(params.quantityKg) || 0;
   const totalPrice = Number(params.totalPrice) || 0;
@@ -117,7 +125,9 @@ export function agreementFromParams(
     requestId: params.requestId ?? '',
     createdDate,
     farmerName,
+    farmerRegNo,
     buyerName: params.buyerName ?? '',
+    buyerRegNo: params.buyerRegNo ?? '',
     produceName: params.produceName ?? '',
     quantityKg,
     pricePerUnit: quantityKg > 0 ? totalPrice / quantityKg : 0,

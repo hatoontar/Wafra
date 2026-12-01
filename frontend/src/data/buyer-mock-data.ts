@@ -279,6 +279,8 @@ export type BuyerOrderStatus = 'pending' | 'accepted' | 'rejected';
 export type BuyerOrderRequest = {
   id: string;
   farmName: string;
+  /** The farm's agricultural registration number; empty when the farmer has not filled it in. */
+  farmRegNo?: string;
   produceName: string;
   quantity: number;
   unit: string;

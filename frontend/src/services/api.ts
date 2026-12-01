@@ -127,6 +127,7 @@ export type UpdateFarmerProfileData = {
   city?: string;
   region?: string;
   address?: string;
+  agricultural_reg_no?: string; // can be added once, then it is locked
   visibility?: 'Public' | 'Private';
 };
 
@@ -153,6 +154,7 @@ export type ApiRequest = {
   buyer_name: string;
   buyer_phone: string;
   buyer_email: string;
+  buyer_reg_no?: string;
   produce_name: string;
   quantity: number;
   total_price: number;

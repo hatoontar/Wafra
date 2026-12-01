@@ -47,7 +47,9 @@ export function ProductCard({
       <View style={styles.details}>
         <Text style={styles.name}>{produce.name}</Text>
         <Text style={styles.price}>
-          {priceLabel} {produce.averagePrice} ريال / {produce.unit}
+          {/* Non-breaking spaces keep "6.5 ريال / كجم" together, so a long line wraps before the
+              number (after the label) and never leaves the unit alone on the next line. */}
+          {priceLabel} {`${produce.averagePrice}\u00A0ريال\u00A0/\u00A0${produce.unit}`}
         </Text>
       </View>
 

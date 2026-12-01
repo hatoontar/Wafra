@@ -175,38 +175,36 @@ export function UploadDatasetModal({ visible, onClose }: UploadDatasetModalProps
         </View>
 
         {fileError ? (
-          <View style={[StyleSheet.absoluteFill, styles.errorOverlay]}>
-            <View style={styles.errorCard}>
-              <View style={styles.errorCardHeader}>
-                <Text style={styles.errorCardTitle}>{fileError.title}</Text>
+          <View style={[StyleSheet.absoluteFill, styles.dialogOverlay]}>
+            <View style={styles.dialogCard}>
+              <View style={[styles.dialogIconCircle, styles.dialogIconError]}>
+                <Ionicons name="alert-circle-outline" size={30} color="#D92D20" />
               </View>
-              <View style={styles.errorCardBody}>
-                <Text style={styles.errorCardMessage}>{fileError.message}</Text>
-                <Pressable style={styles.errorCardButton} onPress={() => setFileError(null)}>
-                  <Text style={styles.errorCardButtonText}>حسنًا</Text>
-                </Pressable>
-              </View>
+              <Text style={styles.dialogTitle}>{fileError.title}</Text>
+              <Text style={styles.dialogMessage}>{fileError.message}</Text>
+              <Pressable style={styles.dialogButton} onPress={() => setFileError(null)}>
+                <Text style={styles.dialogButtonText}>حسنًا</Text>
+              </Pressable>
             </View>
           </View>
         ) : null}
 
         {uploadSucceeded ? (
-          <View style={[StyleSheet.absoluteFill, styles.errorOverlay]}>
-            <View style={styles.errorCard}>
-              <View style={styles.successCardHeader}>
-                <Text style={styles.errorCardTitle}>تم الرفع</Text>
+          <View style={[StyleSheet.absoluteFill, styles.dialogOverlay]}>
+            <View style={styles.dialogCard}>
+              <View style={[styles.dialogIconCircle, styles.dialogIconSuccess]}>
+                <Ionicons name="checkmark" size={28} color={WafraColors.primaryDark} />
               </View>
-              <View style={styles.errorCardBody}>
-                <Text style={styles.errorCardMessage}>تم رفع مجموعة البيانات بنجاح.</Text>
-                {detectedType ? (
-                  <Text style={styles.detectedTypeText}>
-                    نوع البيانات المكتشف: {DATASET_TYPE_LABELS[detectedType] ?? detectedType}
-                  </Text>
-                ) : null}
-                <Pressable style={styles.errorCardButton} onPress={handleClose}>
-                  <Text style={styles.errorCardButtonText}>حسنًا</Text>
-                </Pressable>
-              </View>
+              <Text style={styles.dialogTitle}>تم الرفع</Text>
+              <Text style={styles.dialogMessage}>تم رفع مجموعة البيانات بنجاح.</Text>
+              {detectedType ? (
+                <Text style={styles.detectedTypeText}>
+                  نوع البيانات المكتشف: {DATASET_TYPE_LABELS[detectedType] ?? detectedType}
+                </Text>
+              ) : null}
+              <Pressable style={styles.dialogButton} onPress={handleClose}>
+                <Text style={styles.dialogButtonText}>حسنًا</Text>
+              </Pressable>
             </View>
           </View>
         ) : null}
@@ -286,65 +284,75 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 15,
   },
-  // Error card, drawn on top of the sheet. Text comes from `fileError`.
-  errorOverlay: {
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  // Error / success dialogs, drawn on top of the sheet. Same look as the app's
+  // ErrorModal and SuccessModal (white card, round icon, full-width button);
+  // they can't be those components because a Modal inside this Modal is unreliable.
+  dialogOverlay: {
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: WafraSpacing.xl,
+    paddingHorizontal: 28,
     zIndex: 9999,
     elevation: 10,
   },
-  errorCard: {
+  dialogCard: {
     width: '100%',
-    maxWidth: 300,
-    borderRadius: WafraRadius.large,
-    overflow: 'hidden',
+    maxWidth: 340,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    paddingHorizontal: 22,
+    paddingTop: 24,
+    paddingBottom: 20,
+    alignItems: 'center',
     elevation: 10,
   },
-  errorCardHeader: {
-    backgroundColor: '#EF4444',
-    paddingVertical: WafraSpacing.md,
+  dialogIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
   },
-  // Same shape as errorCardHeader, just the app's dark green instead of red.
-  successCardHeader: {
-    backgroundColor: WafraColors.primaryDark,
-    paddingVertical: WafraSpacing.md,
-    alignItems: 'center',
+  dialogIconError: {
+    backgroundColor: '#FEE4E2',
   },
-  errorCardTitle: {
-    color: WafraColors.textOnPrimary,
+  dialogIconSuccess: {
+    backgroundColor: WafraColors.primaryLight,
+  },
+  dialogTitle: {
+    fontSize: 18,
     fontWeight: '700',
-    fontSize: 15,
-  },
-  errorCardBody: {
-    backgroundColor: WafraColors.card,
-    alignItems: 'center',
-    gap: WafraSpacing.md,
-    paddingVertical: WafraSpacing.lg,
-    paddingHorizontal: WafraSpacing.lg,
-  },
-  errorCardMessage: {
-    fontSize: 13,
-    color: WafraColors.text,
+    color: '#111827',
     textAlign: 'center',
+    marginBottom: 8,
+  },
+  dialogMessage: {
+    fontSize: 14.5,
+    lineHeight: 22,
+    color: '#667085',
+    textAlign: 'center',
+    marginBottom: 14,
   },
   detectedTypeText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     color: WafraColors.primaryDark,
     textAlign: 'center',
+    marginBottom: 14,
   },
-  errorCardButton: {
-    backgroundColor: '#F3F4F6',
-    borderRadius: WafraRadius.pill,
-    paddingVertical: WafraSpacing.sm,
-    paddingHorizontal: WafraSpacing.xxl,
+  dialogButton: {
+    width: '100%',
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: '#00B85A',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
   },
-  errorCardButtonText: {
-    color: WafraColors.text,
+  dialogButtonText: {
+    fontSize: 16,
     fontWeight: '600',
-    fontSize: 13,
+    color: '#FFFFFF',
   },
 });

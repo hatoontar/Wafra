@@ -13,6 +13,8 @@ export type FarmProduceListing = {
   region: string;
   rating: number;
   price: number;
+  /** How many kg the farm has available (shown on the order form). */
+  quantity?: number;
   unit: string;
   phone: string;
   email: string;
@@ -52,7 +54,7 @@ export function FarmListingCard({ listing, onOrderNow }: FarmListingCardProps) {
               </Text>
               <View style={styles.ratingBlock}>
                 <Ionicons name="star" size={14} color={WafraColors.warning} />
-                <Text style={styles.ratingText}>{listing.rating.toFixed(1)}</Text>
+                <Text style={styles.ratingText}>{listing.rating > 0 ? listing.rating.toFixed(1) : 'جديدة'}</Text>
               </View>
             </View>
           </View>

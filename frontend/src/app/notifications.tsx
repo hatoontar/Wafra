@@ -4,6 +4,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { EmptyState } from '@/components/empty-state';
 import {
   getNotifications,
   markAllRead,
@@ -72,7 +74,7 @@ export default function NotificationsScreen() {
             onPress={() => router.back()}
             hitSlop={8}
           >
-            <Ionicons name="arrow-forward" size={22} color="#FFFFFF" />
+            <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
           </Pressable>
 
           <View style={styles.headerTextBlock}>
@@ -142,14 +144,15 @@ export default function NotificationsScreen() {
         )}
 
         {!loading && !failed && visible.length === 0 && (
-          <View style={styles.emptyState}>
-            <Ionicons name="notifications-off-outline" size={32} color="#94A3B8" />
-            <Text style={styles.emptyStateText}>
-              {activeTab === 'unread'
-                ? 'لا توجد إشعارات غير مقروءة'
-                : 'لا توجد إشعارات'}
-            </Text>
-          </View>
+          <EmptyState
+            icon="notifications-off-outline"
+            title={activeTab === 'unread' ? 'لا توجد إشعارات غير مقروءة' : 'لا توجد إشعارات'}
+            subtitle={
+              activeTab === 'unread'
+                ? 'لقد اطلعت على جميع إشعاراتك'
+                : 'ستظهر هنا تحديثات مزرعتك فور وصولها'
+            }
+          />
         )}
 
         {GROUPS.map((group) => {
@@ -214,10 +217,10 @@ const styles = StyleSheet.create({
   },
 
   backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },

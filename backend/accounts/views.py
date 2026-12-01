@@ -307,8 +307,10 @@ def register(request):
         name = get_text(data, 'name', 50, min_len=2)
         farm_name = get_text(data, 'farmName', 100)
         address = get_text(data, 'address', 50, required=False)
-    else:  # buyer: name is the company name
+    else:  # buyer: name is the company name; the commercial number is required
         name = get_text(data, 'name', 100, min_len=2)
+        if not registration_number:
+            raise invalid_data()
 
     require_strong(password)
     require_valid_location(region, city)

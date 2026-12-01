@@ -12,6 +12,8 @@ type Props = {
   title: string;
   kind: 'my' | 'market';
   emptyText: string;
+  /** How many crops the farmer has. When fewer have a forecast, a note explains why. */
+  cropCount?: number;
 };
 
 // By rank: the highest demand is dark green, then light green, then orange, then red.
@@ -35,7 +37,7 @@ export function niceScale(max: number) {
 
 export const formatNumber = (n: number) => String(Math.round(n * 10) / 10);
 
-export default function CropForecastCard({ title, kind, emptyText }: Props) {
+export default function CropForecastCard({ title, kind, emptyText, cropCount }: Props) {
   const [data, setData] = useState<CropForecastResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
@@ -68,6 +70,10 @@ export default function CropForecastCard({ title, kind, emptyText }: Props) {
   );
 
   const forecasts = data?.forecasts ?? [];
+  // The chart shows at most 4 crops, so only a farmer with fewer forecasts than crops
+  // (up to 4) is missing some because of too few requests, not because of the limit.
+  const someCropsMissing =
+    kind === 'my' && cropCount !== undefined && forecasts.length < Math.min(cropCount, 4);
   // Highest demand first, so a bar's colour follows its rank and not its position.
   const rankOrder = [...forecasts]
     .sort((a, b) => b.predicted_requests - a.predicted_requests)
@@ -178,6 +184,11 @@ export default function CropForecastCard({ title, kind, emptyText }: Props) {
           </View>
 
           <Text style={styles.chartXAxisTitle}>المحصول</Text>
+          {someCropsMissing && (
+            <Text style={styles.missingNote}>
+              بعض محاصيلك غير ظاهرة لأنه لا توجد طلبات كافية لإنشاء توقع لها
+            </Text>
+          )}
           {data?.historical_cutoff_year != null && (
             <Text style={styles.footnote}>
               بناءً على بيانات حتى عام {data.historical_cutoff_year}
@@ -236,6 +247,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
+  },
+
+  missingNote: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#64748B',
+    textAlign: 'center',
+    marginTop: 8,
   },
 
   messageText: {

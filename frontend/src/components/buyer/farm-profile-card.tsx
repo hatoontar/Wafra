@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
-import type { FarmProfile } from '@/data/buyer-mock-data';
+import { FARM_REGIONS, type FarmProfile } from '@/data/buyer-mock-data';
 
 // Width of the avatar + gap, so other rows line up with the name/location.
 const AVATAR_INSET = 44 + WafraSpacing.sm;
@@ -57,7 +57,7 @@ export function FarmProfileCard({ farm, onShowProduce }: FarmProfileCardProps) {
             <View style={styles.locationRow}>
               <Ionicons name="location-outline" size={13} color={WafraColors.textSecondary} />
               <Text style={styles.locationText}>
-                {farm.city}، {REGION_LABEL[farm.regionId] ?? farm.city}
+                {farm.city}، {regionLabel(farm.regionId)}
               </Text>
             </View>
           </View>
@@ -94,13 +94,11 @@ export function FarmProfileCard({ farm, onShowProduce }: FarmProfileCardProps) {
   );
 }
 
-// Small lookup so the location line can show "المدينة، المنطقة" like the mockup.
-const REGION_LABEL: Record<string, string> = {
-  riyadh: 'الرياض',
-  eastern: 'الشرقية',
-  makkah: 'مكة المكرمة',
-  qassim: 'القصيم',
-};
+// The region's full official name (e.g. "منطقة مكة المكرمة"), the same text as the region
+// buttons on the Farms tab, so "الطائف، منطقة مكة المكرمة" can't be read as two cities.
+function regionLabel(regionId: string): string {
+  return FARM_REGIONS.find((region) => region.id === regionId)?.label ?? regionId;
+}
 
 const styles = StyleSheet.create({
   card: {

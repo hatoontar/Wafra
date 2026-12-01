@@ -92,7 +92,6 @@ const handleLogin = async () => {
             if (router.canGoBack()) router.back();
             }}
           >
-            <Text style={styles.backText}>رجوع</Text>
             <Ionicons name="arrow-forward" size={22} color="#1F2937" />
           </Pressable>
 
@@ -228,7 +227,7 @@ const handleLogin = async () => {
           {/* Register */}
           <View style={styles.registerRow}>
             <Text style={styles.registerText}>
-              ليس لديك حساب؟{' '}
+              ليس لديك حساب؟
             </Text>
 
             <Pressable onPress={() => router.push('/register')}>
@@ -269,16 +268,11 @@ const styles = StyleSheet.create({
 
   backButton: {
     position: 'absolute',
-    top: 12,
-    right: 44,
+    top: 25,
+    right: 31,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-
-  backText: {
-    fontSize: 16,
-    color: '#1F2937',
   },
 
   logo: {
@@ -410,6 +404,7 @@ const styles = StyleSheet.create({
 
   registerRow: {
     flexDirection: 'row-reverse',
+    gap: 6,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 6,

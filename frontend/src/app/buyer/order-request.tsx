@@ -11,6 +11,7 @@ import { SuccessModal } from '@/components/success-modal';
 import Toast, { useToast } from '@/components/Toast';
 import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
 import { useUnreadNotificationsCount } from '@/hooks/use-unread-notifications-count';
+import { ApiError } from '@/services/authApi';
 import { createOrderRequest } from '@/services/buyer-api';
 
 // Product, farm, and price come in as navigation params — the buyer
@@ -49,12 +50,16 @@ function ReadOnlyField({
 export default function OrderRequestScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { produceName, farmName, price, unit } = useLocalSearchParams<{
+  const { produceName, farmName, price, unit, quantity: availableParam } = useLocalSearchParams<{
     produceName?: string;
     farmName?: string;
     price?: string;
     unit?: string;
+    quantity?: string;
   }>();
+  // How much the farm has in stock (kg); undefined if it was not passed in.
+  const available = availableParam !== undefined && availableParam !== '' ? Number(availableParam) : undefined;
+  const hasAvailable = available !== undefined && Number.isFinite(available);
 
   // The quantity is the only thing the buyer actually types in this form —
   // it starts empty so the buyer always picks a real amount, never a
@@ -79,8 +84,12 @@ export default function OrderRequestScreen() {
       setQuantityError('الكمية مطلوبة');
       return;
     }
-    if (!Number.isFinite(quantityNumber) || quantityNumber <= 0) {
+    if (!Number.isInteger(quantityNumber) || quantityNumber <= 0) {
       setQuantityError('أدخل كمية صحيحة أكبر من صفر');
+      return;
+    }
+    if (hasAvailable && quantityNumber > (available as number)) {
+      setQuantityError(`الكمية المتاحة لدى هذه المزرعة ${available} كجم فقط`);
       return;
     }
     setQuantityError('');
@@ -97,6 +106,14 @@ export default function OrderRequestScreen() {
       });
       setSuccessVisible(true);
     } catch (error) {
+      // A quantity the farm cannot supply is shown under the field, not as a popup.
+      if (
+        error instanceof ApiError &&
+        (error.code === 'QUANTITY_EXCEEDS_STOCK' || error.code === 'INVALID_QUANTITY')
+      ) {
+        setQuantityError(error.message);
+        return;
+      }
       show({
         type: 'error',
         title: 'تعذر إرسال الطلب',
@@ -157,7 +174,11 @@ export default function OrderRequestScreen() {
                   style={styles.fieldValue}
                 />
               </View>
-              {quantityError ? <Text style={styles.fieldError}>{quantityError}</Text> : null}
+              {quantityError ? (
+                <Text style={styles.fieldError}>{quantityError}</Text>
+              ) : hasAvailable ? (
+                <Text style={styles.fieldHint}>الكمية المتاحة: {available} كجم</Text>
+              ) : null}
             </View>
 
             {/* Total = quantity x price, updates automatically as the buyer types.
@@ -246,6 +267,11 @@ const styles = StyleSheet.create({
   fieldError: {
     fontSize: 12.5,
     color: WafraColors.danger,
+    textAlign: 'right',
+  },
+  fieldHint: {
+    fontSize: 12.5,
+    color: WafraColors.textSecondary,
     textAlign: 'right',
   },
   fieldValue: {

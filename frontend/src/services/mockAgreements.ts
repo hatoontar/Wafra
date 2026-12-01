@@ -4,6 +4,10 @@ export type Agreement = {
   createdDate: string;
   farmerName: string;
   buyerName: string;
+  /** Agricultural registration number of the farmer; empty when not filled in. */
+  farmerRegNo?: string;
+  /** Commercial registration number of the buyer. */
+  buyerRegNo?: string;
   produceName: string;
   quantityKg: number;
   pricePerUnit: number;

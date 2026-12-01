@@ -144,7 +144,15 @@ def update_profile(request, farmer):
 
     updates = {}
     for field, max_len in EDITABLE_PROFILE_FIELDS.items():
-        if field in body:
+        if field not in body:
+            continue
+        if field == 'address':
+            # The address is optional at sign-up, so it may be empty.
+            value = body.get(field)
+            if not isinstance(value, str) or len(value.strip()) > max_len:
+                raise invalid_data()
+            updates[field] = value.strip()
+        else:
             updates[field] = text_value(body, field, max_len)
     if not updates:
         raise invalid_data()
@@ -164,6 +172,14 @@ def update_profile(request, farmer):
             raise duplicate_error()
 
     if 'agricultural_reg_no' in updates:
+        # The number can be added once; after that it can no longer be changed.
+        current = (farmer.agricultural_reg_no or '').strip()
+        if current and updates['agricultural_reg_no'] != current:
+            raise ApiError(
+                403,
+                'REGISTRATION_NUMBER_LOCKED',
+                'لا يمكن تعديل رقم التسجيل الزراعي بعد إضافته',
+            )
         taken = Farmer.objects.filter(
             agricultural_reg_no=updates['agricultural_reg_no']
         ).exclude(pk=farmer.pk)
@@ -236,6 +252,16 @@ def list_produce(farmer):
     })
 
 
+def require_registration_number(farmer, availability):
+    """A crop can only be offered for sale (Ready) by a farmer who has an agricultural number."""
+    if availability == 'Ready' and not (farmer.agricultural_reg_no or '').strip():
+        raise ApiError(
+            403,
+            'REGISTRATION_NUMBER_REQUIRED',
+            'لا يمكن عرض المحصول للبيع بدون رقم تسجيل زراعي، أضف الرقم من حسابك أولًا',
+        )
+
+
 def add_produce(request, farmer):
     body = read_json(request)
     category = choice_value(body, 'category', CATEGORIES)
@@ -243,6 +269,7 @@ def add_produce(request, farmer):
     price = number_value(body, 'price', float)
     quantity = number_value(body, 'quantity', int)
     availability = choice_value(body, 'availability', AVAILABILITY)
+    require_registration_number(farmer, availability)
 
     with transaction.atomic():
         # A farmer lists each crop once; change its price or quantity with Edit instead.
@@ -288,6 +315,7 @@ def update_produce(request, farmer):
         changed.append('quantity')
     if 'availability' in body:
         produce.availability = choice_value(body, 'availability', AVAILABILITY)
+        require_registration_number(farmer, produce.availability)
         changed.append('availability')
     if not changed:
         raise invalid_data()
@@ -423,6 +451,7 @@ def list_requests(farmer):
                 'buyer_name': buyers[order.buyer_email].organization_name if order.buyer_email in buyers else 'مشتري',
                 'buyer_phone': buyers[order.buyer_email].phone_num if order.buyer_email in buyers else '',
                 'buyer_email': order.buyer_email,
+                'buyer_reg_no': (buyers[order.buyer_email].commercial_reg_no or '') if order.buyer_email in buyers else '',
                 'produce_name': crops.get(order.produce_id, 'محصول'),
                 'quantity': order.quantity,
                 'total_price': float(order.total_price),
@@ -451,6 +480,23 @@ def decide_request(request, farmer):
             raise request_not_found()
         if order.status != 'Pending':
             raise ApiError(409, 'REQUEST_ALREADY_DECIDED', 'تم اتخاذ قرار بشأن هذا الطلب مسبقًا')
+        if decision == 'Accepted':
+            # The crop's stock goes down by the accepted quantity. Other orders accepted since
+            # this one was placed may have used it up, so it is checked again here.
+            produce = (
+                Produce.objects.select_for_update()
+                .filter(produce_id=order.produce_id, farmer_email=farmer.email)
+                .first()
+            )
+            if produce is not None:
+                if order.quantity > produce.quantity:
+                    raise ApiError(
+                        409,
+                        'QUANTITY_EXCEEDS_STOCK',
+                        f'الكمية المتاحة حاليًا {produce.quantity} كجم فقط، لا يمكن قبول هذا الطلب',
+                    )
+                produce.quantity -= order.quantity
+                produce.save(update_fields=['quantity'])
         order.status = decision
         order.save(update_fields=['status'])
 

@@ -1,4 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
+import { WafraColors } from '../../constants/wafra-colors';
 import type { Agreement } from '../../services/mockAgreements';
 import { buildAgreementSections } from '../../utils/agreementText';
 
@@ -15,7 +17,10 @@ export default function AgreementDocument({
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>📄 تعهد شراء منتجات زراعية</Text>
+      <View style={styles.titleRow}>
+        <Ionicons name="document-text-outline" size={18} color={WafraColors.textSecondary} />
+        <Text style={styles.title}>تعهد شراء منتجات زراعية</Text>
+      </View>
       <Text style={styles.date}>تاريخ التعهد: {agreement.createdDate}</Text>
 
       {sections.map((section) => (
@@ -42,12 +47,20 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
 
+  // Same look as the buyer's agreement title: outline icon, then the title.
+  titleRow: {
+    flexDirection: 'row-reverse',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 6,
+  },
+
   title: {
     fontSize: 17,
     fontWeight: '700',
     color: '#111827',
     textAlign: 'center',
-    marginBottom: 6,
   },
 
   date: {

@@ -160,6 +160,10 @@ def _day_bucket_ar(moment):
     return 'هذا الأسبوع'
 
 
+# The only availability value buyers can see and order.
+READY = 'Ready'
+
+
 def _serialize_produce(item):
     return {
         'id': item.produce_id,
@@ -202,7 +206,8 @@ def agreement_template_latest(request):
 def produce_list(request):
     """GET /api/produce/ — every produce listing, for the buyer Home screen."""
     try:
-        items = list(Produce.objects.all())
+        # Buyers only see crops the farmer has marked "Ready".
+        items = list(Produce.objects.filter(availability=READY))
     except DatabaseError:
         return JsonResponse({'detail': 'Produce table not available.'}, status=503)
 
@@ -251,7 +256,8 @@ def farms_list(request):
     if produce_name:
         try:
             produce_by_farmer = {
-                p.farmer_email: p for p in Produce.objects.filter(produce_name=produce_name)
+                p.farmer_email: p
+                for p in Produce.objects.filter(produce_name=produce_name, availability=READY)
             }
         except DatabaseError:
             return JsonResponse({'detail': 'Produce table not available.'}, status=503)
@@ -269,6 +275,7 @@ def farms_list(request):
                 'phone': farmer.phone_num,
                 'email': farmer.email,
                 'price': float(produce.price),
+                'quantity': produce.quantity,
                 'unit': DEFAULT_UNIT,
             })
         return JsonResponse(results, safe=False)
@@ -276,7 +283,7 @@ def farms_list(request):
     # One query for every farm's crops, not one query per farm.
     produce_by_email = {}
     try:
-        for p in Produce.objects.filter(farmer_email__in=[f.email for f in farmers]):
+        for p in Produce.objects.filter(farmer_email__in=[f.email for f in farmers], availability=READY):
             produce_by_email.setdefault(p.farmer_email, []).append(p)
     except DatabaseError:
         produce_by_email = {}
@@ -304,7 +311,7 @@ def farm_produce(request, farmer_email):
     """GET /api/farms/<farmer_email>/produce/ — one farm's own listings,
     for the Farm Produce screen (Figure 85)."""
     try:
-        items = list(Produce.objects.filter(farmer_email=farmer_email))
+        items = list(Produce.objects.filter(farmer_email=farmer_email, availability=READY))
     except DatabaseError:
         return JsonResponse({'detail': 'Produce table not available.'}, status=503)
 
@@ -355,6 +362,7 @@ def _serialize_orders(orders):
         cards.append({
             'id': order.request_id,
             'farm_name': farmer.farm_name if farmer else order.farmer_email,
+            'farm_reg_no': (farmer.agricultural_reg_no or '') if farmer else '',
             'produce_name': produce.produce_name if produce else order.produce_id,
             'quantity': order.quantity,
             'unit': DEFAULT_UNIT,
@@ -412,13 +420,35 @@ def orders_collection(request):
             return JsonResponse({'detail': f'No farm found named "{farm_name}".'}, status=404)
 
         try:
-            produce = Produce.objects.filter(farmer_email=farmer.email, produce_name=produce_name).first()
+            produce = Produce.objects.filter(
+                farmer_email=farmer.email, produce_name=produce_name, availability=READY,
+            ).first()
         except DatabaseError:
             return JsonResponse({'detail': 'Produce table not available.'}, status=503)
         if produce is None:
             return JsonResponse(
                 {'detail': f'Farm "{farm_name}" has no produce named "{produce_name}".'},
                 status=404,
+            )
+
+        # The quantity must be a whole number, above zero, and no more than the farm has.
+        try:
+            quantity_value = float(quantity)
+        except (TypeError, ValueError):
+            quantity_value = 0
+        if not (quantity_value > 0 and quantity_value.is_integer()):
+            return JsonResponse(
+                {'detail': 'أدخل كمية صحيحة أكبر من صفر', 'code': 'INVALID_QUANTITY'},
+                status=400,
+            )
+        quantity = int(quantity_value)
+        if quantity > produce.quantity:
+            return JsonResponse(
+                {
+                    'detail': f'الكمية المتاحة لدى هذه المزرعة {produce.quantity} كجم فقط',
+                    'code': 'QUANTITY_EXCEEDS_STOCK',
+                },
+                status=400,
             )
 
         try:

@@ -20,6 +20,15 @@ import { useWeather } from '../../services/weatherApi';
 // Only the first name is shown in the greeting.
 const firstNameOf = (fullName: string) => fullName.trim().split(/\s+/)[0];
 
+// Arabic number agreement: 1 and 2 use the singular/dual ("منتج واحد", "منتجان"), 3 to 10 the
+// plural ("4 منتجات"), 11 and above the singular in the accusative ("12 منتجًا").
+function countLabel(count: number, one: string, two: string, plural: string, many: string) {
+  if (count === 1) return `${one} واحد`;
+  if (count === 2) return two;
+  if (count >= 11) return `${count} ${many}`;
+  return `${count} ${plural}`; // 0 and 3 to 10
+}
+
 export default function FarmerHomeScreen() {
   const router = useRouter();
   // Starts from the user already known after login, so the name shows immediately.
@@ -104,14 +113,14 @@ export default function FarmerHomeScreen() {
               iconColor="#8B5CF6"
               iconBg="#F3EEFF"
               label="عدد المنتجات"
-              value={stats ? `${stats.produce_count} منتج` : '—'}
+              value={stats ? countLabel(stats.produce_count, 'منتج', 'منتجان', 'منتجات', 'منتجًا') : '—'}
             />
             <StatCard
               icon="document-text"
               iconColor="#3B82F6"
               iconBg="#EAF2FF"
               label="عدد الطلبات"
-              value={stats ? `${stats.request_count} طلب` : '—'}
+              value={stats ? countLabel(stats.request_count, 'طلب', 'طلبان', 'طلبات', 'طلبًا') : '—'}
             />
           </View>
 
@@ -119,6 +128,7 @@ export default function FarmerHomeScreen() {
           <CropForecastCard
             title="توقعات الطلب على محاصيلك"
             kind="my"
+            cropCount={stats?.produce_count}
             emptyText="لا توجد توقعات لمحاصيلك حاليًا. أضف محاصيلك لتظهر توقعات الطلب عليها."
           />
 

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { decideFarmerRequest, getFarmerRequests, type ApiRequest } from '../../services/api';
 import FarmerHeader from '../../components/farmer/FarmerHeader';
+import { EmptyState } from '@/components/empty-state';
 
 // Same sizes as the buyer's request cards: a bigger avatar on pending cards, and the
 // contact / action rows start under the name (inset = avatar width + gap).
@@ -24,6 +25,7 @@ type RequestStatus = 'pending' | 'accepted' | 'rejected';
 type OrderRequest = {
   id: string;
   buyerOrg: string;
+  buyerRegNo: string;
   produceName: string;
   quantityKg: number;
   totalPrice: number;
@@ -43,6 +45,7 @@ function fromApi(item: ApiRequest): OrderRequest {
   return {
     id: item.request_id,
     buyerOrg: item.buyer_name,
+    buyerRegNo: item.buyer_reg_no ?? '',
     produceName: item.produce_name,
     quantityKg: item.quantity,
     totalPrice: item.total_price,
@@ -130,6 +133,7 @@ export default function RequestsScreen() {
       params: {
         requestId: request.id,
         buyerName: request.buyerOrg,
+        buyerRegNo: request.buyerRegNo,
         produceName: request.produceName,
         quantityKg: String(request.quantityKg),
         totalPrice: String(request.totalPrice),
@@ -208,14 +212,17 @@ export default function RequestsScreen() {
             </Pressable>
           </View>
         ) : (
-          <View style={styles.emptyState}>
-            <Ionicons name="document-text-outline" size={32} color="#94A3B8" />
-            <Text style={styles.emptyStateText}>
-              {activeTab === 'pending'
-                ? 'لا توجد طلبات قيد الانتظار'
-                : 'لا توجد طلبات سابقة'}
-            </Text>
-          </View>
+          <EmptyState
+            icon="document-text-outline"
+            title={
+              activeTab === 'pending' ? 'لا توجد طلبات قيد الانتظار' : 'لا توجد طلبات سابقة'
+            }
+            subtitle={
+              activeTab === 'pending'
+                ? 'ستظهر هنا طلبات المشترين فور وصولها'
+                : 'ستظهر هنا الطلبات التي تم الرد عليها'
+            }
+          />
         )
       }
       renderItem={({ item }) => {

@@ -75,8 +75,7 @@ const handleContinue = async () => {
           />
 
           <Pressable style={styles.backButton} onPress={() => router.back()}>
-            <Text style={styles.backText}>رجوع</Text>
-            <Ionicons name="arrow-forward-outline" size={20} color="#334155" />
+            <Ionicons name="arrow-forward-outline" size={22} color="#334155" />
           </Pressable>
         </View>
 
@@ -93,7 +92,7 @@ const handleContinue = async () => {
           <TextInput
             style={styles.input}
             placeholder="أدخل بريدك الإلكتروني"
-            placeholderTextColor="#9AA3B2"
+            placeholderTextColor="#8A8A8A"
             keyboardType="email-address"
             textAlign="right"
             autoCapitalize="none"
@@ -106,8 +105,8 @@ const handleContinue = async () => {
 
           <Ionicons
             name="mail-outline"
-            size={22}
-            color="#9AA3B2"
+            size={18}
+            color="#9AA5B5"
             style={styles.icon}
           />
         </View>
@@ -177,62 +176,46 @@ const styles = StyleSheet.create({
   },
 
   backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    alignSelf: 'flex-start',
     padding: 5,
-  },
-
-  backText: {
-    fontSize: 16,
-    color: '#334155',
   },
 
   title: {
     width: '100%',
-    fontSize: 29,
-    fontWeight: '600',
+    fontSize: 22,
+    fontWeight: '500',
     color: '#111827',
     textAlign: 'right',
-    marginBottom: 10,
+    marginBottom: 4,
   },
 
   subtitle: {
     width: '100%',
-    fontSize: 16,
+    fontSize: 15,
     color: '#64748B',
     textAlign: 'right',
-    lineHeight: 26,
-    marginBottom: 40,
+    lineHeight: 24,
+    marginBottom: 30,
   },
 
   inputContainer: {
     width: '100%',
-    height: 60,
+    height: 42,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#DDE2E8',
-    borderRadius: 17,
-
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
+    backgroundColor: '#FBFCFD',
+    borderWidth: 1.5,
+    borderColor: '#E1E5E9',
+    borderRadius: 21,
   },
 
   input: {
     flex: 1,
     height: '100%',
-    paddingHorizontal: 18,
-    paddingRight: 50,
-    fontSize: 16,
-    color: '#374151',
+    paddingHorizontal: 8,
+    paddingRight: 42,
+    fontSize: 15,
+    color: '#333333',
   },
 
   inputInvalid: {
@@ -247,9 +230,9 @@ const styles = StyleSheet.create({
 
   continueButton: {
     width: '100%',
-    height: 68,
-    marginTop: 30,
-    borderRadius: 20,
+    height: 52,
+    marginTop: 22,
+    borderRadius: 18,
     backgroundColor: '#00B85A',
 
     alignItems: 'center',
@@ -267,12 +250,13 @@ const styles = StyleSheet.create({
 
   continueButtonText: {
     color: '#FFFFFF',
-    fontSize: 21,
-    fontWeight: '500',
+    fontSize: 17,
+    fontWeight: '600',
   },
 
   registerRow: {
     flexDirection: 'row-reverse',
+    gap: 6,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 25,
@@ -293,8 +277,9 @@ const styles = StyleSheet.create({
     errorText: {
     width: '100%',
     color: '#D92D20',
-    fontSize: 13,
+    fontSize: 12.5,
     textAlign: 'right',
-    marginTop: 8,
+    marginTop: 6,
+    paddingHorizontal: 12,
   },
 });

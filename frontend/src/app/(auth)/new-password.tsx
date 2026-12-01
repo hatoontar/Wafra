@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
+  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -23,41 +24,47 @@ export default function NewPasswordScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [error, setError] = useState('');
-  const [weakVisible, setWeakVisible] = useState(false);
+  // Field errors: '' marks a field red without its own message (password mismatch).
+  const [fieldErrors, setFieldErrors] = useState<{ password?: string; confirm?: string }>({});
+  const [serverError, setServerError] = useState('');
   const [loading, setLoading] = useState(false);
 
 
   const handleSubmit = async () => {
-  if (loading) return;
+    if (loading) return;
 
-  if (!password || !confirmPassword) {
-    setError('الرجاء تعبئة جميع الحقول');
-    return;
-  }
+    const errors: { password?: string; confirm?: string } = {};
 
-  if (!isStrongPassword(password)) {
-    setWeakVisible(true);
-    return;
-  }
-  if (password !== confirmPassword) {
-    setError('كلمتا المرور غير متطابقتين');
-    return;
-  }
+    if (!password) {
+      errors.password = 'الرجاء إدخال كلمة المرور الجديدة';
+    } else if (!isStrongPassword(password)) {
+      errors.password = 'كلمة المرور لا تستوفي المتطلبات الموضحة أدناه';
+    }
 
-  setLoading(true);
-  try {
-    await resetPassword(email, otp, password);
-    setError('');
-    router.replace('/login');
-  } catch (err) {
-    setError(err instanceof Error ? err.message : 'حدث خطأ، حاول مرة أخرى');
-  } finally {
-    setLoading(false);
-  }
-};
+    if (!confirmPassword) {
+      errors.confirm = 'الرجاء إعادة إدخال كلمة المرور';
+    } else if (password && password !== confirmPassword) {
+      // Both fields turn red; the message sits under the second one.
+      errors.confirm = 'كلمتا المرور غير متطابقتين';
+      if (errors.password === undefined) errors.password = '';
+    }
+
+    setFieldErrors(errors);
+    if (errors.password !== undefined || errors.confirm !== undefined) return;
+
+    setLoading(true);
+    try {
+      await resetPassword(email, otp, password);
+      router.replace('/login');
+    } catch (err) {
+      setServerError(err instanceof Error ? err.message : 'حدث خطأ، حاول مرة أخرى');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
+    <SafeAreaView style={styles.safeArea}>
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
@@ -71,18 +78,19 @@ export default function NewPasswordScreen() {
           resizeMode="contain"
         />
 
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <Text style={styles.backText}>رجوع</Text>
-          <Ionicons name="arrow-forward-outline" size={20} color="#334155" />
-        </Pressable>
+        {/* The title sits right next to the back arrow, same as the create-account screen. */}
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>كلمة مرور جديدة</Text>
+          <Pressable style={styles.backButton} onPress={() => router.back()} hitSlop={8}>
+            <Ionicons name="arrow-forward-outline" size={22} color="#334155" />
+          </Pressable>
+        </View>
       </View>
-
-      <Text style={styles.title}>كلمة مرور جديدة</Text>
 
       <View style={styles.formContainer}>
         {/* New password */}
         <Text style={styles.label}>أدخل كلمة المرور الجديدة</Text>
-        <View style={styles.inputContainer}>
+        <View style={[styles.inputContainer, fieldErrors.password !== undefined ? styles.inputInvalid : null]}>
           <Pressable onPress={() => setShowPassword((prev) => !prev)}>
             <Ionicons
               name={showPassword ? 'eye-outline' : 'eye-off-outline'}
@@ -98,14 +106,18 @@ export default function NewPasswordScreen() {
             value={password}
             onChangeText={(text) => {
               setPassword(text);
-              if (error) setError('');
+              setFieldErrors((prev) => ({
+                password: undefined,
+                confirm: prev.password === '' ? undefined : prev.confirm,
+              }));
             }}
           />
         </View>
+        {fieldErrors.password ? <Text style={styles.fieldError}>{fieldErrors.password}</Text> : null}
 
         {/* Confirm password */}
         <Text style={styles.label}>أعد إدخال كلمة المرور</Text>
-        <View style={styles.inputContainer}>
+        <View style={[styles.inputContainer, fieldErrors.confirm !== undefined ? styles.inputInvalid : null]}>
           <Pressable onPress={() => setShowConfirmPassword((prev) => !prev)}>
             <Ionicons
               name={showConfirmPassword ? 'eye-outline' : 'eye-off-outline'}
@@ -121,22 +133,24 @@ export default function NewPasswordScreen() {
             value={confirmPassword}
             onChangeText={(text) => {
               setConfirmPassword(text);
-              if (error) setError('');
+              setFieldErrors((prev) => ({
+                password: prev.password === '' ? undefined : prev.password,
+                confirm: undefined,
+              }));
             }}
           />
         </View>
+        {fieldErrors.confirm ? <Text style={styles.fieldError}>{fieldErrors.confirm}</Text> : null}
 
         <View style={styles.passwordRules}>
           <Text style={styles.rulesTitle}>يجب أن تحتوي كلمة المرور على:</Text>
           <Text style={styles.rule}>8 أحرف على الأقل</Text>
-          <Text style={styles.rule}>حرف صغير واحد على الأقل</Text>
-          <Text style={styles.rule}>حرف واحد كبير على الأقل</Text>
-          <Text style={styles.rule}>تحتوي على رقم واحد على الأقل</Text>
-          <Text style={styles.rule}>تحتوي على رمز خاص مثل: ! @ # *</Text>
+          <Text style={styles.rule}>حرف إنجليزي صغير واحد على الأقل</Text>
+          <Text style={styles.rule}>حرف إنجليزي كبير واحد على الأقل</Text>
+          <Text style={styles.rule}>رقم واحد على الأقل</Text>
+          <Text style={styles.rule}>رمز خاص واحد على الأقل مثل: ! @ # *</Text>
         </View>
       </View>
-
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
       <Pressable
         style={[styles.continueButton, loading && { opacity: 0.8 }]}
@@ -150,16 +164,23 @@ export default function NewPasswordScreen() {
         )}
       </Pressable>
       <ErrorModal
-        visible={weakVisible}
-        title="كلمة المرور ضعيفة"
-        message="يرجى اختيار كلمة مرور تستوفي متطلبات الأمان"
-        onClose={() => setWeakVisible(false)}
+        visible={serverError !== ''}
+        title="تعذر تغيير كلمة المرور"
+        message={serverError}
+        onClose={() => setServerError('')}
       />
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  // Keeps everything below the phone's status bar, like the create-account screen.
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#FAFFFC',
+  },
+
   container: {
     flex: 1,
     backgroundColor: '#FAFFFC',
@@ -175,7 +196,7 @@ const styles = StyleSheet.create({
     width: '100%',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     marginBottom: 20,
   },
 
@@ -184,24 +205,23 @@ const styles = StyleSheet.create({
     height: 44,
   },
 
-  backButton: {
+  titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    padding: 5,
+    gap: 10,
   },
 
-  backText: {
-    fontSize: 16,
-    color: '#334155',
+  // The negative margin cancels the tap padding, so the arrow lines up with the right edge.
+  backButton: {
+    padding: 5,
+    marginRight: -5,
   },
 
   title: {
-    fontSize: 25,
-    fontWeight: '600',
+    fontSize: 22,
+    fontWeight: '500',
     color: '#111827',
     textAlign: 'right',
-    marginBottom: 20,
   },
 
   formContainer: {
@@ -225,8 +245,8 @@ const styles = StyleSheet.create({
   },
 
   inputContainer: {
-    height: 46,
-    borderRadius: 23,
+    height: 42,
+    borderRadius: 21,
     borderWidth: 1.5,
     borderColor: '#E1E5E9',
     backgroundColor: '#FBFCFD',
@@ -263,16 +283,23 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
 
-  errorText: {
-    color: '#E53E3E',
-    fontSize: 14,
+  inputInvalid: {
+    borderColor: '#D92D20',
+    backgroundColor: '#FFF6F5',
+  },
+
+  fieldError: {
+    color: '#D92D20',
+    fontSize: 12.5,
     textAlign: 'right',
-    marginBottom: 12,
+    marginTop: -10,
+    marginBottom: 10,
+    paddingHorizontal: 12,
   },
 
   continueButton: {
-    height: 56,
-    borderRadius: 20,
+    height: 52,
+    borderRadius: 18,
     backgroundColor: '#00B85A',
     alignItems: 'center',
     justifyContent: 'center',
@@ -284,7 +311,7 @@ const styles = StyleSheet.create({
 
   continueButtonText: {
     color: '#FFFFFF',
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '600',
   },
 });

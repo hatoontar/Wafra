@@ -18,13 +18,15 @@ export type FarmValues = {
   region: string;
   city: string;
   address: string;
+  registryNumber: string;
 };
 
 type Props = {
   visible: boolean;
   values: FarmValues;
   onClose: () => void;
-  onSave: (values: FarmValues) => void | Promise<void>;
+  // Return a message to keep the popup open with that message under the number field.
+  onSave: (values: FarmValues) => void | string | Promise<void | string>;
 };
 
 export default function EditFarmModal({
@@ -36,7 +38,12 @@ export default function EditFarmModal({
   const [region, setRegion] = useState(values.region);
   const [city, setCity] = useState(values.city);
   const [address, setAddress] = useState(values.address);
+  const [registryNumber, setRegistryNumber] = useState(values.registryNumber);
+  const [registryError, setRegistryError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // The agricultural number can be added once; if the farmer already has one it is locked.
+  const registryLocked = values.registryNumber.trim() !== '';
 
   // Reset the draft each time the popup opens
   useEffect(() => {
@@ -44,6 +51,8 @@ export default function EditFarmModal({
       setRegion(values.region);
       setCity(values.city);
       setAddress(values.address);
+      setRegistryNumber(values.registryNumber);
+      setRegistryError('');
     }
   }, [visible, values]);
 
@@ -51,8 +60,15 @@ export default function EditFarmModal({
     // Region and city are a pair picked from the server's list.
     if (!region || !city || saving) return;
     setSaving(true);
+    setRegistryError('');
     try {
-      await onSave({ region, city, address: address.trim() });
+      const failure = await onSave({
+        region,
+        city,
+        address: address.trim(),
+        registryNumber: registryLocked ? values.registryNumber : registryNumber.trim(),
+      });
+      if (typeof failure === 'string') setRegistryError(failure);
     } finally {
       setSaving(false);
     }
@@ -98,6 +114,34 @@ export default function EditFarmModal({
               onChangeText={setAddress}
               textAlign="right"
             />
+
+            <Text style={styles.inputLabel}>رقم السجل الزراعي</Text>
+            <TextInput
+              style={[
+                styles.input,
+                registryLocked && styles.inputLocked,
+                registryError ? styles.inputInvalid : null,
+              ]}
+              value={registryNumber}
+              onChangeText={(text) => {
+                setRegistryNumber(text);
+                if (registryError) setRegistryError('');
+              }}
+              editable={!registryLocked}
+              maxLength={20}
+              placeholder="اختياري"
+              placeholderTextColor="#9AA3B2"
+              textAlign="right"
+            />
+            {registryError ? (
+              <Text style={styles.fieldError}>{registryError}</Text>
+            ) : (
+              <Text style={styles.registryHint}>
+                {registryLocked
+                  ? 'لا يمكن تعديل رقم السجل بعد إضافته'
+                  : 'مطلوب لعرض محاصيلك للبيع، ولا يمكن تعديله بعد إضافته'}
+              </Text>
+            )}
           </View>
 
           <View style={styles.sheetActions}>
@@ -184,6 +228,33 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     fontSize: 16,
     color: '#1F2937',
+    marginBottom: 16,
+  },
+
+  inputLocked: {
+    backgroundColor: '#EEF1F4',
+    color: '#8A94A6',
+    marginBottom: 6,
+  },
+
+  inputInvalid: {
+    borderColor: '#D92D20',
+    backgroundColor: '#FFF6F5',
+    marginBottom: 6,
+  },
+
+  fieldError: {
+    color: '#D92D20',
+    fontSize: 12.5,
+    textAlign: 'right',
+    marginBottom: 16,
+    paddingHorizontal: 4,
+  },
+
+  registryHint: {
+    fontSize: 12.5,
+    color: '#64748B',
+    textAlign: 'right',
     marginBottom: 16,
   },
 

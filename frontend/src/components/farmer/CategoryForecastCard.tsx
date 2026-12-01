@@ -46,6 +46,8 @@ const MONTH_NAMES = [
 
 const PLOT_HEIGHT = 120;
 const LINE_COLOR = '#22C55E';
+// Width of one slice of the shaded band (the band is drawn as thin upright slices).
+const BAND_STEP = 3;
 
 // "2026-05" -> { month: "مايو", year: "2026" }
 function monthLabel(value: string) {
@@ -63,6 +65,8 @@ export default function CategoryForecastCard() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [plotWidth, setPlotWidth] = useState(0);
+  // The month the farmer tapped (its two bounds are shown below the chart), or null.
+  const [selected, setSelected] = useState<number | null>(null);
   const requestId = useRef(0);
 
   // The harvest recommendation depends on the category only (not on the period).
@@ -76,6 +80,7 @@ export default function CategoryForecastCard() {
     const mine = ++requestId.current;
     setLoading(true);
     setErrorMessage('');
+    setSelected(null);
     try {
       const response = await getCategoryForecast(category, months);
       if (mine !== requestId.current) return; // a newer choice replaced this one
@@ -121,7 +126,10 @@ export default function CategoryForecastCard() {
   }, [loadHarvest]);
 
   const points = data?.forecasts ?? [];
-  const { top, ticks } = niceScale(Math.max(0, ...points.map((p) => p.expected_demand_tons)));
+  // The top of the chart must also fit the upper bounds of the band.
+  const { top, ticks } = niceScale(
+    Math.max(0, ...points.map((p) => Math.max(p.expected_demand_tons, p.upper_bound ?? 0)))
+  );
   // Wide enough for the longest axis number, so big numbers never wrap onto two lines.
   const axisWidth = Math.max(
     34,
@@ -130,11 +138,51 @@ export default function CategoryForecastCard() {
   const columnWidth = points.length > 0 && plotWidth > 0 ? plotWidth / points.length : 0;
 
   // Position of each point inside the plot (x from the left, y from the top).
+  const yOf = (value: number) => PLOT_HEIGHT - Math.max(0, Math.min(1, value / top)) * PLOT_HEIGHT;
+  const hasBand = points.length > 0 && points.every(
+    (p) => Number.isFinite(p.lower_bound) && Number.isFinite(p.upper_bound) && p.upper_bound >= p.lower_bound
+  );
   const coords = points.map((p, index) => ({
     x: (index + 0.5) * columnWidth,
-    y: PLOT_HEIGHT - Math.min(1, p.expected_demand_tons / top) * PLOT_HEIGHT,
+    y: yOf(p.expected_demand_tons),
+    yHigh: yOf(p.upper_bound),
+    yLow: yOf(p.lower_bound),
     value: p.expected_demand_tons,
   }));
+
+  // The band between the lower and the upper bound, drawn as thin upright slices that follow
+  // the straight lines between the months (it gets wider where the forecast is less certain).
+  const bandSlices: { x: number; top: number; height: number }[] = [];
+  if (hasBand && columnWidth > 0) {
+    if (coords.length === 1) {
+      bandSlices.push({
+        x: coords[0].x - 14,
+        top: coords[0].yHigh,
+        height: Math.max(2, coords[0].yLow - coords[0].yHigh),
+      });
+    } else {
+      for (let i = 0; i < coords.length - 1; i++) {
+        const from = coords[i];
+        const to = coords[i + 1];
+        for (let x = from.x; x < to.x; x += BAND_STEP) {
+          const t = (x - from.x) / (to.x - from.x);
+          const high = from.yHigh + (to.yHigh - from.yHigh) * t;
+          const low = from.yLow + (to.yLow - from.yLow) * t;
+          bandSlices.push({ x, top: high, height: Math.max(2, low - high) });
+        }
+      }
+      const last = coords[coords.length - 1];
+      bandSlices.push({ x: last.x, top: last.yHigh, height: Math.max(2, last.yLow - last.yHigh) });
+    }
+  }
+
+  // "النطاق المتوقع (80%)": the percentage comes from the forecast (stored as 0.80).
+  const confidence = points[0]?.confidence_level;
+  const bandLabel =
+    confidence != null && Number.isFinite(confidence)
+      ? `النطاق المتوقع (${Math.round(confidence <= 1 ? confidence * 100 : confidence)}%)`
+      : 'النطاق المتوقع';
+  const selectedPoint = selected !== null ? points[selected] : undefined;
 
   const onPlotLayout = (event: LayoutChangeEvent) => setPlotWidth(event.nativeEvent.layout.width);
 
@@ -216,6 +264,25 @@ export default function CategoryForecastCard() {
                   />
                 ))}
 
+                {bandSlices.map((slice, i) => (
+                  <View
+                    key={`band-${i}`}
+                    style={[
+                      styles.bandSlice,
+                      {
+                        left: slice.x,
+                        top: slice.top,
+                        height: slice.height,
+                        width: coords.length === 1 ? 28 : BAND_STEP,
+                      },
+                    ]}
+                  />
+                ))}
+
+                {selected !== null && columnWidth > 0 && (
+                  <View style={[styles.selectedLine, { left: coords[selected].x - 0.5 }]} />
+                )}
+
                 {columnWidth > 0 &&
                   coords.slice(0, -1).map((from, i) => {
                     const to = coords[i + 1];
@@ -249,6 +316,18 @@ export default function CategoryForecastCard() {
                       </Text>
                     </View>
                   ))}
+
+                {/* One tap area per month: tapping shows (or hides) that month's bounds. */}
+                {columnWidth > 0 &&
+                  points.map((point, i) => (
+                    <Pressable
+                      key={`tap-${point.forecast_id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`عرض نطاق التوقع لشهر ${monthLabel(point.forecast_month).month}`}
+                      onPress={() => setSelected(selected === i ? null : i)}
+                      style={[styles.tapArea, { left: i * columnWidth, width: columnWidth }]}
+                    />
+                  ))}
               </View>
 
               <View style={styles.labelsRow}>
@@ -266,10 +345,44 @@ export default function CategoryForecastCard() {
           </View>
 
           {/* The chart is in tons; farmers price and sell by kg. */}
-          <View style={styles.unitNote}>
-            <Ionicons name="information-circle-outline" size={14} color="#64748B" />
-            <Text style={styles.unitNoteText}>ملاحظة: 1 طن = 1000 كجم</Text>
+          <View style={styles.noteRow}>
+            <View style={styles.unitNote}>
+              <Ionicons name="information-circle-outline" size={14} color="#64748B" />
+              <Text style={styles.unitNoteText}>ملاحظة: 1 طن = 1000 كجم</Text>
+            </View>
+            {hasBand && (
+              <View style={styles.bandLegend}>
+                <View style={styles.bandSwatch} />
+                <Text style={styles.unitNoteText}>{bandLabel}</Text>
+              </View>
+            )}
           </View>
+
+          {hasBand &&
+            (selectedPoint ? (
+              <View style={styles.boundsBox}>
+                <Text style={styles.boundsTitle}>
+                  {monthLabel(selectedPoint.forecast_month).month}{' '}
+                  {monthLabel(selectedPoint.forecast_month).year}
+                </Text>
+                <View style={styles.boundsRow}>
+                  <Text style={styles.boundsValue}>
+                    {formatNumber(selectedPoint.expected_demand_tons)} طن
+                  </Text>
+                  <Text style={styles.boundsLabel}>الطلب المتوقع</Text>
+                </View>
+                <View style={styles.boundsRow}>
+                  <Text style={styles.boundsValue}>{formatNumber(selectedPoint.lower_bound)} طن</Text>
+                  <Text style={styles.boundsLabel}>الحد الأدنى</Text>
+                </View>
+                <View style={styles.boundsRow}>
+                  <Text style={styles.boundsValue}>{formatNumber(selectedPoint.upper_bound)} طن</Text>
+                  <Text style={styles.boundsLabel}>الحد الأعلى</Text>
+                </View>
+              </View>
+            ) : (
+              <Text style={styles.boundsHint}>اضغط على شهر في الرسم لعرض الحد الأدنى والأعلى</Text>
+            ))}
 
           {/* Summary */}
           <View style={styles.summaryBox}>
@@ -742,12 +855,95 @@ const styles = StyleSheet.create({
     backgroundColor: '#E3EBE6',
   },
 
+  noteRow: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+
+  bandLegend: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 6,
+  },
+
+  bandSwatch: {
+    width: 18,
+    height: 12,
+    borderRadius: 3,
+    backgroundColor: LINE_COLOR,
+    opacity: 0.25,
+  },
+
+  bandSlice: {
+    position: 'absolute',
+    backgroundColor: LINE_COLOR,
+    opacity: 0.2,
+  },
+
+  selectedLine: {
+    position: 'absolute',
+    top: 0,
+    height: PLOT_HEIGHT,
+    width: 1,
+    backgroundColor: '#00A65A',
+    opacity: 0.6,
+  },
+
+  tapArea: {
+    position: 'absolute',
+    top: 0,
+    height: PLOT_HEIGHT,
+  },
+
+  boundsBox: {
+    marginTop: 10,
+    borderRadius: 12,
+    backgroundColor: '#F0FBF4',
+    borderWidth: 1,
+    borderColor: '#D5F1DF',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    gap: 4,
+  },
+
+  boundsTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1F2937',
+    textAlign: 'right',
+  },
+
+  boundsRow: {
+    flexDirection: 'row-reverse',
+    justifyContent: 'space-between',
+  },
+
+  boundsLabel: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+
+  boundsValue: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1F2937',
+  },
+
+  boundsHint: {
+    fontSize: 11,
+    color: '#94A3B8',
+    textAlign: 'center',
+    marginTop: 8,
+  },
+
   unitNote: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    alignSelf: 'center',
     gap: 4,
-    marginTop: 10,
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 999,

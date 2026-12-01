@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AgreementDocument from '../components/farmer/AgreementDocument';
 import ErrorModal from '../components/farmer/ErrorModal';
+import { GradientHeader } from '../components/gradient-header';
 import { getCachedUser, getCurrentUser } from '../services/authApi';
 import { getAgreement } from '../services/mockAgreements';
 import {
@@ -32,12 +33,17 @@ export default function ViewAgreementScreen() {
     const user = getCachedUser();
     return user ? user.farmName || user.name : '';
   });
+  // The farmer's agricultural registration number, shown next to the name when filled in.
+  const [farmerRegNo, setFarmerRegNo] = useState(() => getCachedUser()?.registrationNumber ?? '');
   const [downloading, setDownloading] = useState(false);
   const [errorVisible, setErrorVisible] = useState(false);
 
   useEffect(() => {
     getCurrentUser()
-      .then((user) => setFarmerName(user.farmName || user.name))
+      .then((user) => {
+        setFarmerName(user.farmName || user.name);
+        setFarmerRegNo(user.registrationNumber ?? '');
+      })
       .catch(() => {});
   }, []);
 
@@ -45,8 +51,8 @@ export default function ViewAgreementScreen() {
   const agreement = useMemo(
     () =>
       (params.requestId ? getAgreement(params.requestId) : undefined) ??
-      agreementFromParams(params, farmerName),
-    [params.requestId, params.buyerName, params.produceName, params.quantityKg, params.totalPrice, farmerName]
+      agreementFromParams(params, farmerName, undefined, farmerRegNo),
+    [params.requestId, params.buyerName, params.produceName, params.quantityKg, params.totalPrice, params.buyerRegNo, farmerName, farmerRegNo]
   );
 
   const handleDownload = async () => {
@@ -75,12 +81,16 @@ export default function ViewAgreementScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={['#00C853', '#009A5A']} style={[styles.header, { paddingTop: insets.top + 16 }]}>
-        <Pressable style={styles.titleRow} onPress={() => router.back()} hitSlop={10}>
-          <Ionicons name="arrow-forward" size={22} color="#FFFFFF" />
-          <Text style={styles.headerTitle}>عرض التعهد</Text>
-        </Pressable>
-      </LinearGradient>
+      {/* Same header as the other screens (back arrow next to the title) */}
+      <GradientHeader
+        title="عرض التعهد"
+        subtitle="تفاصيل التعهد"
+        backAction={
+          <Pressable onPress={() => router.back()} style={styles.headerBackButton} hitSlop={8}>
+            <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
+          </Pressable>
+        }
+      />
 
       <ScrollView
         style={styles.scroll}
@@ -125,29 +135,17 @@ export default function ViewAgreementScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerBackButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   container: {
     flex: 1,
     backgroundColor: '#F4F9F6',
-  },
-
-  header: {
-    paddingHorizontal: 20,
-    paddingBottom: 40,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-  },
-
-  titleRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 10,
-  },
-
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    textAlign: 'right',
   },
 
   scroll: {

@@ -1,5 +1,6 @@
 import type { BuyerOrderRequest } from '@/data/buyer-mock-data';
 import type { AgreementTemplateDto } from '@/services/buyer-api';
+import { partyWithRegNo } from '@/utils/agreementText';
 
 // Fallback text, used only if the real template hasn't loaded yet.
 export const DEFAULT_PLEDGE_TITLE = 'تعهد شراء منتجات زراعية';
@@ -12,7 +13,7 @@ export const DEFAULT_FARMER_OBLIGATIONS = [
 
 export const DEFAULT_BUYER_OBLIGATIONS = [
   'دفع المبلغ المتفق عليه',
-  'استلام المنتج في الوقت المحدد',
+  'استلام المنتج في الوقت المتفق عليه بين الطرفين',
   'عدم رفض المنتج بدون سبب واضح',
 ];
 
@@ -21,6 +22,12 @@ export const DEFAULT_CANCELLATION_TEXT =
 
 export const DEFAULT_LEGAL_TERMS_TEXT =
   'هذا التعهد ملزم للطرفين. تم الاتفاق برضا الطرفين دون إكراه';
+
+/** The price of one unit (e.g. 5 for "5 SAR/kg"), worked out from the order's total and quantity. */
+export function formatUnitPrice(totalPrice: number, quantity: number): string {
+  if (!quantity || quantity <= 0) return '0';
+  return String(Number((totalPrice / quantity).toFixed(2)));
+}
 
 /** The pledge terms, in the shape the "عرض التعهد" screen renders. */
 export type AgreementTerms = {
@@ -69,6 +76,7 @@ export function buildAgreementHtml(
   order: BuyerOrderRequest,
   buyerOrgName: string,
   terms: AgreementTerms,
+  buyerRegNo = '',
 ): string {
   const bulletLine = (items: string[]) => items.join(' • ');
 
@@ -89,10 +97,10 @@ export function buildAgreementHtml(
         <p class="date">تاريخ التعهد: ${order.agreementDate ?? ''}</p>
 
         <h2>أولاً: أطراف التعهد</h2>
-        <p>الطرف الأول (المزارع): ${order.farmName} • الطرف الثاني (المشتري): ${buyerOrgName}</p>
+        <p>الطرف الأول (المزارع): ${partyWithRegNo(order.farmName, 'رقم السجل الزراعي', order.farmRegNo)} • الطرف الثاني (المشتري): ${partyWithRegNo(buyerOrgName, 'رقم السجل التجاري', buyerRegNo)}</p>
 
         <h2>ثانياً: موضوع التعهد</h2>
-        <p>المنتج: ${order.produceName} • الكمية: ${order.quantity} ${order.unit} • السعر: ${order.totalPrice} ريال</p>
+        <p>المنتج: ${order.produceName} • الكمية: ${order.quantity} ${order.unit} • السعر: ${formatUnitPrice(order.totalPrice, order.quantity)} ريال سعودي / ${order.unit}</p>
 
         <h2>ثالثاً: قيمة التعهد</h2>
         <p>إجمالي قيمة التعهد: ${order.totalPrice} ريال سعودي / ${order.quantity} ${order.unit}</p>

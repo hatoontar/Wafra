@@ -111,7 +111,23 @@ export async function fetchProduceList(): Promise<ProduceListing[]> {
   const response = await sendRequest(`${API_BASE_URL}/produce/`);
   if (!response.ok) throw failed(response);
   const data: ProduceDto[] = await response.json();
-  return data.map(toProduceListing);
+
+  // The backend sends one row per farm per crop, so the same crop (e.g. tomatoes) comes back once
+  // for every farm that sells it. The Home screen lists each crop ONCE, with the average of the
+  // farms' prices; tapping "order now" then shows every farm that sells it.
+  const byName = new Map<string, ProduceDto[]>();
+  for (const item of data) {
+    const key = item.name.trim();
+    byName.set(key, [...(byName.get(key) ?? []), item]);
+  }
+  return Array.from(byName.values()).map((rows) => {
+    // A farm that has not set a price yet (0) should not pull the average down.
+    const prices = rows.map((row) => row.price).filter((price) => price > 0);
+    const average = prices.length
+      ? Math.round((prices.reduce((sum, price) => sum + price, 0) / prices.length) * 100) / 100
+      : 0;
+    return toProduceListing({ ...rows[0], price: average });
+  });
 }
 
 /** Gets the farms that sell a specific product, for the Produce Sellers screen. */
@@ -128,6 +144,7 @@ export async function fetchFarmListingsForProduce(
     phone: string;
     email: string;
     price: number;
+    quantity: number;
     unit: string;
   }> = await response.json();
   return data.map((farm) => ({
@@ -136,6 +153,7 @@ export async function fetchFarmListingsForProduce(
     region: farm.region,
     rating: farm.rating,
     price: farm.price,
+    quantity: farm.quantity,
     unit: farm.unit,
     phone: farm.phone,
     email: farm.email,
@@ -215,6 +233,7 @@ export async function submitFarmRating(input: {
 type OrderDto = {
   id: string;
   farm_name: string;
+  farm_reg_no?: string;
   produce_name: string;
   quantity: number;
   unit: string;
@@ -231,6 +250,7 @@ function toBuyerOrderRequest(dto: OrderDto): BuyerOrderRequest {
   return {
     id: dto.id,
     farmName: dto.farm_name,
+    farmRegNo: dto.farm_reg_no ?? '',
     produceName: dto.produce_name,
     quantity: dto.quantity,
     unit: dto.unit,
@@ -334,7 +354,22 @@ export async function createOrderRequest(
       buyer_email: email,
     }),
   });
-  if (!response.ok) throw failed(response, 'تعذر إرسال الطلب، حاول مرة أخرى');
+  if (!response.ok) {
+    // The server says when the quantity is not allowed (for example, more than the farm has),
+    // with a message the buyer can read. Any other failure keeps the general message.
+    if (response.status === 400) {
+      try {
+        const data = await response.clone().json();
+        if (data?.code === 'QUANTITY_EXCEEDS_STOCK' || data?.code === 'INVALID_QUANTITY') {
+          throw new ApiError(data.code, response.status, data.detail);
+        }
+      } catch (error) {
+        if (error instanceof ApiError) throw error;
+        // Body wasn't JSON — fall through to the general message.
+      }
+    }
+    throw failed(response, 'تعذر إرسال الطلب، حاول مرة أخرى');
+  }
   return response.json();
 }
 

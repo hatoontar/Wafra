@@ -112,8 +112,7 @@ export default function VerifyOtpScreen() {
           />
 
           <Pressable style={styles.backButton} onPress={() => router.back()}>
-            <Text style={styles.backText}>رجوع</Text>
-            <Ionicons name="arrow-forward-outline" size={20} color="#334155" />
+            <Ionicons name="arrow-forward-outline" size={22} color="#334155" />
           </Pressable>
         </View>
 
@@ -137,6 +136,7 @@ export default function VerifyOtpScreen() {
               style={[
                 styles.otpBox,
                 digit ? styles.otpBoxFilled : undefined,
+                error ? styles.otpBoxInvalid : undefined,
               ]}
               value={digit}
               onChangeText={(text) => handleChangeDigit(text, index)}
@@ -214,24 +214,17 @@ const styles = StyleSheet.create({
   },
 
   backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    alignSelf: 'flex-start',
     padding: 5,
-  },
-
-  backText: {
-    fontSize: 16,
-    color: '#334155',
   },
 
   title: {
     width: '100%',
-    fontSize: 27,
-    fontWeight: '600',
+    fontSize: 22,
+    fontWeight: '500',
     color: '#111827',
     textAlign: 'right',
-    marginBottom: 10,
+    marginBottom: 4,
   },
 
   subtitle: {
@@ -240,7 +233,7 @@ const styles = StyleSheet.create({
     color: '#64748B',
     textAlign: 'right',
     lineHeight: 24,
-    marginBottom: 35,
+    marginBottom: 30,
   },
 
   otpRow: {
@@ -264,19 +257,24 @@ const styles = StyleSheet.create({
     borderBottomColor: '#00B85A',
   },
 
+  otpBoxInvalid: {
+    borderBottomColor: '#D92D20',
+    backgroundColor: '#FFF6F5',
+  },
+
   errorText: {
     width: '100%',
-    color: '#E53E3E',
-    fontSize: 14,
+    color: '#D92D20',
+    fontSize: 12.5,
     textAlign: 'right',
-    marginTop: 8,
+    marginTop: 6,
   },
 
   continueButton: {
     width: '100%',
-    height: 64,
-    marginTop: 30,
-    borderRadius: 20,
+    height: 52,
+    marginTop: 22,
+    borderRadius: 18,
     backgroundColor: '#00B85A',
     alignItems: 'center',
     justifyContent: 'center',
@@ -289,8 +287,8 @@ const styles = StyleSheet.create({
 
   continueButtonText: {
     color: '#FFFFFF',
-    fontSize: 20,
-    fontWeight: '500',
+    fontSize: 17,
+    fontWeight: '600',
   },
 
   resendBlock: {

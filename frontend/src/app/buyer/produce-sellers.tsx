@@ -55,6 +55,7 @@ export default function ProduceSellersScreen() {
         produceName: produceName ?? '',
         farmName: listing.farmName,
         price: String(listing.price),
+        quantity: listing.quantity !== undefined ? String(listing.quantity) : '',
         unit: listing.unit,
       },
     });

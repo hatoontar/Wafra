@@ -13,7 +13,7 @@ const PENDING_INSET = PENDING_AVATAR + WafraSpacing.md;
 
 // Colors and text for each order status.
 const STATUS_STYLE: Record<BuyerOrderStatus, { label: string; bg: string; text: string }> = {
-  pending: { label: 'قيد المراجعة', bg: WafraColors.warningLight, text: WafraColors.warning },
+  pending: { label: 'قيد الانتظار', bg: WafraColors.warningLight, text: WafraColors.warning },
   accepted: { label: 'تم القبول', bg: WafraColors.primaryLight, text: WafraColors.primaryDark },
   rejected: { label: 'مرفوض', bg: WafraColors.dangerLight, text: WafraColors.danger },
 };
@@ -60,7 +60,7 @@ export function OrderRequestCard({ order, onViewAgreement, onRate }: OrderReques
           </Text>
         </View>
         <View style={styles.detailBlock}>
-          <Text style={styles.detailLabel}>السعر</Text>
+          <Text style={styles.detailLabel}>الإجمالي</Text>
           <Text style={styles.priceValue}>
             {order.totalPrice} <Text style={styles.priceUnit}>ريال</Text>
           </Text>
@@ -118,7 +118,7 @@ export function OrderRequestCard({ order, onViewAgreement, onRate }: OrderReques
   );
 }
 
-/** The small pill showing "قيد المراجعة" / "تم القبول" / "مرفوض". */
+/** The small pill showing "قيد الانتظار" / "تم القبول" / "مرفوض". */
 function StatusBadge({
   style,
   large = false,

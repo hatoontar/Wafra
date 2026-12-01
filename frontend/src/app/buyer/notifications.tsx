@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { ScrollView } from 'react-native-gesture-handler';
 
+import { EmptyState as SharedEmptyState } from '@/components/empty-state';
 import { GradientHeader } from '@/components/gradient-header';
 import { WafraColors, WafraSpacing } from '@/constants/wafra-colors';
 import type { BuyerNotification, NotificationDay, NotificationType } from '@/data/buyer-mock-data';
@@ -185,15 +186,11 @@ function NotificationRow({
 /** Shown when the current tab has no notifications to list. */
 function EmptyState() {
   return (
-    <View style={styles.emptyState}>
-      <View style={styles.emptyIconCircle}>
-        <Ionicons name="notifications-outline" size={32} color={WafraColors.primary} />
-      </View>
-      <Text style={styles.emptyTitle}>لا توجد إشعارات</Text>
-      <Text style={styles.emptyDescription}>
-        ستظهر هنا حالة طلباتك وتحديثات تعهداتك الزراعية فور وصولها.
-      </Text>
-    </View>
+    <SharedEmptyState
+      icon="notifications-off-outline"
+      title="لا توجد إشعارات"
+      subtitle="ستظهر هنا حالة طلباتك وتحديثات تعهداتك الزراعية فور وصولها."
+    />
   );
 }
 
@@ -350,32 +347,5 @@ const styles = StyleSheet.create({
     color: WafraColors.textOnPrimary,
     fontWeight: '700',
     fontSize: 12,
-  },
-  emptyState: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: WafraSpacing.xxl,
-    gap: WafraSpacing.sm,
-  },
-  emptyIconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: WafraColors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: WafraSpacing.sm,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: WafraColors.text,
-  },
-  emptyDescription: {
-    fontSize: 13,
-    color: WafraColors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 20,
   },
 });

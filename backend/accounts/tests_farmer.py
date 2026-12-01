@@ -145,6 +145,32 @@ class ProfileTests(FarmerApiTestCase):
         self.assertEqual(response.status_code, 200)
         check.assert_not_called()
 
+    def test_a_farmer_without_an_address_can_still_save_farm_details(self):
+        Farmer.objects.filter(email=FARMER['email']).update(address='', agricultural_reg_no='')
+        response = self.call(
+            'PATCH', '/api/farmer/profile',
+            {'region': FARMER['region'], 'city': FARMER['city'], 'address': '',
+             'agricultural_reg_no': 'AG-7007'}, self.token,
+        )
+        self.assertEqual(response.status_code, 200)
+        farmer = Farmer.objects.get(email=FARMER['email'])
+        self.assertEqual((farmer.address, farmer.agricultural_reg_no), ('', 'AG-7007'))
+
+    def test_agricultural_number_can_only_be_added_once(self):
+        Farmer.objects.filter(email=FARMER['email']).update(agricultural_reg_no='')
+
+        added = self.call('PATCH', '/api/farmer/profile', {'agricultural_reg_no': 'AG-5005'}, self.token)
+        self.assertEqual(added.status_code, 200)
+        self.assertEqual(Farmer.objects.get(email=FARMER['email']).agricultural_reg_no, 'AG-5005')
+
+        # Sending the same number again is fine; a different one is refused.
+        same = self.call('PATCH', '/api/farmer/profile', {'agricultural_reg_no': 'AG-5005'}, self.token)
+        self.assertEqual(same.status_code, 200)
+        changed = self.call('PATCH', '/api/farmer/profile', {'agricultural_reg_no': 'AG-6006'}, self.token)
+        self.assertEqual(changed.status_code, 403)
+        self.assertEqual(self.error_code(changed), 'REGISTRATION_NUMBER_LOCKED')
+        self.assertEqual(Farmer.objects.get(email=FARMER['email']).agricultural_reg_no, 'AG-5005')
+
     def test_delete_account(self):
         self.add_crop()
         response = self.call('DELETE', '/api/farmer/profile', token=self.token)
@@ -190,6 +216,32 @@ class ProduceTests(FarmerApiTestCase):
         self.assertEqual(self.error_code(again), 'DUPLICATE_PRODUCE')
         listing = self.call('GET', '/api/farmer/produce', token=self.token).json()['produces']
         self.assertEqual(len(listing), 1)
+
+    def test_a_farmer_without_an_agricultural_number_cannot_sell(self):
+        Farmer.objects.filter(email=FARMER['email']).update(agricultural_reg_no='')
+
+        # Ready (for sale) is refused, nothing is saved.
+        refused = self.add_crop()
+        self.assertEqual(refused.status_code, 403)
+        self.assertEqual(self.error_code(refused), 'REGISTRATION_NUMBER_REQUIRED')
+        self.assertEqual(Produce.objects.filter(farmer_email=FARMER['email']).count(), 0)
+
+        # Not Ready is fine, but it cannot be switched to Ready.
+        produce_id = self.add_crop(availability='Not Ready').json()['produce_id']
+        switch = self.call(
+            'PATCH', '/api/farmer/produce',
+            {'produce_id': produce_id, 'availability': 'Ready'}, self.token,
+        )
+        self.assertEqual(switch.status_code, 403)
+        self.assertEqual(Produce.objects.get(produce_id=produce_id).availability, 'Not Ready')
+
+        # Once the number is added, Ready is allowed.
+        Farmer.objects.filter(email=FARMER['email']).update(agricultural_reg_no='AG-1001')
+        again = self.call(
+            'PATCH', '/api/farmer/produce',
+            {'produce_id': produce_id, 'availability': 'Ready'}, self.token,
+        )
+        self.assertEqual(again.status_code, 200)
 
     def test_another_farmer_can_add_the_same_crop(self):
         self.assertEqual(self.add_crop().status_code, 201)

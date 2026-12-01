@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { OrderRequestCard } from '@/components/buyer/order-request-card';
 import { RateFarmModal } from '@/components/buyer/rate-farm-modal';
+import { EmptyState } from '@/components/empty-state';
 import { GradientHeader } from '@/components/gradient-header';
 import { LoadError, loadErrorMessage } from '@/components/load-error';
 import { NotificationBell } from '@/components/notification-bell';
@@ -113,7 +114,17 @@ export default function RequestsScreen() {
               }}
             />
           ) : visibleOrders.length === 0 ? (
-            <Text style={styles.emptyText}>لا توجد طلبات هنا حاليًا.</Text>
+            <EmptyState
+              icon="document-text-outline"
+              title={
+                activeTab === 'pending' ? 'لا توجد طلبات قيد الانتظار' : 'لا توجد طلبات سابقة'
+              }
+              subtitle={
+                activeTab === 'pending'
+                  ? 'ستظهر هنا طلباتك فور إرسالها إلى المزارعين'
+                  : 'ستظهر هنا طلباتك بعد رد المزارع عليها'
+              }
+            />
           ) : (
             visibleOrders.map((order) => (
               <OrderRequestCard

@@ -234,7 +234,7 @@ const handleCropCare = (item: Produce) => {
           loaded ? (
             <View style={styles.emptyState}>
               <View style={styles.emptyIcon}>
-                <Ionicons name="leaf-outline" size={44} color="#00A65A" />
+                <Ionicons name="leaf-outline" size={36} color="#00A65A" />
               </View>
               <Text style={styles.emptyTitle}>لا توجد محاصيل بعد</Text>
               <Text style={styles.emptySubtitle}>
@@ -281,7 +281,7 @@ const handleCropCare = (item: Produce) => {
               <View style={styles.textColumn}>
                 <Text style={styles.produceName}>{item.name}</Text>
                 <Text style={styles.producePrice}>
-                  {item.pricePerKg} ريال / كجم
+                  {item.pricePerKg > 0 ? `${item.pricePerKg} ريال / كجم` : 'لم يُحدد بعد'}
                 </Text>
                 <Text style={styles.produceQuantity}>
                   الكمية: {item.quantityKg} كجم
@@ -364,9 +364,9 @@ const styles = StyleSheet.create({
   },
 
   emptyIcon: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     backgroundColor: '#E8FBF0',
     alignItems: 'center',
     justifyContent: 'center',

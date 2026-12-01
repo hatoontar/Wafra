@@ -7,7 +7,6 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BackButton } from '@/components/back-button';
 import { GradientHeader } from '@/components/gradient-header';
 import { LoadError, loadErrorMessage } from '@/components/load-error';
 import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
@@ -20,9 +19,11 @@ import {
 import {
   DEFAULT_AGREEMENT_TERMS,
   buildAgreementHtml,
+  formatUnitPrice,
   toAgreementTerms,
   type AgreementTerms,
 } from '@/utils/agreement-template';
+import { partyWithRegNo } from '@/utils/agreementText';
 
 // Everything here is read from the accepted order — there's no separate
 // "pledge" record, the order already has all the info needed.
@@ -37,6 +38,7 @@ export default function AgreementScreen() {
 
   const [order, setOrder] = useState<BuyerOrderRequest | undefined>();
   const [buyerOrgName, setBuyerOrgName] = useState('');
+  const [buyerRegNo, setBuyerRegNo] = useState('');
   const [terms, setTerms] = useState<AgreementTerms>(DEFAULT_AGREEMENT_TERMS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -59,6 +61,7 @@ export default function AgreementScreen() {
       .then(([fetchedOrder, fetchedTemplate, buyerProfile]) => {
         setOrder(fetchedOrder);
         setBuyerOrgName(buyerProfile.companyName);
+        setBuyerRegNo(buyerProfile.commercialRegistrationNumber ?? '');
         if (fetchedTemplate) {
           setTerms(toAgreementTerms(fetchedTemplate));
         }
@@ -71,7 +74,7 @@ export default function AgreementScreen() {
     if (!order) return;
     setDownloading(true);
     try {
-      const html = buildAgreementHtml(order, buyerOrgName, terms);
+      const html = buildAgreementHtml(order, buyerOrgName, terms, buyerRegNo);
       const { uri } = await Print.printToFileAsync({ html });
 
       if (await Sharing.isAvailableAsync()) {
@@ -88,7 +91,15 @@ export default function AgreementScreen() {
 
   return (
     <View style={styles.screen}>
-      <GradientHeader title="عرض التعهد" backAction={<BackButton />} />
+      <GradientHeader
+        title="عرض التعهد"
+        subtitle="تفاصيل التعهد"
+        backAction={
+          <Pressable onPress={() => router.back()} style={styles.headerBackButton} hitSlop={8}>
+            <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
+          </Pressable>
+        }
+      />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.card}>
@@ -109,14 +120,14 @@ export default function AgreementScreen() {
               <Divider />
 
               <Section title="أولاً: أطراف التعهد">
-                الطرف الأول (المزارع): {order.farmName} • الطرف الثاني (المشتري): {buyerOrgName}
+                الطرف الأول (المزارع): {partyWithRegNo(order.farmName, 'رقم السجل الزراعي', order.farmRegNo)} • الطرف الثاني (المشتري): {partyWithRegNo(buyerOrgName, 'رقم السجل التجاري', buyerRegNo)}
               </Section>
 
               <Divider />
 
               <Section title="ثانياً: موضوع التعهد">
                 المنتج: {order.produceName} • الكمية: {order.quantity} {order.unit} • السعر:{' '}
-                {order.totalPrice} ريال
+                {formatUnitPrice(order.totalPrice, order.quantity)} ريال سعودي / {order.unit}
               </Section>
 
               <Divider />
@@ -188,6 +199,14 @@ function Divider() {
 }
 
 const styles = StyleSheet.create({
+  headerBackButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   screen: {
     flex: 1,
     backgroundColor: WafraColors.background,

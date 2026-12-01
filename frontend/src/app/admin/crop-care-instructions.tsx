@@ -3,7 +3,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,7 +12,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import ErrorModal from '@/components/farmer/ErrorModal';
 import { GradientHeader } from '@/components/gradient-header';
+import { SuccessModal } from '@/components/success-modal';
 import { WafraColors, WafraGradient, WafraRadius, WafraSpacing } from '@/constants/wafra-colors';
 import { fetchCrops, saveCropCareInstructions } from '@/services/admin-api';
 
@@ -35,6 +36,8 @@ export default function CropCareInstructionsScreen() {
   const [saving, setSaving] = useState(false);
   const [showIncompleteError, setShowIncompleteError] = useState(false);
   const [cropsLoadError, setCropsLoadError] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
 
   const loadCrops = () => {
     setCropsLoadError(false);
@@ -71,12 +74,11 @@ export default function CropCareInstructionsScreen() {
     try {
       const result = await saveCropCareInstructions({ crop, instructions });
       if (result.success) {
-        Alert.alert('تم الحفظ', 'تم حفظ تعليمات العناية بنجاح.');
-        router.back();
+        setSaveSuccess(true);
       }
     } catch (err) {
       console.error('Failed to save crop care instructions:', err);
-      Alert.alert('تعذر الحفظ', 'حدث خطأ أثناء حفظ تعليمات العناية، يرجى المحاولة مرة أخرى.');
+      setSaveError(true);
     } finally {
       setSaving(false);
     }
@@ -183,43 +185,37 @@ export default function CropCareInstructionsScreen() {
         </View>
       ) : null}
 
-      {showIncompleteError ? (
-        <View style={[StyleSheet.absoluteFill, styles.errorOverlay]}>
-          <View style={styles.errorCard}>
-            <View style={styles.errorCardHeader}>
-              <Text style={styles.errorCardTitle}>الحقول المطلوبة غير مكتملة</Text>
-            </View>
-            <View style={styles.errorCardBody}>
-              <Text style={styles.errorCardMessage}>
-                يرجى استكمال جميع الحقول المطلوبة قبل الإرسال
-              </Text>
-              <Pressable
-                style={styles.errorCardButton}
-                onPress={() => setShowIncompleteError(false)}>
-                <Text style={styles.errorCardButtonText}>حسنًا</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      ) : null}
+      <ErrorModal
+        visible={showIncompleteError}
+        title="الحقول المطلوبة غير مكتملة"
+        message="يرجى استكمال جميع الحقول المطلوبة قبل الإرسال"
+        onClose={() => setShowIncompleteError(false)}
+      />
 
-      {cropsLoadError ? (
-        <View style={[StyleSheet.absoluteFill, styles.errorOverlay]}>
-          <View style={styles.errorCard}>
-            <View style={styles.errorCardHeader}>
-              <Text style={styles.errorCardTitle}>تعذر تحميل المحاصيل</Text>
-            </View>
-            <View style={styles.errorCardBody}>
-              <Text style={styles.errorCardMessage}>
-                تعذر الاتصال بالخادم لجلب قائمة المحاصيل، يرجى المحاولة مرة أخرى
-              </Text>
-              <Pressable style={styles.errorCardButton} onPress={loadCrops}>
-                <Text style={styles.errorCardButtonText}>إعادة المحاولة</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      ) : null}
+      <ErrorModal
+        visible={cropsLoadError}
+        title="تعذر تحميل المحاصيل"
+        message="تعذر الاتصال بالخادم لجلب قائمة المحاصيل، يرجى المحاولة مرة أخرى"
+        buttonText="إعادة المحاولة"
+        onClose={loadCrops}
+      />
+
+      <ErrorModal
+        visible={saveError}
+        title="تعذر الحفظ"
+        message="حدث خطأ أثناء حفظ تعليمات العناية، يرجى المحاولة مرة أخرى."
+        onClose={() => setSaveError(false)}
+      />
+
+      <SuccessModal
+        visible={saveSuccess}
+        title="تم الحفظ"
+        message="تم حفظ تعليمات العناية بنجاح."
+        onClose={() => {
+          setSaveSuccess(false);
+          router.back();
+        }}
+      />
     </View>
   );
 }
@@ -431,54 +427,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: WafraColors.text,
     textAlign: 'right',
-  },
-  // The "incomplete fields" error card (Figure 99), drawn on top of everything.
-  errorOverlay: {
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: WafraSpacing.xl,
-    zIndex: 9999,
-    elevation: 10,
-  },
-  errorCard: {
-    width: '100%',
-    maxWidth: 300,
-    borderRadius: WafraRadius.large,
-    overflow: 'hidden',
-    elevation: 10,
-  },
-  errorCardHeader: {
-    backgroundColor: '#EF4444',
-    paddingVertical: WafraSpacing.md,
-    alignItems: 'center',
-  },
-  errorCardTitle: {
-    color: WafraColors.textOnPrimary,
-    fontWeight: '700',
-    fontSize: 15,
-  },
-  errorCardBody: {
-    backgroundColor: WafraColors.card,
-    alignItems: 'center',
-    gap: WafraSpacing.md,
-    paddingVertical: WafraSpacing.lg,
-    paddingHorizontal: WafraSpacing.lg,
-  },
-  errorCardMessage: {
-    fontSize: 13,
-    color: WafraColors.text,
-    textAlign: 'center',
-  },
-  errorCardButton: {
-    backgroundColor: '#F3F4F6',
-    borderRadius: WafraRadius.pill,
-    paddingVertical: WafraSpacing.sm,
-    paddingHorizontal: WafraSpacing.xxl,
-  },
-  errorCardButtonText: {
-    color: WafraColors.text,
-    fontWeight: '600',
-    fontSize: 13,
   },
 });

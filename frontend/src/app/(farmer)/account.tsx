@@ -23,7 +23,7 @@ import EditFarmModal, {
 import EditPersonalModal from '../../components/farmer/EditPersonalModal';
 import Toast, { useToast } from '../../components/Toast';
 import { ConfirmDialog } from '../../components/confirm-dialog';
-import { getCachedUser, logout } from '../../services/authApi';
+import { ApiError, getCachedUser, logout } from '../../services/authApi';
 import FarmerHeader from '../../components/farmer/FarmerHeader';
 import { WafraColors, WafraRadius, WafraSpacing } from '../../constants/wafra-colors';
 
@@ -127,13 +127,18 @@ export default function AccountScreen() {
 };
 
 
-const saveFarm = async (values: FarmValues) => {
+// Returns a message for the agricultural-number field when that number is the problem;
+// the popup then stays open with the message under the field.
+const saveFarm = async (values: FarmValues): Promise<string | void> => {
+  const addingNumber = !profile.registryNumber && !!values.registryNumber;
   try {
     // Update the farm information in the backend
     await updateFarmerProfile({
       city: values.city,
       region: values.region,
       address: values.address,
+      // Only sent when the farmer is adding the number for the first time.
+      ...(addingNumber ? { agricultural_reg_no: values.registryNumber } : {}),
     });
 
     // Update the farm information displayed in the app
@@ -147,6 +152,11 @@ const saveFarm = async (values: FarmValues) => {
       subtitle: 'تم حفظ التغييرات بنجاح',
     });
   } catch (error) {
+    // A rejected number (already used, wrong format) is shown under its field.
+    if (addingNumber && error instanceof ApiError) {
+      if (error.status === 409) return 'رقم السجل الزراعي مستخدم مسبقًا';
+      if (error.status === 400) return 'رقم السجل الزراعي غير صحيح';
+    }
     setFarmVisible(false);
     show({ type: 'error', title: 'تعذر تحديث معلومات المزرعة', subtitle: failureText(error) });
   }
@@ -258,6 +268,7 @@ const saveFarm = async (values: FarmValues) => {
           region: profile.region,
           city: profile.city,
           address: profile.address,
+          registryNumber: profile.registryNumber,
         }}
         onClose={() => setFarmVisible(false)}
         onSave={saveFarm}
